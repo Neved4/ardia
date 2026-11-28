@@ -4,7 +4,7 @@ import { noteCookiesCarried } from "../telemetry/engineSwitchCounts";
 import type { ConsentToken } from "../telemetry/client";
 import { carryForTab } from "./siteData";
 
-const CARRY_DEADLINE_MS = 10_000;
+const CARRY_DEADLINE_MS = 1500;
 
 type StillWanted = () => boolean;
 const always: StillWanted = () => true;
