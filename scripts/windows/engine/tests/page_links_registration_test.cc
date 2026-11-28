@@ -50,7 +50,7 @@ void TestStaleFailedRegistrationRequestsLatestGeneration() {
   Expect(!registration.NeedsRegistration(4));
 }
 
-}  // namespace
+}
 
 int main() {
   TestConfigChangeDuringRegistration();
