@@ -71,6 +71,7 @@ export const SETTING_SPECS = {
   newTabButtonPosition: oneOf(["top", "bottom"], "bottom", SYNCED),
   tabStripMode: oneOf(["classic", "simple", "genius"], "simple", SYNCED),
   showTabMenuButton: flag(true, SYNCED),
+  showContainerSymbolsInTabs: flag(false, SYNCED),
   appLinksFirst: flag(false, SYNCED),
   newTabOpens: oneOf(["page", "commandBar"], "page", SYNCED),
   newTabUrl: text("", SYNCED),
