@@ -5,7 +5,6 @@
 
 namespace ardia_win::links {
 
-// Tracks the config generation installed on one independent DevTools target.
 class FrameScriptRegistration {
  public:
   std::optional<int> Begin(int generation) {
@@ -37,6 +36,6 @@ class FrameScriptRegistration {
   std::optional<int> installed_;
 };
 
-}  // namespace ardia_win::links
+}
 
-#endif  // ARDIA_WIN_PAGE_LINKS_REGISTRATION_H_
+#endif
