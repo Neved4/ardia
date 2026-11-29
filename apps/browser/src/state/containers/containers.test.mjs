@@ -59,6 +59,27 @@ test("a container stays available if its website data cannot be cleared", async 
   native.containerStorageClear.ok = true;
 });
 
+test("duplicating and moving a tab keeps its container", async () => {
+  useBrowser.getState().hydrate({});
+  const id = useBrowser.getState().createContainer({ name: "Work" });
+  const firstWindow = useBrowser.getState().createWindow({ url: "https://example.com" });
+  const tabId = model.activeTabId(useBrowser.getState(), firstWindow);
+  assert.ok(tabId);
+  assert.equal(await moveTabToWebsiteContainer(tabId, id), true);
+
+  const duplicate = useBrowser.getState().duplicateTab(tabId);
+  assert.ok(duplicate);
+  assert.equal(useBrowser.getState().tabs[duplicate].containerId, id, "duplicate stays in its source container");
+
+  const secondWindow = useBrowser.getState().createWindow();
+  useBrowser.getState().moveTabsToWindow([duplicate], secondWindow);
+  assert.equal(useBrowser.getState().tabs[duplicate].containerId, id, "moving to another window preserves the container");
+
+  const profileId = useBrowser.getState().createProfile({ name: "Work" });
+  useBrowser.getState().moveTabToProfile(duplicate, profileId);
+  assert.equal(useBrowser.getState().tabs[duplicate].containerId, id, "moving to another profile preserves the container");
+});
+
 test("a tab cannot move into a container while its storage is being removed", async () => {
   useBrowser.getState().hydrate({});
   const id = useBrowser.getState().createContainer({ name: "Work" });
