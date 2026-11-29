@@ -13,7 +13,7 @@ test("tab indicator has one synced choice and defaults to Dot", () => {
 });
 
 test("each single-choice mode selects exactly its matching tab mark", () => {
-  assert.deepEqual(CONTAINER_TAB_INDICATORS.map(containerTabIndicatorKind), ["dot", "line", "engine"]);
+  assert.deepEqual(CONTAINER_TAB_INDICATORS.map(containerTabIndicatorKind), ["dot", "line", "engine", "halo", "tint", "pigment", "specular", "adaptive"]);
 });
 
 test("container dots use the existing engine mark position", () => {

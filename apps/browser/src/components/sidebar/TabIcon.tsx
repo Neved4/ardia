@@ -12,8 +12,9 @@ import { drawnIcon } from "../../state/pins/rowIcons";
 import { Favicon } from "../favicon/Favicon";
 import { engineMarkLayout } from "./engineMarkLayout";
 import { ContainerTabIndicator } from "../containers/ContainerTabIndicator";
+import type { ContainerTabIndicator as IndicatorMode } from "../../state/settings/containerTabAppearance";
 
-type ContainerDot = { color: string; cutoutColor: string };
+type ContainerDot = { color: string; cutoutColor: string; mode?: IndicatorMode; selected?: boolean };
 
 export const TabIcon = memo(function TabIcon({
   tabId,
@@ -50,7 +51,7 @@ export const TabIcon = memo(function TabIcon({
   const iconView = tabIconView({ tabId, url, favicon, icon, size, color, profile, direct, marks, sleeping, containerEngine, containerEngineColor });
   if (!containerDot) return iconView;
   return (
-    <View style={{ position: "relative", alignSelf: "flex-start" }}>
+    <View style={{ position: "relative", alignSelf: "flex-start", width: size, height: size }}>
       {iconView}
       <ContainerTabIndicator {...containerDot} size={size} />
     </View>
@@ -92,7 +93,7 @@ export const RowTabIcon = memo(function RowTabIcon({
   const iconView = tabIconView({ tabId, url, favicon, icon, size, color, profile, direct, marks, sleeping, containerEngine, containerEngineColor });
   if (!containerDot) return iconView;
   return (
-    <View style={{ position: "relative", alignSelf: "flex-start" }}>
+    <View style={{ position: "relative", alignSelf: "flex-start", width: size, height: size }}>
       {iconView}
       <ContainerTabIndicator {...containerDot} size={size} />
     </View>

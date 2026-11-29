@@ -128,6 +128,11 @@ export function TabContainersPage() {
               { value: "dot", title: "Dot" },
               { value: "line", title: "Line" },
               { value: "engine", title: "Engine" },
+              { value: "halo", title: "Halo" },
+              { value: "tint", title: "Tint" },
+              { value: "pigment", title: "Pigment" },
+              { value: "specular", title: "Specular" },
+              { value: "adaptive", title: "Focus" },
             ]}
             onChange={(containerTabIndicator) => updateSettings({ containerTabIndicator })}
             accessibilityLabel="Tab indicator"

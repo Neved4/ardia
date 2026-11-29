@@ -18,7 +18,8 @@ import { Button, continuousCorners, FadeLabel, HoverFill, Symbol, useTooltip } f
 import { PROFILE_COLORS, surfaceTheme, useTheme } from "../ui/theme";
 import { ThemeOverride } from "../ui/ThemeOverride";
 import { toolbarPalette, useEasedColor } from "../ui/toolbarColors";
-import { font, iconButton } from "../ui/tokens";
+import { CONTAINER_TAB_TINT_ALPHA, CONTAINER_TAB_TINT_REST_ALPHA } from "../containers/tokens";
+import { font, iconButton, withAlpha } from "../ui/tokens";
 import { DockContext, FloatingStrip } from "./context";
 import { tabIn, tileHold } from "./dockCross";
 import { FadeIn } from "./FadeIn";
@@ -170,10 +171,11 @@ export const TabChip = memo(function TabChip({ tabId, width, drawn, tuck, dragge
   const tab = useTab(tabId);
   const container = useWebsiteContainer(tab?.containerId);
   const containerTabIndicator = useSettings((s) => s.containerTabIndicator);
-  const showContainerDot = containerTabIndicator === "dot";
+  const showContainerDot = containerTabIndicator !== "tint" && containerTabIndicator !== "line" && containerTabIndicator !== "engine";
   const pageEngine = usePageEngine(tabId);
   const active = useIsActiveTab(tabId);
   const theme = active ? surfaceTheme(onTint) : onTint;
+  const containerTint = container && containerTabIndicator === "tint" ? PROFILE_COLORS[container.color].swatch : undefined;
   const floating = useContext(FloatingStrip);
   const playing = useTabLive(tabId, (l) => l.playingAudio);
   const mute = useMuteState(tabId);
@@ -196,7 +198,7 @@ export const TabChip = memo(function TabChip({ tabId, width, drawn, tuck, dragge
   return (
     <ThemeOverride theme={theme}>
       <Animated.View {...chipHover.hoverProps} style={{ width: drawn ?? width, height: TOP_STRIP_HEIGHT }}>
-        {active && <SelectedTab width={drawn ?? width} band={band} opaque={dragged} />}
+        {active && <SelectedTab width={drawn ?? width} band={band} opaque={dragged} overlay={containerTint ? withAlpha(containerTint, CONTAINER_TAB_TINT_ALPHA) : undefined} />}
         {container && containerTabIndicator === "line" ? <View pointerEvents="none" style={{ position: "absolute", left: 8, right: 8, top: TAB_TOP + 4, height: 2, borderRadius: CONTAINER_STRIP_INDICATOR_LINE_RADIUS, backgroundColor: PROFILE_COLORS[container.color].swatch }} /> : null}
         {dragged && !active && (
           <View pointerEvents="none" style={[{ position: "absolute", left: 0, width, top: ITEM_TOP, height: ITEM_HEIGHT, backgroundColor: theme.windowTint[0] }, continuousCorners(tabRadius())]} />
@@ -222,6 +224,8 @@ export const TabChip = memo(function TabChip({ tabId, width, drawn, tuck, dragge
                 />
               }
               badge={<UnreadCount unread={unread} ink={ink} />}
+              tintColor={containerTint}
+              tintActive={active}
             >
               <View pointerEvents="none">
                 <TabIcon
@@ -232,7 +236,7 @@ export const TabChip = memo(function TabChip({ tabId, width, drawn, tuck, dragge
                   color={active ? ink : undefined}
                   containerEngine={container && containerTabIndicator === "engine" ? pageEngine : undefined}
                   containerEngineColor={container ? PROFILE_COLORS[container.color].swatch : undefined}
-                  containerDot={container && showContainerDot ? { color: PROFILE_COLORS[container.color].swatch, cutoutColor: active ? (onBand && palette.background ? palette.background : theme.card) : theme.windowTint[0] } : undefined}
+                  containerDot={container && showContainerDot ? { color: PROFILE_COLORS[container.color].swatch, cutoutColor: active ? (onBand && palette.background ? palette.background : theme.card) : theme.windowTint[0], mode: containerTabIndicator, selected: active } : undefined}
                 />
                 <TabBadges tabId={tab.id} />
                 {compact && (playing || mute) ? <AudioBadge mute={mute} color={theme.textTab} plate={theme.windowTint[0]} /> : null}
@@ -282,6 +286,8 @@ function ChipRow({
   inset,
   action,
   badge,
+  tintColor,
+  tintActive,
   children,
 }: {
   hover: ChipHover;
@@ -291,12 +297,14 @@ function ChipRow({
   inset?: number;
   action: ReactNode;
   badge: ReactNode;
+  tintColor?: string;
+  tintActive?: boolean;
   children: ReactNode;
 }) {
   const hovered = useChipHovered(hover);
   const closing = inset === undefined && hovered && !!action;
   return (
-    <ItemRow hovered={(hovered || dragged) && !quiet} pressed={pressed} inset={inset}>
+    <ItemRow hovered={(hovered || dragged) && !quiet} pressed={pressed} inset={inset} tintColor={tintColor} tintActive={!!tintActive}>
       {children}
       {inset === undefined && !closing ? badge : null}
       {closing ? <View style={CLOSE_ROOM} /> : null}
@@ -312,8 +320,10 @@ function ChipRow({
 const CLOSE_OVERLAY = { position: "absolute", right: CHIP_PAD.right, top: 0, bottom: 0, justifyContent: "center" } as const;
 const CLOSE_ROOM = { width: iconButton.xs.box } as const;
 
-export function ItemRow({ hovered, pressed, padded = true, inset, children }: { hovered: boolean; pressed: boolean; padded?: boolean; inset?: number; children: React.ReactNode }) {
+export function ItemRow({ hovered, pressed, padded = true, inset, tintColor, tintActive = false, children }: { hovered: boolean; pressed: boolean; padded?: boolean; inset?: number; tintColor?: string; tintActive?: boolean; children: React.ReactNode }) {
   const theme = useTheme();
+  const tinted = !!tintColor && (hovered || pressed || tintActive);
+  const tintAlpha = tinted ? CONTAINER_TAB_TINT_ALPHA : CONTAINER_TAB_TINT_REST_ALPHA;
   return (
     <View
       style={{
@@ -328,7 +338,7 @@ export function ItemRow({ hovered, pressed, padded = true, inset, children }: { 
         paddingRight: inset ?? (padded ? CHIP_PAD.right : 0),
       }}
     >
-      <HoverFill shown={pressed || hovered} color={pressed ? theme.tabPressed : theme.tabHover} radius={tabRadius()} />
+      <HoverFill shown={pressed || hovered || (!!tintColor && !tintActive)} color={tintColor ? withAlpha(tintColor, tintAlpha) : pressed ? theme.tabPressed : theme.tabHover} radius={tabRadius()} />
       {children}
     </View>
   );
