@@ -1,7 +1,11 @@
 import { useBrowser } from "../browser/store";
+import { recordWatch, useKeyed } from "../browser/keyedWatch";
+import type { BrowserState } from "../browser/store";
+
+const watchContainers = recordWatch<BrowserState, BrowserState["containers"]>(() => useBrowser, (s) => s.containers);
 
 export function useWebsiteContainer(id: string | undefined) {
-  return useBrowser((s) => (id ? s.containers[id] : undefined));
+  return useKeyed(watchContainers, id, () => (id ? useBrowser.getState().containers[id] : undefined));
 }
 
 export function useWebsiteContainerCount() {
