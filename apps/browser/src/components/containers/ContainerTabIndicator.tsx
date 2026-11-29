@@ -1,5 +1,6 @@
 import { View } from "react-native";
 import { containerDotLayout } from "../sidebar/engineMarkLayout";
+import { CONTAINER_DOT_CUTOUT_RADIUS, CONTAINER_DOT_RADIUS } from "./tokens";
 
 export function ContainerTabIndicator({ color, cutoutColor, size }: {
   color: string;
@@ -18,7 +19,7 @@ const CUTOUT = {
   position: "absolute",
   width: 11,
   height: 11,
-  borderRadius: 6,
+  borderRadius: CONTAINER_DOT_CUTOUT_RADIUS,
   alignItems: "center",
   justifyContent: "center",
 } as const;
@@ -26,5 +27,5 @@ const CUTOUT = {
 const DOT = {
   width: 7,
   height: 7,
-  borderRadius: 4,
+  borderRadius: CONTAINER_DOT_RADIUS,
 } as const;

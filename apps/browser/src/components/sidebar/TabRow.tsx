@@ -45,6 +45,7 @@ import type { RowSection } from "./dragModel";
 import type { SplitDropSide } from "../../state/drag/drops";
 import { buttonMotion, usePressScaleMotion } from "../ui/motion";
 import { useWebsiteContainer } from "../../state/containers/hooks";
+import { CONTAINER_TAB_INDICATOR_LINE_RADIUS } from "../containers/tokens";
 import { usePageEngine } from "../../state/engines/hooks";
 
 export const TabRowItem = memo(function TabRowItem({
@@ -172,7 +173,7 @@ export const TabRow = memo(function TabRow({
         <>
           <RowHoverFill cell={cell} pressed={pressed} color={pressed ? pressedFill : hoverFill} radius={radius.chrome} />
           {surface}
-          {container && containerTabIndicator === "line" ? <View pointerEvents="none" style={{ position: "absolute", right: 7, top: 8, bottom: 8, width: 3, borderRadius: 2, backgroundColor: PROFILE_COLORS[container.color].swatch }} /> : null}
+          {container && containerTabIndicator === "line" ? <View pointerEvents="none" style={{ position: "absolute", right: 7, top: 8, bottom: 8, width: 3, borderRadius: CONTAINER_TAB_INDICATOR_LINE_RADIUS, backgroundColor: PROFILE_COLORS[container.color].swatch }} /> : null}
           {previewFade(preview, <>
             {iconSlot}
             {pip && (
