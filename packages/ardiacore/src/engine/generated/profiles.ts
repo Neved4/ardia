@@ -7,8 +7,6 @@ export type ProfilesCalls = {
   "profiles.unloadIdle": [Profile, { status: "released" | "pending" | "busy"; tabs: string[]; heldBy?: string }];
   "profiles.deleteData": [Profile, { remaining: string[] }];
   "profiles.clearBrowsingData": [Profile & { types: BrowsingDataType[]; since: number | null }, null];
-  "profiles.clearContainerStorage": [Profile & { containerId: string; since: number | null }, { ok: true }];
-  "profiles.deleteContainerStorage": [Profile & { containerId: string }, { ok: true }];
 };
 
 export type ProfilesEvents = {
