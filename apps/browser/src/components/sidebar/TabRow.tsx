@@ -153,7 +153,7 @@ export const TabRow = memo(function TabRow({
               )}
             </View>
     );
-  }, [tab, container, badged, iconMarks, quiet, resettable, resetting, textOnly, backToPinHint, resetInk, backToPin.hoverProps]);
+  }, [tab, container, containerTabIndicator, badged, iconMarks, quiet, resettable, resetting, textOnly, backToPinHint, resetInk, backToPin.hoverProps]);
   if (!tab) return null;
   const title = resetting ? "Back to Pinned URL" : tab.customTitle ? tabTitle(tab) : titleWithoutUnread(tabTitle(tab), unread);
   const away = resettable && !resetting ? rowAwayTitle(tab) : null;
