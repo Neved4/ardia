@@ -74,7 +74,8 @@ test("container tabs always use WebKit, regardless of profile and website engine
     websiteEngines: { "https://example.com": "chromium" },
   });
   assert.equal(tabEngine(s, "container"), "webkit");
-  assert.equal(typedNavigationEngine(s, s.tabs.container, "https://other.example/"), "webkit");
+  assert.equal(typedNavigationEngine(s, s.tabs.container, "https://example.com/"), "webkit");
+  assert.equal(typedNavigationEngine(s, s.tabs.container, "https://chromewebstore.google.com/"), "chromium");
 });
 
 test("typing an address follows a rule, else keeps the page's engine", () => {
