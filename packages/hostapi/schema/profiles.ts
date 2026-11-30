@@ -43,7 +43,7 @@ export const profiles = defineDomain({
       windows: "custom",
     },
     clearContainerStorage: {
-      args: "Profile & { containerId: string; since: number | null }",
+      args: "Profile & { containerId: string; types: BrowsingDataType[]; since: number | null }",
       result: "{ ok: boolean }",
       desktop: "absent",
       mac: "custom",

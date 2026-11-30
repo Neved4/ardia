@@ -32,7 +32,7 @@ test("clearing cookies and site data clears every container for the selected pro
     ...containerIds.map(() => ({ domain: "profiles", verb: "clearContainerStorage", profile: "work-profile" })),
   ]);
   assert.deepEqual(containerStorageCalls, [
-    ...containerIds.map((containerId) => ({ profile: "work-profile", containerId, since: 1234 })),
+    ...containerIds.map((containerId) => ({ profile: "work-profile", containerId, types: ["siteData", "cache"], since: 1234 })),
   ]);
 });
 
