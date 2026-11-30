@@ -6,7 +6,7 @@ export function engineMarkLayout(size: number) {
 
 export function containerDotLayout(size: number) {
   const { box, offset } = engineMarkLayout(size);
-  const diameter = 11;
+  const diameter = Math.round(size * (11 / 16));
   const cutoutOffset = offset + (diameter - box) / 2;
   return { diameter, right: -cutoutOffset, bottom: -cutoutOffset };
 }
