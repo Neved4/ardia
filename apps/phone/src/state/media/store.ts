@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { SharedValue } from "react-native-reanimated";
 import { pages, type PageMediaCommand, type PageMediaEvent, type WebVideoOutcome } from "../../platform/pages";
 import type { Counted } from "../../lib/telemetrySchema";
 import { openTab, useBrowse } from "../browse/store";
@@ -31,6 +32,21 @@ const dropPending = (pageId: string) =>
 export const mediaOffered = () => pages.reportsMedia();
 
 export const useMiniPlayerRoom = create<{ room: number }>()(() => ({ room: 0 }));
+
+export const useMiniPlayerBeside = create<{ fold: SharedValue<number> | null; pillWidth: number; beside: boolean }>()(() => ({ fold: null, pillWidth: 0, beside: false }));
+
+export const noteBarFold = (fold: SharedValue<number> | null) => {
+  if (useMiniPlayerBeside.getState().fold !== fold) useMiniPlayerBeside.setState({ fold });
+};
+
+export const notePillWidth = (pillWidth: number) => {
+  const rounded = Math.round(pillWidth);
+  if (useMiniPlayerBeside.getState().pillWidth !== rounded) useMiniPlayerBeside.setState({ pillWidth: rounded });
+};
+
+export const noteMiniPlayerBeside = (beside: boolean) => {
+  if (useMiniPlayerBeside.getState().beside !== beside) useMiniPlayerBeside.setState({ beside });
+};
 
 export const setMiniPlayerRoom = (room: number) => {
   if (useMiniPlayerRoom.getState().room !== room) useMiniPlayerRoom.setState({ room });
@@ -141,7 +157,6 @@ export function useMiniPlayer(): MiniPlayerView {
   const pending = useMedia((s) => s.pending);
   const shelf = withPending(confirmed, pending, Date.now());
   const dismissed = useMedia((s) => s.dismissed);
-  const surface = useBrowse((s) => s.surface);
   const sheet = useBrowse((s) => s.sheet);
   const selectedId = useTabs((s) => s.selectedId);
   const incognito = useTabs((s) => s.incognito);
@@ -161,7 +176,6 @@ export function useMiniPlayer(): MiniPlayerView {
   }) : null;
   const shows = miniPlayerShows(media, {
     enabled,
-    surface,
     selectedId,
     covered: searching || pageCovered || libraryOpen || settingsOpen || onboarding || voice || sheet !== null,
     incognito,

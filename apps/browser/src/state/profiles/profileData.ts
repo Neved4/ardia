@@ -3,6 +3,7 @@ import { useBrowser } from "../browser/store";
 import { engineProfile } from "../browser/model";
 import { noteProfileDataDeleted } from "../telemetry/profileDataCounts";
 import { forgetSiteDataProfile, whileClearingSiteData } from "../engines/siteData";
+import { forgetTypedRedirectsProfile } from "../omnibox/typedRedirectsStore";
 import { consentToken } from "../telemetry/client";
 import { warnFor } from "../telemetry/logs";
 
@@ -41,6 +42,7 @@ async function drain() {
         continue;
       }
       forgetSiteDataProfile(engine);
+      forgetTypedRedirectsProfile(engine);
       const containerResults = await Promise.all(
         Object.keys(useBrowser.getState().containers).map((containerId) => deleteContainerStorage(engine, containerId).catch(() => ({ ok: false }))),
       );
