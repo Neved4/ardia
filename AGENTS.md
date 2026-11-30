@@ -39,6 +39,9 @@ For the architecture and the test tooling, read `docs/agent-brief.md`.
   formats or stages code. Give it the full brief each round (it doesn't share your context), including what you
   changed since the last round, how you verified it and which earlier findings you fixed or rejected and why.
   Round 1 asks for every finding at once, nits included, ranked by severity, so later rounds only check fixes.
+  Word every Codex brief around correctness, robustness and input validation, and ask it to report a suspected crash
+  path as a code finding with the input and the line, never to build a demonstration: OpenAI's filter stopped two
+  review runs for possible cybersecurity risk, one while it was building a crash demo (#4751).
   Reproduce each finding before fixing it. Cap review loops at 2 rounds per PR, plus a third only for a
   high-severity finding still open (stop earlier once approved or only nits remain). Blockers still open after
   that go to the owner with the finding and its repro; nits go in a follow-up issue, not another round.
@@ -300,7 +303,9 @@ cross-builds. Don't spin up Boat VMs.
   `scripts/agent/locked <pod|chromium> -- <command>` (usage in the script); its lock dies with its holder.
 - **Never wait open-ended.** Every wait has a deadline under the Bash tool's 10-minute limit and fails
   fast when the thing it waits on dies: `scripts/agent/await --pid <pid> -- <test>` instead of
-  `until …; do sleep; done`. Run builds with `run_in_background` and act on the notification. Wrap
+  `until …; do sleep; done`. Bound a command that starts helpers (`swift test`, `xcodebuild test`) with
+  `scripts/agent/deadline --timeout <s> -- <command>`, not `timeout`, which stops only the command and leaves its
+  helpers running. Run builds with `run_in_background` and act on the notification. Wrap
   screen captures in `timeout 20` (they hang while the screen is locked). Never wait for another agent's
   edit to appear; report the dependency instead. A delegated agent isn't woken when its background job finishes
   after its turn ends, so it waits on the job in the same turn (or runs it in the foreground). It never ends with
@@ -332,7 +337,9 @@ cross-builds. Don't spin up Boat VMs.
   Never cut or publish a nightly or stable release unless the owner explicitly asks for a release in that
   request. Scheduled and background jobs open a PR with the `full-stop` skill and stop for the owner. Once asked,
   a release goes all the way through the flow above. After an update, the app opens the release notes on ardia.dev.
-- **iPhone builds.** Upload to TestFlight only when the owner asks, at the version pinned in iOS Release. Let App Store
+- **iPhone builds.** When the owner says "build" in any form ("the build", "get the build out", "I want a build"), they
+  mean a development-signed build installed on their own iPhone, never a TestFlight upload, the Internal group or App
+  Review. Upload to TestFlight only when the owner names TestFlight, at the version pinned in iOS Release. Let App Store
   Connect pick the build number. "Get a build on my phone" means installing a development-signed build on the owner's
   iPhone over USB or through Xcode's paired wireless connection. Use a local Xcode build or an iOS Release `device`
   IPA. See `docs/phone.md` for both paths.

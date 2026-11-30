@@ -1,11 +1,12 @@
 import { blocking } from "../../platform/blocking";
+import { returnToMediaTab, startMediaSettings, takeMediaEvent, webVideoCount } from "../media/store";
 import { downloads, type DownloadEvent } from "../../platform/downloads";
 import { pages, type PageEngineEvent, type PageRequestAnswer } from "../../platform/pages";
 
 export type { ReadableContent } from "../../platform/pages";
 import { cleanLinkTitle, cleanUrl } from "@ardia/core/src/cleanUrl.ts";
 import { copyLink, openExternal, preferredLanguage, pressHaptic, shareLink, sharePageWithPrint, successHaptic } from "../../platform/system";
-import { cancelSearch, closeArchive, deckPullCommitted, openTab, showDeck, takeSheetFromSettings, useBrowse } from "../browse/store";
+import { cancelSearch, closeArchive, closeTabBackToOpeningApp, deckPullCommitted, openTab, showDeck, takeSheetFromSettings, useBrowse } from "../browse/store";
 import { display } from "../search/omnibox";
 import { prepareSearch, presentSearch, searchState } from "../search/store";
 import { setPreference } from "../settings/store";
@@ -776,8 +777,19 @@ function pageEvent(event: PageEngineEvent) {
     case "pages.dark":
       notePageDark(event.dark);
       return;
-    case "pages.webVideo":
-      if (!event.isPrivate) countUsage(event.outcome === "floated" ? "web_videos_floated" : "web_videos_kept_playing");
+    case "pages.webVideo": {
+      const field = webVideoCount(event.outcome);
+      if (field && !event.isPrivate) countUsage(field);
+      return;
+    }
+    case "pages.media":
+      takeMediaEvent(event);
+      return;
+    case "pages.mediaReturn":
+      returnToMediaTab(event.pageId);
+      return;
+    case "pages.scriptlets":
+      if (!event.isPrivate) countUsage("scriptlet_pages");
       return;
     default:
       return;
@@ -790,6 +802,7 @@ export function startPageUi() {
   if (started) return;
   started = true;
   listenToPages(pageEvent);
+  startMediaSettings();
   watchDownloadSlot();
   void refreshPageSummariesEnabled();
   try {
@@ -867,6 +880,7 @@ export function handleSystemBack(): boolean {
       void pageHandle(id)?.goBack();
       return true;
     case "deck":
+      if (id && closeTabBackToOpeningApp(id)) return false;
       void showDeck();
       return true;
     default:
