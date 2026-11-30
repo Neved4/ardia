@@ -45,9 +45,17 @@ test("deleting an unused profile removes its persistent container storage", asyn
   containerStorageCalls.length = 0;
   const stop = startProfileDataCleanup();
   useBrowser.getState().deleteProfile(profileId);
+  const cleanupFinished = new Promise((resolve) => {
+    const unsubscribe = useBrowser.subscribeTo(["orphanedProfileData"], (state) => {
+      if (!state.orphanedProfileData.includes(engine)) {
+        unsubscribe();
+        resolve();
+      }
+    });
+  });
   try {
     t.mock.timers.tick(1600);
-    await new Promise(setImmediate);
+    await cleanupFinished;
     assert.ok(containerStorageCalls.some((call) => call.profile === engine && call.containerId === containerId && call.since === undefined));
     assert.ok(!useBrowser.getState().orphanedProfileData.includes(engine));
   } finally {
