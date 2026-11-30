@@ -76,10 +76,18 @@ test("container tabs retain the engine assigned to the tab", () => {
     pageEngine: "chromium",
     websiteEngines: { "https://example.com": "chromium" },
   });
-  assert.equal(tabEngine(s, "webkit-container"), "webkit");
-  assert.equal(typedNavigationEngine(s, s.tabs["webkit-container"], "https://other.example/"), "webkit");
-  assert.equal(tabEngine(s, "chromium-container"), "chromium");
-  assert.equal(typedNavigationEngine(s, s.tabs["chromium-container"], "https://other.example/"), "chromium");
+  const webkitTab = tab("container", { containerId: "work", engine: "webkit", url: "https://example.com/" });
+  const combined = state([webkitTab, ...Object.values(s.tabs)], {
+    ...s.settings,
+    websiteEngines: { "https://example.com": "chromium" },
+  });
+  assert.equal(tabEngine(combined, "container"), "webkit");
+  assert.equal(typedNavigationEngine(combined, combined.tabs.container, "https://example.com/"), "webkit");
+  assert.equal(typedNavigationEngine(combined, combined.tabs.container, "https://chromewebstore.google.com/"), "chromium");
+  assert.equal(tabEngine(combined, "webkit-container"), "webkit");
+  assert.equal(typedNavigationEngine(combined, combined.tabs["webkit-container"], "https://other.example/"), "webkit");
+  assert.equal(tabEngine(combined, "chromium-container"), "chromium");
+  assert.equal(typedNavigationEngine(combined, combined.tabs["chromium-container"], "https://other.example/"), "chromium");
 });
 
 test("typing an address follows a rule, else keeps the page's engine", () => {

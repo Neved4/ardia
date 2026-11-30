@@ -45,7 +45,7 @@ import type { RowSection } from "./dragModel";
 import type { SplitDropSide } from "../../state/drag/drops";
 import { buttonMotion, usePressScaleMotion } from "../ui/motion";
 import { useWebsiteContainer } from "../../state/containers/hooks";
-import { usePageEngine } from "../../state/engines/hooks";
+import { CONTAINER_TAB_INDICATOR_LINE_RADIUS, CONTAINER_TAB_TINT_ALPHA } from "../containers/tokens";
 
 export const TabRowItem = memo(function TabRowItem({
   tabId,
@@ -81,8 +81,7 @@ export const TabRow = memo(function TabRow({
   const { tab, flags } = useRowState(tabId, windowId);
   const container = useWebsiteContainer(tab?.containerId);
   const containerTabIndicator = useSettings((settings) => settings.containerTabIndicator);
-  const showContainerDot = containerTabIndicator === "dot";
-  const pageEngine = usePageEngine(tabId);
+  const showContainerDot = containerTabIndicator !== "tint" && containerTabIndicator !== "lines";
   const active = !!(flags & ACTIVE);
   const selected = !!(flags & SELECTED);
   const playingAudio = !!(flags & PLAYING);
@@ -104,6 +103,7 @@ export const TabRow = memo(function TabRow({
   const preview = useSplitPreview(splitSide, 1);
   const [pressed, setPressed] = useState(false);
   const fill = active ? (quiet ? tokens.quietWash : theme.tabSelected) : selected ? tokens.multiSelected : ink.clear;
+  const containerTint = container && containerTabIndicator === "tint" ? PROFILE_COLORS[container.color].swatch : undefined;
   const plain = !active && !selected;
   const pressedFill = quiet ? tokens.quietPressed : theme.tabPressed;
   cell.plain = plain;
@@ -139,7 +139,7 @@ export const TabRow = memo(function TabRow({
                       </View>
                     ) : (
                       <View>
-                        <RowTabIcon tabId={shown.id} url={shown.url} favicon={shown.favicon} icon={shown.customIcon} profileId={shown.profileId} marks={iconMarks & ICON_MARKS} sleeping={!!(iconMarks & SLEEPING)} compact={quiet} containerEngine={container && containerTabIndicator === "engine" ? pageEngine : undefined} containerEngineColor={container ? PROFILE_COLORS[container.color].swatch : undefined} containerDot={container && showContainerDot ? { color: PROFILE_COLORS[container.color].swatch, cutoutColor: fill !== ink.clear ? fill : theme.windowTint[0] } : undefined} />
+                        <RowTabIcon tabId={shown.id} url={shown.url} favicon={shown.favicon} icon={shown.customIcon} profileId={shown.profileId} marks={iconMarks & ICON_MARKS} sleeping={!!(iconMarks & SLEEPING)} compact={quiet} containerDot={container && showContainerDot ? { color: PROFILE_COLORS[container.color].swatch, cutoutColor: fill !== ink.clear ? fill : theme.windowTint[0], mode: containerTabIndicator } : undefined} />
                         {badged ? <TabBadges tabId={shown.id} /> : null}
                       </View>
                     )}
@@ -147,13 +147,13 @@ export const TabRow = memo(function TabRow({
                 </Pressable>
               ) : (
                 <>
-                  <RowTabIcon tabId={shown.id} url={shown.url} favicon={shown.favicon} icon={shown.customIcon} profileId={shown.profileId} marks={iconMarks & ICON_MARKS} sleeping={!!(iconMarks & SLEEPING)} compact={quiet} containerEngine={container && containerTabIndicator === "engine" ? pageEngine : undefined} containerEngineColor={container ? PROFILE_COLORS[container.color].swatch : undefined} containerDot={container && showContainerDot ? { color: PROFILE_COLORS[container.color].swatch, cutoutColor: fill !== ink.clear ? fill : theme.windowTint[0] } : undefined} />
+                  <RowTabIcon tabId={shown.id} url={shown.url} favicon={shown.favicon} icon={shown.customIcon} profileId={shown.profileId} marks={iconMarks & ICON_MARKS} sleeping={!!(iconMarks & SLEEPING)} compact={quiet} containerDot={container && showContainerDot ? { color: PROFILE_COLORS[container.color].swatch, cutoutColor: fill !== ink.clear ? fill : theme.windowTint[0], mode: containerTabIndicator } : undefined} />
                   {badged ? <TabBadges tabId={shown.id} /> : null}
                 </>
               )}
             </View>
     );
-  }, [tab, container, badged, iconMarks, quiet, resettable, resetting, textOnly, backToPinHint, resetInk, backToPin.hoverProps]);
+  }, [tab, container, containerTabIndicator, badged, iconMarks, quiet, resettable, resetting, textOnly, backToPinHint, resetInk, backToPin.hoverProps]);
   if (!tab) return null;
   const title = resetting ? "Back to Pinned URL" : tab.customTitle ? tabTitle(tab) : titleWithoutUnread(tabTitle(tab), unread);
   const away = resettable && !resetting ? rowAwayTitle(tab) : null;
@@ -172,7 +172,8 @@ export const TabRow = memo(function TabRow({
         <>
           <RowHoverFill cell={cell} pressed={pressed} color={pressed ? pressedFill : hoverFill} radius={radius.chrome} />
           {surface}
-          {container && containerTabIndicator === "line" ? <View pointerEvents="none" style={{ position: "absolute", right: 7, top: 8, bottom: 8, width: 3, borderRadius: 2, backgroundColor: PROFILE_COLORS[container.color].swatch }} /> : null}
+          {containerTint ? <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderRadius: radius.chrome, backgroundColor: withAlpha(containerTint, CONTAINER_TAB_TINT_ALPHA) }} /> : null}
+          {container && containerTabIndicator === "lines" ? <View pointerEvents="none" style={{ position: "absolute", right: 7, top: 8, bottom: 8, width: 3, borderRadius: CONTAINER_TAB_INDICATOR_LINE_RADIUS, backgroundColor: PROFILE_COLORS[container.color].swatch }} /> : null}
           {previewFade(preview, <>
             {iconSlot}
             {pip && (
@@ -204,6 +205,7 @@ export const TabRow = memo(function TabRow({
               ) : null}
             </RowCloseSlot>
             </>, rowSurfaceFrame(textOnly ? TAB_ROW.contentLeft - TAB_ROW.titleGap : TAB_ROW.contentLeft))}
+          {container && containerTabIndicator === "line" ? <View pointerEvents="none" style={{ position: "absolute", right: 7, top: 8, bottom: 8, width: 3, borderRadius: CONTAINER_TAB_INDICATOR_LINE_RADIUS, backgroundColor: PROFILE_COLORS[container.color].swatch }} /> : null}
         </>
       ) })}
       {preview.values ? <SplitPreview panes={SINGLE(tabId)} values={preview.values} rowActive={active && !quiet} /> : null}

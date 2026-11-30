@@ -385,7 +385,7 @@ const cliControl = (on: boolean | null) => testGlobals.acTestCliControl?.(on) ??
 export const cancelledDownloads: string[] = [];
 export const downloadSettingsWrites: { profile: string; folder?: string; askWhereToSave?: boolean }[] = [];
 export const clearedSiteData: { profile: string; origin: string; engine?: string; containerId?: string }[] = [];
-export const containerStorageCalls: { profile: string; containerId: string; since?: number | null }[] = [];
+export const containerStorageCalls: { profile: string; containerId: string; types?: string[]; since?: number | null }[] = [];
 export const containerStorageClear = { ok: true };
 const endedWebKitSessions: string[] = [];
 export const removedStagings: string[] = [];
@@ -567,8 +567,8 @@ const fakeModules = {
     },
     deleteData: ({ profile }) => (deletedProfileData.push(profile), { remaining: profileDataLeft.get(profile) ?? [] }),
     clearBrowsingData: () => null,
-    clearContainerStorage: ({ profile, containerId, since }) => {
-      containerStorageCalls.push({ profile, containerId, since });
+    clearContainerStorage: ({ profile, containerId, types, since }) => {
+      containerStorageCalls.push({ profile, containerId, types: types as string[], since });
       if (!containerStorageClear.ok) throw new Error("container storage could not be cleared");
       return { ok: true as const };
     },

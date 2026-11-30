@@ -32,11 +32,12 @@ test("clearing cookies and site data clears every container for the selected pro
     ...containerIds.map(() => ({ domain: "profiles", verb: "clearContainerStorage", profile: "work-profile" })),
   ]);
   assert.deepEqual(containerStorageCalls, [
-    ...containerIds.map((containerId) => ({ profile: "work-profile", containerId, since: 1234 })),
+    ...containerIds.map((containerId) => ({ profile: "work-profile", containerId, types: ["siteData", "cache"], since: 1234 })),
   ]);
 });
 
-test("deleting an unused profile removes its persistent container storage", async () => {
+test("deleting an unused profile removes its persistent container storage", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   useBrowser.getState().hydrate({});
   const containerId = useBrowser.getState().createContainer({ name: "Work" });
   const profileId = useBrowser.getState().createProfile({ name: "Doomed" });
@@ -44,8 +45,17 @@ test("deleting an unused profile removes its persistent container storage", asyn
   containerStorageCalls.length = 0;
   const stop = startProfileDataCleanup();
   useBrowser.getState().deleteProfile(profileId);
+  const cleanupFinished = new Promise((resolve) => {
+    const unsubscribe = useBrowser.subscribeTo(["orphanedProfileData"], (state) => {
+      if (!state.orphanedProfileData.includes(engine)) {
+        unsubscribe();
+        resolve();
+      }
+    });
+  });
   try {
-    await new Promise((resolve) => setTimeout(resolve, 1600));
+    t.mock.timers.tick(1600);
+    await cleanupFinished;
     assert.ok(containerStorageCalls.some((call) => call.profile === engine && call.containerId === containerId && call.since === undefined));
     assert.ok(!useBrowser.getState().orphanedProfileData.includes(engine));
   } finally {

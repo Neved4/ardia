@@ -21,7 +21,7 @@ public class ProfilesModule: Module {
       PageEngines.clearBrowsingData(profile: args.profile, types: try args.strings("types"), since: try args.optionalDouble("since") ?? 0) { reply.service(nil, $0) }
     },
     clearContainerStorage: { args, reply in
-      PageEngines.clearContainerStorage(profile: args.profile, containerId: try args.text("containerId"), since: try args.optionalDouble("since") ?? 0) {
+      PageEngines.clearContainerStorage(profile: args.profile, containerId: try args.text("containerId"), types: try args.strings("types"), since: try args.optionalDouble("since") ?? 0) {
         guard $0 else { return reply.fail("ERR_ENGINE", "container storage could not be cleared") }
         reply.ok(["ok": true])
       }

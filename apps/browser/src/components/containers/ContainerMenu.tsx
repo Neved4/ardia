@@ -1,10 +1,9 @@
 import { PROFILE_COLORS } from "../ui/theme";
 import { chooseFromMenu, type ChoiceItem } from "../../state/app/menuChoice";
 import { showToast } from "../../state/app/toasts";
-import { prompt } from "../../platform/dialogs";
+import { prompt } from "../../state/app/system";
 import { createWebsiteContainer, deleteWebsiteContainer, openWebsiteContainerTab, updateWebsiteContainer } from "../../state/containers/actions";
-import { websiteContainersForMenu } from "../../state/containers/current";
-import { useBrowser } from "../../state/browser/store";
+import { websiteContainer, websiteContainersForMenu } from "../../state/containers/current";
 import { CONTAINER_SYMBOLS } from "./containerSymbols";
 import type { WebsiteContainer } from "../../state/browser/types";
 
@@ -78,7 +77,7 @@ export async function openWebsiteContainerMenu(windowId: string, url?: string) {
   } else if (choice.kind === "open") {
     openWebsiteContainerTab(windowId, choice.containerId, url);
   } else if (choice.kind === "rename") {
-    const container = useBrowser.getState().containers[choice.containerId];
+    const container = websiteContainer(choice.containerId);
     if (!container) return;
     const name = await prompt({ title: "Rename Container", value: container.name, placeholder: "Container name", confirmTitle: "Rename", windowId });
     if (name !== null) updateWebsiteContainer(choice.containerId, { name });

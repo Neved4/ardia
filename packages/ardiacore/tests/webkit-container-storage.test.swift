@@ -78,6 +78,7 @@ struct WebKitContainerStorageTest {
                  "private containers must be separate and ephemeral")
 
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 280), styleMask: [], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
     window.orderOut(nil)
 
     let (workPage, workWaiter) = makePage(store: work, window: window)

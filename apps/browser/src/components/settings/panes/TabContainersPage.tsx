@@ -1,12 +1,9 @@
 import { useRef, useState } from "react";
 import { AccessibilityInfo, findNodeHandle, View } from "react-native";
-import { useShallow } from "zustand/react/shallow";
-import { prompt } from "../../../platform/dialogs";
-import { confirm } from "../../../state/app/system";
+import { confirm, prompt } from "../../../state/app/system";
 import { showToast } from "../../../state/app/toasts";
-import { useBrowser } from "../../../state/browser/store";
-import { canDeleteContainer } from "../../../state/containers/containers";
 import { createWebsiteContainer, deleteWebsiteContainer, updateWebsiteContainer } from "../../../state/containers/actions";
+import { useWebsiteContainers, websiteContainer } from "../../../state/containers/current";
 import { SETTINGS_WINDOW_ID } from "../../../state/settings/settingsWindows";
 import { PROFILE_COLORS } from "../../ui/theme";
 import { Button, DialogActions, DialogTitle, PopUp, Sheet, Symbol, Text, TextField, space } from "../../ui";
@@ -16,6 +13,7 @@ import { closeSettingsSheet, showSettingsSheet } from "../../../state/settings/s
 import { CONTAINER_SYMBOLS } from "../../containers/containerSymbols";
 import type { WebsiteContainer } from "../../../state/browser/types";
 import { ThemeSwatches } from "../ThemeEditor";
+import { CONTAINER_DOT_COLOR_GAP } from "../../containers/tokens";
 import { closeContainerIconPicker, openContainerIconPicker } from "../../containers/ContainerIconPicker";
 import { useSettings } from "../../../state/browser/hooks";
 import { updateSettings } from "../../../state/settings/actions";
@@ -25,20 +23,7 @@ export function TabContainersPage() {
   const [removal, setRemoval] = useState<{ containerId: string; phase: "confirming" | "removing" } | null>(null);
   const removalInProgress = useRef(false);
   const editButtons = useRef(new Map<string, View>());
-  useBrowser(
-    useShallow((s) => [
-      s.containers,
-      s.tabs,
-      s.closedTabs,
-      s.closedWindows,
-      s.parkedPins,
-      s.closedGroups,
-      s.deletedGroups,
-      s.cleanedTabs,
-    ] as const),
-  );
-  const state = useBrowser.getState();
-  const containers = Object.values(state.containers).map((container) => ({ container, canDelete: canDeleteContainer(state, container.id) }));
+  const containers = useWebsiteContainers();
   const removalName = containers.find(({ container }) => container.id === removal?.containerId)?.container.name;
   const headerDescription = removal
     ? removal.phase === "confirming"
@@ -50,7 +35,7 @@ export function TabContainersPage() {
     const name = await prompt({ title: "New Tab Container", placeholder: "Container name", confirmTitle: "Create", windowId: SETTINGS_WINDOW_ID });
     if (name !== null) {
       const id = createWebsiteContainer({ name });
-      const created = useBrowser.getState().containers[id];
+      const created = websiteContainer(id);
       if (created) AccessibilityInfo.announceForAccessibility(`${created.name} tab container created.`);
     }
   };
@@ -140,9 +125,12 @@ export function TabContainersPage() {
           <PopUp
             value={containerTabIndicator}
             options={[
-              { value: "dot", title: "Dot" },
-              { value: "line", title: "Line" },
-              { value: "engine", title: "Engine" },
+              { value: "tint", title: "Tint" },
+              { value: "lines", title: "Lines" },
+              { value: "glossy", title: "Glossy" },
+              { value: "dots", title: "Dots" },
+              { value: "halo", title: "Halo" },
+              { value: "pigment", title: "Pigment" },
             ]}
             onChange={(containerTabIndicator) => updateSettings({ containerTabIndicator })}
             accessibilityLabel="Tab indicator"
@@ -193,7 +181,7 @@ function ContainerEditorSheet({ container, returnFocusTo }: { container: Website
       </FormField>
       <FormField label="Color">
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.m }}>
-          <ThemeSwatches color={color} onPreset={setColor} size={24} gap={10} accessibilityLabel="Container color" />
+          <ThemeSwatches color={color} onPreset={setColor} size={24} gap={CONTAINER_DOT_COLOR_GAP} accessibilityLabel="Container color" />
           <Text size="small" tone="textSecondary">{PROFILE_COLORS[color].name}</Text>
         </View>
       </FormField>

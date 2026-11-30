@@ -13,7 +13,7 @@ export function clearBrowsingData(profile: string, types: BrowsingDataType[], si
   return whileClearingSiteData(profile, types, async () => {
     await clearEngineBrowsingData(profile, types, since);
     if (!types.includes("siteData") && !types.includes("cache")) return;
-    const results = await Promise.all(Object.keys(useBrowser.getState().containers).map((containerId) => clearContainerStorage(profile, containerId, since)));
+    const results = await Promise.all(Object.keys(useBrowser.getState().containers).map((containerId) => clearContainerStorage(profile, containerId, types, since)));
     if (results.some((result) => !result.ok)) throw new Error("Couldn't clear website container storage");
   });
 }

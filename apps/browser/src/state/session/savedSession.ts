@@ -12,10 +12,14 @@ import { profilesWithOwnLooks } from "../../lib/presetLook";
 import { layoutDrops } from "../browser/hydratedLayout";
 import { defaultWebsiteContainers } from "../containers/containers";
 
-export const SESSION_VERSION = 11;
+export const SESSION_VERSION = 12;
+const sessionWithDefaultContainers = (doc: SavedObject): SavedObject => {
+  if (Object.hasOwn(doc, "containers") || !Object.keys(doc).some((key) => key !== "version")) return doc;
+  return { ...doc, containers: defaultWebsiteContainers() };
+};
 const onListedRows = (migrations: Migrations): Migrations =>
   Object.fromEntries(Object.entries(migrations).map(([version, migrate]) => [version, (doc: SavedObject) => migrate(sessionWithListedRows(doc))]));
-export const SESSION_MIGRATIONS: Migrations = onListedRows({ 2: sessionWithCleanUpMinutes, 3: sessionWithOwnTabMutes, 4: sessionWithTabPages, 5: sessionWithTabPins, 6: sessionWithSplitSlots, 7: sessionWithSettingsMeta, 8: sessionWithPinChoiceStamps, 9: sessionWithNewTabLinksInLittleArdia, 10: sessionWithUnreadCountsOffByDefault });
+export const SESSION_MIGRATIONS: Migrations = onListedRows({ 2: sessionWithCleanUpMinutes, 3: sessionWithOwnTabMutes, 4: sessionWithTabPages, 5: sessionWithTabPins, 6: sessionWithSplitSlots, 7: sessionWithSettingsMeta, 8: sessionWithPinChoiceStamps, 9: sessionWithNewTabLinksInLittleArdia, 10: sessionWithUnreadCountsOffByDefault, 11: sessionWithDefaultContainers });
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter(isString) : []);
 const has = (o: SavedObject, keys: readonly string[]) => keys.every((k) => isString(o[k]));

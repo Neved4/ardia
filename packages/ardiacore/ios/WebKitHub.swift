@@ -202,11 +202,15 @@ final class WebKitHub: NSObject, WKScriptMessageHandler {
     }
   }
 
-  func clearContainerData(profile: String, containerId: String, sinceMilliseconds: Double, completion: @escaping (Bool) -> Void) {
+  func clearContainerData(profile: String, containerId: String, types: [String], sinceMilliseconds: Double, completion: @escaping (Bool) -> Void) {
     guard !containerId.isEmpty else { return completion(false) }
     let since = sinceMilliseconds > 0 ? Date(timeIntervalSince1970: sinceMilliseconds / 1000) : Date.distantPast
+    var kinds = Set<String>()
+    if types.contains("siteData") { kinds.formUnion(Self.siteDataTypes) }
+    if types.contains("cache") { kinds.formUnion([WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache, WKWebsiteDataTypeFetchCache]) }
+    guard !kinds.isEmpty else { return completion(true) }
     stores.dataStore(for: profile, containerId: containerId)
-      .removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: since) {
+      .removeData(ofTypes: kinds, modifiedSince: since) {
         completion(true)
       }
   }

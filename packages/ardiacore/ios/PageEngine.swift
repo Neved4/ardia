@@ -11,7 +11,7 @@ protocol PageEngine {
   func setSiteSetting(profile: String, origin: String, type: String, value: String)
   func clearSiteData(profile: String, origin: String, done: @escaping (Any?, String?) -> Void)
   func clearContainerSiteData(profile: String, origin: String, containerId: String, done: @escaping (Any?, String?) -> Void)
-  func clearContainerStorage(profile: String, containerId: String, since: Double, done: @escaping (Bool) -> Void)
+  func clearContainerStorage(profile: String, containerId: String, types: [String], since: Double, done: @escaping (Bool) -> Void)
   func deleteContainerStorage(profile: String, containerId: String, done: @escaping (Bool) -> Void)
   func prepareTransfer(_ key: String)
   func releaseTransfer(_ key: String)
@@ -56,14 +56,14 @@ struct ChromiumPageEngine: PageEngine {
     ArdiaServices.clearContainerSiteData(profile: profile, containerId: containerId, origin: origin, reply: done)
   }
 
-  func clearContainerStorage(profile: String, containerId: String, since: Double, done: @escaping (Bool) -> Void) {
+  func clearContainerStorage(profile: String, containerId: String, types _: [String], since: Double, done: @escaping (Bool) -> Void) {
     ArdiaServices.clearContainerStorage(profile: profile, containerId: containerId, since: since) { value, error in
       done(error == nil && ((value as? [String: Any])?["ok"] as? Bool ?? false))
     }
   }
 
   func deleteContainerStorage(profile: String, containerId: String, done: @escaping (Bool) -> Void) {
-    clearContainerStorage(profile: profile, containerId: containerId, since: 0, done: done)
+    clearContainerStorage(profile: profile, containerId: containerId, types: ["siteData", "cache"], since: 0, done: done)
   }
 
   func prepareTransfer(_ key: String) { ArdiaWebView.prepareTransfer(key) }
@@ -119,8 +119,8 @@ struct WebKitPageEngine: PageEngine {
     hub.clearSiteData(profile: profile, host: host, containerId: containerId) { done($0, nil) }
   }
 
-  func clearContainerStorage(profile: String, containerId: String, since: Double, done: @escaping (Bool) -> Void) {
-    hub.clearContainerData(profile: profile, containerId: containerId, sinceMilliseconds: since, completion: done)
+  func clearContainerStorage(profile: String, containerId: String, types: [String], since: Double, done: @escaping (Bool) -> Void) {
+    hub.clearContainerData(profile: profile, containerId: containerId, types: types, sinceMilliseconds: since, completion: done)
   }
 
   func deleteContainerStorage(profile: String, containerId: String, done: @escaping (Bool) -> Void) {
@@ -196,15 +196,15 @@ enum PageEngines {
     webKit.deleteProfileData(profile: profile) { webKitLeft = $0; finish() }
   }
 
-  static func clearContainerStorage(profile: String, containerId: String, since: Double, done: @escaping (Bool) -> Void) {
+  static func clearContainerStorage(profile: String, containerId: String, types: [String], since: Double, done: @escaping (Bool) -> Void) {
     var chromiumResult: Bool?
     var webKitResult: Bool?
     let finish = {
       guard let chromiumResult, let webKitResult else { return }
       done(chromiumResult && webKitResult)
     }
-    chromium.clearContainerStorage(profile: profile, containerId: containerId, since: since) { chromiumResult = $0; finish() }
-    webKit.clearContainerStorage(profile: profile, containerId: containerId, since: since) { webKitResult = $0; finish() }
+    chromium.clearContainerStorage(profile: profile, containerId: containerId, types: types, since: since) { chromiumResult = $0; finish() }
+    webKit.clearContainerStorage(profile: profile, containerId: containerId, types: types, since: since) { webKitResult = $0; finish() }
   }
 
   static func deleteContainerStorage(profile: String, containerId: String, done: @escaping (Bool) -> Void) {
