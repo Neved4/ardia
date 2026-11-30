@@ -1,19 +1,22 @@
-import { createContext, useContext } from "react";
+import { createContext, use } from "react";
 import { opaqueThemeTint, PRESET_BACKDROP, resolveTheme, requestedDarkFor, shownLook, themeAccent, themeBackdrop, themePalette, type LookSource, type ProfileColor, type ProfileLookFields, type ProfileTheme } from "../../lib/profileLook";
 import type { ThemeBackdropProps } from "@ardia/core";
 import { backdropTint, opaqueTint, tintForHue, type BackdropTint } from "../../lib/windowTint";
-import { isRgbFunction, luminance, mix, over, parseColor, rgbToHsl, toHex } from "../../lib/color";
+import { contrastRatio, isRgbFunction, luminance, mix, over, parseColor, rgbToHsl, toHex } from "../../lib/color";
 import { CARD_INSET, DEFAULT_SIDEBAR_WIDTH } from "../../lib/windowLayout";
 import { SIDEBAR_ROW } from "../../lib/sidebarMetrics";
-import { arcSelectedFill, colorRoles, ink, INCOGNITO_TINT, PROFILE_COLORS, radius, type ColorRoles, type ProfileColorSpec, type ShadowLevel } from "./tokens";
+import { WINDOW_CHROME } from "../../lib/windowChrome";
+import { arcSelectedFill, colorRoles, fieldInk, HIGH_CONTRAST_INK, ink, INCOGNITO_TINT, popoverMenuMaterial, withAlpha, PROFILE_COLORS, radius, type ColorRoles, type ProfileColorSpec, type ShadowLevel } from "./tokens";
 import type { BasePalette } from "../../lib/themeFile";
-import { visibleSelection } from "../../lib/selectionContrast";
+import { visibleLine, visibleSelection } from "../../lib/selectionContrast";
 
 export { PROFILE_COLORS } from "./tokens";
 
 export type Theme = ColorRoles & {
   rowSelectedText: string;
+  pinnedDivider: string;
   adaptiveInk: boolean;
+  highContrastText: boolean;
   profileColor: ProfileColor | "incognito";
   backdrop: BackdropTint & ThemeBackdropProps;
   windowTint: [string, string];
@@ -91,6 +94,75 @@ export function tintTheme(theme: Theme): Theme {
   return tint;
 }
 
+const contrastThemes = new WeakMap<Theme, Theme>();
+
+export function contrastTheme(theme: Theme): Theme {
+  if (theme.highContrastText) return theme;
+  let strong = contrastThemes.get(theme);
+  if (!strong) {
+    const inkAt = (alpha: number) => withAlpha(theme.textPrimary, alpha);
+    strong = {
+      ...theme,
+      highContrastText: true,
+      textTab: inkAt(HIGH_CONTRAST_INK.tab),
+      textSecondary: inkAt(HIGH_CONTRAST_INK.secondary),
+      textTertiary: inkAt(HIGH_CONTRAST_INK.tertiary),
+      placeholder: inkAt(HIGH_CONTRAST_INK.placeholder),
+      icon: withAlpha(theme.icon, HIGH_CONTRAST_INK.icon),
+    };
+    contrastThemes.set(theme, strong);
+    windowThemes.set(strong, windowThemes.get(theme) ?? theme);
+  }
+  return strong;
+}
+
+const MIN_FIELD_INK_CONTRAST = 3;
+
+const stockRoles = (theme: Theme) => colorRoles[theme.dark ? "dark" : "light"];
+const opaqueSurface = (theme: Theme, surface: string) => over(surface, theme.dark ? ink.black : ink.white);
+const shownContrast = (color: string, surface: string) => contrastRatio(over(color, surface), surface);
+
+function readableInk(theme: Theme, preferred: string, surface: string, stockSurface: string): string {
+  const shownOn = opaqueSurface(theme, surface);
+  const floor = Math.min(MIN_FIELD_INK_CONTRAST, shownContrast(preferred, opaqueSurface(theme, stockSurface)));
+  if (shownContrast(preferred, shownOn) >= floor) return preferred;
+  return [theme.textPrimary, ink.black, ink.white].reduce((best, color) => (shownContrast(color, shownOn) > shownContrast(best, shownOn) ? color : best), preferred);
+}
+
+export type FieldSurface = "ntpBarSolid" | "field" | "panel" | ((roles: ColorRoles) => string);
+
+const paintedOn = (roles: ColorRoles, surface: FieldSurface) => (typeof surface === "function" ? surface(roles) : roles[surface]);
+
+export const caretColor = (theme: Theme, surface: FieldSurface = "ntpBarSolid"): string =>
+  readableInk(theme, fieldInk.caret[theme.dark ? "dark" : "light"], paintedOn(theme, surface), paintedOn(stockRoles(theme), surface));
+
+const quietInk = (theme: Theme) => (theme.dark || theme.highContrastText ? theme.textTertiary : fieldInk.quietGlyphLight);
+
+export const popoverFieldSurface = (roles: ColorRoles): string => {
+  const base = over(roles.popoverFill, roles.dark ? ink.black : ink.white);
+  return over(roles.popoverTint, over(popoverMenuMaterial[roles.dark ? "dark" : "light"], base));
+};
+
+export function caretColorOnRow(theme: Theme, fill: string, stockFill: string = fill): string {
+  const stockKey = theme.profileColor === "incognito" ? "incognito" : `${theme.profileColor}:${theme.dark ? "dark" : "light"}`;
+  const stockBackdrop = themeFor(stockKey).windowTint;
+  const worstOn = (backdrops: readonly string[], rowFill: string, color: string) =>
+    Math.min(...backdrops.map((tint) => shownContrast(color, over(rowFill, tint))));
+  const preferred = fieldInk.caret[theme.dark ? "dark" : "light"];
+  const floor = Math.min(MIN_FIELD_INK_CONTRAST, worstOn(stockBackdrop, stockFill, preferred));
+  if (worstOn(theme.windowTint, fill, preferred) >= floor) return preferred;
+  return [theme.textPrimary, ink.black, ink.white].reduce(
+    (best, color) => (worstOn(theme.windowTint, fill, color) > worstOn(theme.windowTint, fill, best) ? color : best),
+    preferred,
+  );
+}
+
+export const quietBarGlyph = (theme: Theme): string => readableInk(theme, quietInk(theme), theme.ntpBarSolid, stockRoles(theme).ntpBarSolid);
+
+export const idleGoFill = (theme: Theme): string => over(theme.goButtonIdle, theme.ntpBarSolid);
+
+export const quietGoLabel = (theme: Theme): string => readableInk(theme, quietInk(theme), idleGoFill(theme), over(stockRoles(theme).goButtonIdle, stockRoles(theme).ntpBarSolid));
+
 export function surfaceTheme(theme: Theme): Theme {
   return windowThemes.get(theme) ?? theme;
 }
@@ -107,7 +179,9 @@ export function themeFor(key: string, palette?: BasePalette | null): Theme {
     theme = {
       ...base,
       rowSelectedText: base.tabSelectedText,
+      pinnedDivider: base.divider,
       adaptiveInk: false,
+      highContrastText: false,
       profileColor: color,
       backdrop: { ...backdrop, ...PRESET_BACKDROP },
       windowTint: opaqueTint(backdrop, base.dark),
@@ -154,6 +228,7 @@ function customTheme(custom: ProfileTheme, color: ProfileColor, appDark: boolean
     theme = {
       ...preset,
       ...arcSelectionRoles(dark ? preset.palettes.dark : preset.palettes.light, windowTint, adaptiveInk),
+      pinnedDivider: visibleLine(preset.divider, inkOn(windowTint, dark), windowTint),
       adaptiveInk,
       profileColor: nearestPreset(accent),
       backdrop: {
@@ -193,9 +268,12 @@ export function shadowOpacityOf(level: Omit<ShadowLevel, "opacity"> & { opacity:
 }
 
 export const ThemeContext = createContext<Theme | null>(null);
+export const PageThemeContext = createContext<Theme | null>(null);
+
+export const useScopedTheme = (): Theme | null => use(PageThemeContext) ?? use(ThemeContext);
 
 export function useTheme(): Theme {
-  const scoped = useContext(ThemeContext);
+  const scoped = useScopedTheme();
   if (scoped) return scoped;
   if (__DEV__) console.warn("useTheme outside a ThemeScope");
   return themeFor("plum:dark");
@@ -221,12 +299,22 @@ export const layout = {
   sidebarHeader: 46,
   sidebarInset: SIDEBAR_INSET,
   pinnedTop: 54,
-  pinnedHeight: 41,
-  rowHeight: SIDEBAR_ROW.height,
-  rowGap: SIDEBAR_ROW.gap,
-  cardRadius: radius.chrome,
+  get pinnedHeight() {
+    return SIDEBAR_ROW.pinnedHeight;
+  },
+  get rowHeight() {
+    return SIDEBAR_ROW.height;
+  },
+  get rowGap() {
+    return SIDEBAR_ROW.gap;
+  },
+  get cardRadius() {
+    return radius.chrome;
+  },
   toolbarButton: 30,
   toolbarIconCenters: [21, 56, 92, 127],
   breadcrumbX: 153,
-  trafficLightsWidth: 78,
+  get trafficLightsWidth() {
+    return WINDOW_CHROME.leadingWidth;
+  },
 } as const;
