@@ -14,7 +14,7 @@ import { engineMarkLayout } from "./engineMarkLayout";
 import { ContainerTabIndicator } from "../containers/ContainerTabIndicator";
 import type { ContainerTabIndicator as IndicatorMode } from "../../state/settings/containerTabAppearance";
 
-type ContainerDot = { color: string; cutoutColor: string; mode?: IndicatorMode; selected?: boolean };
+type ContainerDot = { color: string; cutoutColor: string; mode?: IndicatorMode };
 
 export const TabIcon = memo(function TabIcon({
   tabId,
@@ -27,8 +27,6 @@ export const TabIcon = memo(function TabIcon({
   profileId: profile,
   direct,
   marks: givenMarks,
-  containerEngine,
-  containerEngineColor,
   containerDot,
 }: {
   tabId?: string;
@@ -41,14 +39,12 @@ export const TabIcon = memo(function TabIcon({
   profileId?: string;
   direct?: boolean;
   marks?: number;
-  containerEngine?: PageEngine;
-  containerEngineColor?: string;
   containerDot?: ContainerDot;
 }) {
   const sleeping = useIsSleeping(tabId ?? "");
   const marks = useIconMarks(tabId, givenMarks);
   const size = useIconSize(compact, givenSize);
-  const iconView = tabIconView({ tabId, url, favicon, icon, size, color, profile, direct, marks, sleeping, containerEngine, containerEngineColor });
+  const iconView = tabIconView({ tabId, url, favicon, icon, size, color, profile, direct, marks, sleeping });
   if (!containerDot) return iconView;
   return (
     <View style={{ position: "relative", alignSelf: "flex-start", width: size, height: size }}>
@@ -70,8 +66,6 @@ export const RowTabIcon = memo(function RowTabIcon({
   direct,
   marks,
   sleeping,
-  containerEngine,
-  containerEngineColor,
   containerDot,
 }: {
   tabId?: string;
@@ -85,12 +79,10 @@ export const RowTabIcon = memo(function RowTabIcon({
   direct?: boolean;
   marks: number;
   sleeping: boolean;
-  containerEngine?: PageEngine;
-  containerEngineColor?: string;
   containerDot?: ContainerDot;
 }) {
   const size = useIconSize(compact, givenSize);
-  const iconView = tabIconView({ tabId, url, favicon, icon, size, color, profile, direct, marks, sleeping, containerEngine, containerEngineColor });
+  const iconView = tabIconView({ tabId, url, favicon, icon, size, color, profile, direct, marks, sleeping });
   if (!containerDot) return iconView;
   return (
     <View style={{ position: "relative", alignSelf: "flex-start", width: size, height: size }}>
@@ -117,8 +109,6 @@ function tabIconView({
   direct,
   marks,
   sleeping,
-  containerEngine,
-  containerEngineColor,
 }: {
   tabId?: string;
   url: string;
@@ -130,17 +120,15 @@ function tabIconView({
   direct?: boolean;
   marks: number;
   sleeping: boolean;
-  containerEngine?: PageEngine;
-  containerEngineColor?: string;
 }) {
-  const engine = size >= 14 ? (containerEngine ?? (tabId ? markedEngine(marks) : null)) : null;
+  const engine = size >= 14 ? (tabId ? markedEngine(marks) : null) : null;
   const opacity = sleeping || marks & FADED ? SLEEPING_OPACITY : 1;
   const props = { url, favicon, icon, size, color, direct };
   if (!engine) return profile || !tabId ? <Icon {...props} opacity={opacity} profileId={profile} /> : <TabProfileIcon {...props} opacity={opacity} tabId={tabId} />;
   return (
     <View style={{ opacity }}>
       {profile || !tabId ? <Icon {...props} profileId={profile} /> : <TabProfileIcon {...props} tabId={tabId} />}
-      <EngineMark mark={engine} size={size} color={containerEngine ? containerEngineColor : undefined} />
+      <EngineMark mark={engine} size={size} />
     </View>
   );
 }

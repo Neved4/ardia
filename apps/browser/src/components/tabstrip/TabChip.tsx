@@ -48,7 +48,6 @@ import { TOGGLE_MS, toggleEase } from "./stripToggle";
 import { reduceMotion } from "../ui/reduceMotion";
 import { useWebsiteContainer } from "../../state/containers/hooks";
 import { CONTAINER_STRIP_INDICATOR_LINE_RADIUS } from "../containers/tokens";
-import { usePageEngine } from "../../state/engines/hooks";
 
 export const DraggableChip = memo(function DraggableChip({
   tabId,
@@ -171,8 +170,7 @@ export const TabChip = memo(function TabChip({ tabId, width, drawn, tuck, dragge
   const tab = useTab(tabId);
   const container = useWebsiteContainer(tab?.containerId);
   const containerTabIndicator = useSettings((s) => s.containerTabIndicator);
-  const showContainerDot = containerTabIndicator !== "tint" && containerTabIndicator !== "line" && containerTabIndicator !== "engine";
-  const pageEngine = usePageEngine(tabId);
+  const showContainerDot = containerTabIndicator !== "tint" && containerTabIndicator !== "lines";
   const active = useIsActiveTab(tabId);
   const theme = active ? surfaceTheme(onTint) : onTint;
   const containerTint = container && containerTabIndicator === "tint" ? PROFILE_COLORS[container.color].swatch : undefined;
@@ -199,7 +197,7 @@ export const TabChip = memo(function TabChip({ tabId, width, drawn, tuck, dragge
     <ThemeOverride theme={theme}>
       <Animated.View {...chipHover.hoverProps} style={{ width: drawn ?? width, height: TOP_STRIP_HEIGHT }}>
         {active && <SelectedTab width={drawn ?? width} band={band} opaque={dragged} overlay={containerTint ? withAlpha(containerTint, CONTAINER_TAB_TINT_ALPHA) : undefined} />}
-        {container && containerTabIndicator === "line" ? <View pointerEvents="none" style={{ position: "absolute", left: 8, right: 8, top: TAB_TOP + 4, height: 2, borderRadius: CONTAINER_STRIP_INDICATOR_LINE_RADIUS, backgroundColor: PROFILE_COLORS[container.color].swatch }} /> : null}
+        {container && containerTabIndicator === "lines" ? <View pointerEvents="none" style={{ position: "absolute", left: 8, right: 8, top: TAB_TOP + 4, height: 2, borderRadius: CONTAINER_STRIP_INDICATOR_LINE_RADIUS, backgroundColor: PROFILE_COLORS[container.color].swatch }} /> : null}
         {dragged && !active && (
           <View pointerEvents="none" style={[{ position: "absolute", left: 0, width, top: ITEM_TOP, height: ITEM_HEIGHT, backgroundColor: theme.windowTint[0] }, continuousCorners(tabRadius())]} />
         )}
@@ -234,9 +232,7 @@ export const TabChip = memo(function TabChip({ tabId, width, drawn, tuck, dragge
                   favicon={tab.favicon}
                   icon={tab.customIcon}
                   color={active ? ink : undefined}
-                  containerEngine={container && containerTabIndicator === "engine" ? pageEngine : undefined}
-                  containerEngineColor={container ? PROFILE_COLORS[container.color].swatch : undefined}
-                  containerDot={container && showContainerDot ? { color: PROFILE_COLORS[container.color].swatch, cutoutColor: active ? (onBand && palette.background ? palette.background : theme.card) : theme.windowTint[0], mode: containerTabIndicator, selected: active } : undefined}
+                  containerDot={container && showContainerDot ? { color: PROFILE_COLORS[container.color].swatch, cutoutColor: active ? (onBand && palette.background ? palette.background : theme.card) : theme.windowTint[0], mode: containerTabIndicator } : undefined}
                 />
                 <TabBadges tabId={tab.id} />
                 {compact && (playing || mute) ? <AudioBadge mute={mute} color={theme.textTab} plate={theme.windowTint[0]} /> : null}
