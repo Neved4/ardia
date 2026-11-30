@@ -9,18 +9,23 @@ import { currentBookmarks } from "../browser/current";
 import { useBrowser } from "../browser/store";
 import type { BookmarkNode, Bookmarks } from "../browser/types";
 import { openImport } from "../settings/settingsWindows";
+import { PLATFORM_FEATURES } from "../../lib/platformFeatures";
 import { exportBookmarksFromWindow } from "./exportHtml";
 import { copyBookmarkNodes, cutBookmarkNodes, hasBookmarkClipboard, pasteBookmarkNodes } from "./bookmarkClipboard";
+
+export const organizeMenuItems = (): MenuItem[] => [
+  { id: "bookmark", title: "Add Page…", symbol: "bookmark" },
+  { id: "folder", title: "New Folder…", symbol: "folder.badge.plus" },
+  { separator: true },
+  { id: "import", title: "Import Bookmarks…", symbol: "square.and.arrow.down" },
+  ...(PLATFORM_FEATURES.exportsBookmarksAndPasswords ? [{ id: "export", title: "Export Bookmarks…", symbol: "square.and.arrow.up" }] : []),
+];
 
 export async function openOrganizeMenu(windowId: string, profileId: string, folderId: string | null) {
   const choice = await showMenu([
     { id: "bookmarkPaste", title: "Paste", key: "v", modifiers: ["command"], enabled: hasBookmarkClipboard() },
     { separator: true },
-    { id: "bookmark", title: "Add Page…", symbol: "bookmark" },
-    { id: "folder", title: "New Folder…", symbol: "folder.badge.plus" },
-    { separator: true },
-    { id: "import", title: "Import Bookmarks…", symbol: "square.and.arrow.down" },
-    { id: "export", title: "Export Bookmarks…", symbol: "square.and.arrow.up" },
+    ...organizeMenuItems(),
   ]);
   const parentId = folderId ?? undefined;
   if (choice === "bookmarkPaste") pasteBookmarkNodes(profileId, parentId);
@@ -30,7 +35,7 @@ export async function openOrganizeMenu(windowId: string, profileId: string, fold
   if (choice === "export") void exportBookmarksFromWindow(windowId);
 }
 
-export type RowMenuTarget =
+type RowMenuTarget =
   | { kind: "url"; showPath: boolean }
   | { kind: "folder"; links: number; makesGroup: boolean; restoresArc: boolean; showPath: boolean }
   | { kind: "several"; links: number; items: number; noun: string };
@@ -42,16 +47,14 @@ export function bookmarkRowMenuItems(target: RowMenuTarget): MenuItem[] {
     return menuSections([...openLinkItems(), showInFolder(target.showPath)], copyLinkItems(), bookmarkClipboardMenuItems(), [{ id: "edit", title: "Edit…", symbol: "pencil" }], [{ id: "delete", title: "Delete", symbol: "trash" }]);
   if (target.kind === "folder")
     return menuSections(
-      [...openAllItems(target.links), showInFolder(target.showPath)],
+      [...openAllItems(target.links, "All", { elsewhere: false })],
       bookmarkClipboardMenuItems(),
       [
         { id: "addGroup", title: "Add to Sidebar as Group", symbol: "sidebar.left", enabled: target.makesGroup },
-        target.restoresArc && { id: "restoreArc", title: "Restore Arc Folders as Groups" },
+        target.restoresArc && { id: "restoreArc", title: "Restore Arc Folders as Groups", symbol: "arrow.uturn.backward" },
+        showInFolder(target.showPath),
       ],
-      [
-        { id: "edit", title: "Rename…", symbol: "pencil" },
-        { id: "newFolder", title: "New Folder…", symbol: "folder.badge.plus" },
-      ],
+      [{ id: "edit", title: "Rename…", symbol: "pencil" }],
       [{ id: "delete", title: "Delete Folder", symbol: "trash" }],
     );
   return menuSections(openAllItems(target.links, target.links), copyLinkItems(target.links), bookmarkClipboardMenuItems(), [
@@ -109,11 +112,6 @@ export async function openBookmarkRowMenu(
     pasteBookmarkNodes(profileId, parentId, index);
   }
   if (choice === "edit") editBookmark(node.id, windowId, { profileId });
-  if (choice === "newFolder") {
-    const parentId = node.parentId ?? undefined;
-    const index = parentId ? folderChildren(currentBookmarks(), parentId).findIndex((n) => n.id === node.id) + 1 : undefined;
-    editBookmark(null, windowId, { profileId, parentId, index, folder: true });
-  }
   if (choice === "addGroup") addFolderToSidebar(node.id, windowId);
   if (choice === "restoreArc") restoreArcFolders(node.id, windowId);
   if (choice === "show" && node.parentId) onOpenFolder(node.parentId);

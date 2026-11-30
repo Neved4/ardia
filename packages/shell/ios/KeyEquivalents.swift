@@ -12,6 +12,24 @@ enum KeyEquivalents {
   private static var menuKeyIMP: IMP?
   private(set) static var trace: [String] = []
 
+  private static func fieldEditorLook(_ responder: NSResponder?) -> [String: Any] {
+    guard let editor = responder as? NSTextView, editor.isFieldEditor else { return [:] }
+    var look: [String: Any] = [:]
+    editor.effectiveAppearance.performAsCurrentDrawingAppearance {
+      let hex = { (value: Any?) -> String in
+        guard let color = (value as? NSColor)?.usingColorSpace(.sRGB) else { return "" }
+        let channel = { (part: CGFloat) in Int((max(0, min(1, part)) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X%02X", channel(color.redComponent), channel(color.greenComponent), channel(color.blueComponent), channel(color.alphaComponent))
+      }
+      look = [
+        "insertionPoint": hex(editor.insertionPointColor), "selectedText": hex(editor.selectedTextAttributes[.foregroundColor]),
+        "selectedBackground": hex(editor.selectedTextAttributes[.backgroundColor]), "text": hex(editor.textColor),
+        "appearance": editor.effectiveAppearance.name.rawValue,
+      ]
+    }
+    return look
+  }
+
   private static func note(_ line: String) {
     trace.append(String(format: "%.1f ", CACurrentMediaTime() * 1000) + line)
     if trace.count > 40 { trace.removeFirst(trace.count - 40) }
@@ -66,6 +84,7 @@ enum KeyEquivalents {
     matched = []
     var result: [String: Any] = [
       "firstResponder": window.firstResponder.map { String(describing: type(of: $0)) } ?? "nil", "keyWindow": NSApp.keyWindow === window,
+      "fieldEditor": fieldEditorLook(window.firstResponder),
     ]
     var lostEvents = 0, misaimedEvents = 0
     var wait = press["wait"] as? Int ?? 250
@@ -147,26 +166,31 @@ enum KeyEquivalents {
   }
 
   static func click(windowId: String, _ click: [String: Any], _ done: @escaping ([String: Any]) -> Void) {
-    guard let window = WindowManager.shared.window(windowId), let content = window.contentView else {
+    guard let window = WindowManager.shared.window(windowId), let content = window.contentView, let root = SyntheticInput.root(of: window) else {
       return done(["error": "no window \(windowId)"])
     }
-    var origin = NSPoint.zero
+    let dx = click["x"] as? Double ?? 0, dy = click["y"] as? Double ?? 0
+    let point: NSPoint
     if let label = click["label"] as? String {
       guard let target = labeledView(label, in: content) else { return done(["error": "no view labeled \(label)"]) }
-      let frame = target.convert(target.bounds, to: content)
-      origin = SyntheticInput.contentPoint(x: frame.midX, top: frame.midY, in: content)
+      let center = SyntheticInput.topLeft(of: NSRect(origin: target.convert(NSPoint(x: target.bounds.midX, y: target.bounds.midY), to: root), size: .zero), in: root)
+      point = root.convert(SyntheticInput.localPoint(x: center.x + dx, top: center.y + dy, in: root), to: nil)
     } else if click["in"] as? String == "page" {
       guard let page = pageViews(in: window).first else { return done(["error": "no page in \(windowId)"]) }
-      let frame = page.convert(page.bounds, to: content)
-      origin = NSPoint(x: frame.minX, y: content.isFlipped ? frame.minY : content.bounds.height - frame.maxY)
+      point = page.convert(SyntheticInput.localPoint(x: dx, top: dy, in: page), to: nil)
+    } else {
+      point = root.convert(SyntheticInput.localPoint(x: dx, top: dy, in: root), to: nil)
     }
-    let x = origin.x + (click["x"] as? Double ?? 0), y = origin.y + (click["y"] as? Double ?? 0)
-    let point = content.convert(SyntheticInput.contentPoint(x: x, top: y, in: content), to: nil)
     let responderName = { window.firstResponder.map { String(describing: type(of: $0)) } ?? "nil" }
     let hit = content.superview.flatMap { $0.hitTest(point) }
-    var result: [String: Any] = ["firstResponder": responderName(), "hit": hit.map { String(describing: type(of: $0)) } ?? "nil"]
+    let inRoot = SyntheticInput.topLeft(of: NSRect(origin: root.convert(point, from: nil), size: .zero), in: root)
+    var result: [String: Any] = [
+      "firstResponder": responderName(), "hit": hit.map { String(describing: type(of: $0)) } ?? "nil", "root": [inRoot.x, inRoot.y],
+    ]
     let restoreKeyWindow = click["asKey"] as? Bool == false ? nil : standInKeyWindow(window)
-    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+    let only = click["only"] as? String
+    let types: [NSEvent.EventType] = only == "down" ? [.leftMouseDown] : only == "up" ? [.leftMouseUp] : [.leftMouseDown, .leftMouseUp]
+    for type in types {
       guard let event = NSEvent.mouseEvent(
         with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
         windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0)

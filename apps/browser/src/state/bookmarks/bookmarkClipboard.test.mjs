@@ -58,12 +58,13 @@ test("replacing a pending cut leaves the first source intact", () => {
 
 test("cut stays in place until pasted and same-folder insertion uses the post-removal index", () => {
   S().hydrate({});
-  const [a, b, c] = S().addBookmarkTree("default", ["A", "B", "C"].map((title) => ({ title, url: `https://${title.toLowerCase()}.invalid/` })), "bar@default");
+  const folder = S().addBookmarkFolder({ profileId: "default", title: "Target" });
+  const [a, b, c] = S().addBookmarkTree("default", ["A", "B", "C"].map((title) => ({ title, url: `https://${title.toLowerCase()}.invalid/` })), folder);
 
   cutBookmarkNodes([a]);
-  assert.deepEqual(S().bookmarks.nodes["bar@default"].children, [a, b, c]);
-  assert.deepEqual(pasteBookmarkNodes("default", "bar@default", 2), [a]);
-  assert.deepEqual(S().bookmarks.nodes["bar@default"].children, [b, a, c]);
+  assert.deepEqual(S().bookmarks.nodes[folder].children, [a, b, c]);
+  assert.deepEqual(pasteBookmarkNodes("default", folder, 2), [a]);
+  assert.deepEqual(S().bookmarks.nodes[folder].children, [b, a, c]);
 });
 
 test("cut cannot move a folder into its own descendant", () => {
