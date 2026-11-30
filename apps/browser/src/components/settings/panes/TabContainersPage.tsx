@@ -125,12 +125,12 @@ export function TabContainersPage() {
           <PopUp
             value={containerTabIndicator}
             options={[
-              { value: "dots", title: "Dots" },
               { value: "tint", title: "Tint" },
               { value: "lines", title: "Lines" },
+              { value: "glossy", title: "Glossy" },
+              { value: "dots", title: "Dots" },
               { value: "halo", title: "Halo" },
               { value: "pigment", title: "Pigment" },
-              { value: "glossy", title: "Glossy" },
             ]}
             onChange={(containerTabIndicator) => updateSettings({ containerTabIndicator })}
             accessibilityLabel="Tab indicator"
