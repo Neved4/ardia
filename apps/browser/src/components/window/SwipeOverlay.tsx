@@ -1,5 +1,5 @@
 import { devRegister } from "../dev/devRegister";
-import { SwipeArea, type SwipeAreaHandle, type SwipeEvent, concentric, POPOVER_MARGIN, radius, space, Surface, Symbol, Text, VisualEffect } from "../ui";
+import { SwipeArea, type SwipeAreaHandle, type SwipeEvent, concentric, radius, space, Surface, Symbol, Text, VisualEffect } from "../ui";
 import { swipeHaptic } from "../../state/app/system";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
@@ -8,9 +8,7 @@ import { spring as springOf, springSpec, type SpringSpec } from "../ui/motion";
 import { SHADOWS, SWIPE_CONFIRMED_WASH, SWIPE_MOTION, SWIPE_PILL_SPRING, windowColors } from "./tokens";
 import { useTab } from "../../state/browser/hooks";
 import { Favicon, NewTabIcon } from "../favicon/Favicon";
-import { HISTORY_MENU_WIDTH, underButton, HistoryPopover } from "./HistoryPopover";
 import { goBack, goForward, goToHistoryItem, historyFavicons, historyItems, openHistoryMenu, useHistoryAvailability, useHistoryMenu, type HistoryItem } from "../../state/tabs/navigation";
-import { historyMenuLeft, type PageAnchor } from "./pageAnchors";
 import { useSwipeClose } from "./swipeClose";
 import {
   CAPSULE_INSET,
@@ -18,9 +16,12 @@ import {
   CAPSULE_SIZE_CONFIRMED,
   capsuleOffset,
   LIST_ROW,
+  LIST_FOLD_PROGRESS,
   listSelection,
   swipeProgress,
 } from "./swipeMotion";
+import { noteSwipeHistoryList } from "../../state/telemetry/swipeHistoryListCounts";
+import { consentToken } from "../../state/telemetry/client";
 
 const SIZE = CAPSULE_SIZE;
 const SIZE_CONFIRMED = CAPSULE_SIZE_CONFIRMED;
@@ -29,7 +30,6 @@ const ICON_CONFIRMED = 34;
 const LIST_WIDTH = 200;
 const ROW = LIST_ROW;
 const LIST_PAD = space.m;
-const LIST_RADIUS = radius.sheet;
 const LIST_IDLE_MS = 300;
 
 function spring(value: Animated.Value, toValue: number, spec: SpringSpec, native = false) {
@@ -38,16 +38,6 @@ function spring(value: Animated.Value, toValue: number, spec: SpringSpec, native
 
 const rowsAboveSelected = (count: number, selected: number) => count - 1 - selected;
 const listTop = (height: number, count: number, selected: number) => height / 2 - ROW / 2 - LIST_PAD - rowsAboveSelected(count, selected) * ROW;
-
-export function NavigationOverlays({ tabId, windowId, anchor, paneWidth, historyMenu }: { tabId: string; windowId: string; anchor: PageAnchor; paneWidth: number; historyMenu: boolean }) {
-  const historyLeft = (direction: -1 | 1) => historyMenuLeft(anchor, underButton(direction < 0 ? anchor.toolbar?.back ?? 0 : anchor.toolbar?.forward ?? 0), paneWidth, HISTORY_MENU_WIDTH);
-  return (
-    <>
-      <SwipeOverlay tabId={tabId} />
-      {historyMenu && <HistoryPopover tabId={tabId} windowId={windowId} top={POPOVER_MARGIN} left={historyLeft} />}
-    </>
-  );
-}
 
 type Shown = { direction: "back" | "forward"; confirmed: boolean; list: HistoryItem[] | null; selected: number };
 
@@ -132,6 +122,7 @@ export function SwipeOverlay({ tabId }: { tabId: string }) {
 
   const presentList = async () => {
     const gesture = g.items;
+    const consent = consentToken();
     const items = (await gesture) ?? [];
     if (g.items !== gesture || !g.active || g.list || !g.confirmed || items.length < 2) return;
     const { height } = sizeRef.current;
@@ -142,9 +133,19 @@ export function SwipeOverlay({ tabId }: { tabId: string }) {
     g.listY = lastDy.current;
     swipeHaptic("generic");
     v.pill.setValue(rowsAboveSelected(list.length, 0) * ROW);
-    layoutTo(LIST_WIDTH, list.length * ROW + LIST_PAD * 2, listTop(height, list.length, 0), LIST_RADIUS);
+    layoutTo(LIST_WIDTH, list.length * ROW + LIST_PAD * 2, listTop(height, list.length, 0), radius.sheet);
     Animated.timing(v.list, { toValue: 1, ...SWIPE_MOTION.list, useNativeDriver: true }).start();
     setShown((s) => (s ? { ...s, list, selected: 0 } : s));
+    noteSwipeHistoryList("opened", consent);
+  };
+
+  const foldList = () => {
+    g.list = null;
+    g.selected = 0;
+    v.nudge.setValue(0);
+    Animated.timing(v.list, { toValue: 0, ...SWIPE_MOTION.list, useNativeDriver: true }).start();
+    setShown((s) => (s ? { ...s, list: null, selected: 0 } : s));
+    noteSwipeHistoryList("folded");
   };
 
   const select = (dy: number) => {
@@ -195,6 +196,7 @@ export function SwipeOverlay({ tabId }: { tabId: string }) {
     }
 
     const progress = swipeProgress(e.distance);
+    if (g.list && progress < LIST_FOLD_PROGRESS) foldList();
     if (g.list) select(e.dy);
     else setConfirmed(progress >= 1);
     v.x.setValue(capsuleOffset(progress, g.width));
@@ -213,6 +215,7 @@ export function SwipeOverlay({ tabId }: { tabId: string }) {
   useSwipeDevHandle(tabId, area);
 
   const back = shown?.direction !== "forward";
+  const icon = back && history.backCloses ? "xmark" : back ? "chevron.left" : "chevron.right";
   const iconOpacity = Animated.multiply(v.confirm.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }), v.list.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }));
 
   return (
@@ -223,6 +226,7 @@ export function SwipeOverlay({ tabId }: { tabId: string }) {
         canSwipeBack={history.back || !!swipeClose}
         canSwipeForward={history.forward}
         allowsVerticalMotion={!!shown?.list}
+        pageTabId={tabId}
         onSwipe={onSwipe}
         onLayout={(e) => void (sizeRef.current = { width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
       />
@@ -240,7 +244,7 @@ export function SwipeOverlay({ tabId }: { tabId: string }) {
           <Animated.View style={{ ...StyleSheet.absoluteFillObject, opacity: v.fade, transform: [{ scale: v.scale }] }}>
             <Surface
               style={StyleSheet.absoluteFill}
-              cornerRadius={shown.list ? LIST_RADIUS : (shown.confirmed ? SIZE_CONFIRMED : SIZE) / 2}
+              cornerRadius={shown.list ? radius.sheet : (shown.confirmed ? SIZE_CONFIRMED : SIZE) / 2}
               shadowColor={SHADOWS.swipe.color}
               shadowOpacity={theme.dark ? SHADOWS.swipe.opacity.dark : SHADOWS.swipe.opacity.light}
               shadowRadius={SHADOWS.swipe.radius}
@@ -251,7 +255,7 @@ export function SwipeOverlay({ tabId }: { tabId: string }) {
               {!theme.dark && <Animated.View style={{ ...StyleSheet.absoluteFillObject, backgroundColor: SWIPE_CONFIRMED_WASH, opacity: v.confirm }} />}
               <Animated.View style={{ ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", opacity: iconOpacity }}>
                 <Animated.View style={{ transform: [{ scale: v.icon }] }}>
-                  <Symbol name={back ? "chevron.left" : "chevron.right"} size={ICON} weight="bold" color={colors.swipeChevron} style={{ width: ICON + 6, height: ICON + 6 }} />
+                  <Symbol name={icon} size={ICON} weight="bold" color={colors.swipeChevron} style={{ width: ICON + 6, height: ICON + 6 }} />
                 </Animated.View>
               </Animated.View>
               {shown.list && <DestinationList tabId={tabId} items={shown.list} selected={shown.selected} appear={v.list} pill={v.pill} />}
@@ -294,7 +298,7 @@ function DestinationList({ tabId, items, selected, appear, pill }: { tabId: stri
           right: space.m,
           top: LIST_PAD,
           height: ROW,
-          borderRadius: concentric(LIST_RADIUS, space.m),
+          borderRadius: concentric(radius.sheet, space.m),
           backgroundColor: windowColors(theme.dark).swipeSelection,
           transform: [{ translateY: pill }],
         }}

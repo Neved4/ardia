@@ -12,6 +12,7 @@ import type { SidebarEdge } from "../../state/bookmarks/sidebarEdge";
 import { ContextMenuArea, MouseArea, Symbol, Text, useHover, useTheme } from "../ui";
 import { openBarMenu, openImportButtonMenu, type ClickMods } from "../../state/bookmarks/barMenus";
 import { bookmarksBar, type BarSize } from "./tokens";
+import { chipFrame } from "./chipFrame";
 import { measureRect, useEased, useSlide } from "./barMotion";
 import { useBarSize } from "./barSize";
 
@@ -134,7 +135,7 @@ export const BarButton = forwardRef<View, {
     <View ref={ref} collapsable={false} {...hoverProps} tooltip={tooltip}>
       <Pressable accessibilityRole="button" accessibilityLabel={title || tooltip} onPress={(e) => onPress(e.nativeEvent as unknown as ClickMods)}>
         {({ pressed }) => (
-          <Chip size={size} width={width ?? (!title && favicon ? size.favicon + bookmarksBar.iconOnlyGap - size.itemGap : undefined)} padded={!!title} hovered={hovered || active || dropRing} pressed={pressed || !!active} dropRing={dropRing}>
+          <Chip size={size} width={width ?? (!title && favicon ? size.favicon + bookmarksBar.iconOnlyGap - size.itemGap : undefined)} titled={!!title} hovered={hovered || active || dropRing} pressed={pressed || !!active} dropRing={dropRing}>
             <ChipIcon size={size} favicon={favicon} icon={icon} />
             {title ? (
               <Text lines={1} size={size.text} tone="textTab" style={TITLE}>
@@ -151,7 +152,7 @@ export const BarButton = forwardRef<View, {
 export function Chip({
   size,
   width,
-  padded,
+  titled,
   hovered = false,
   pressed = false,
   dropRing = false,
@@ -159,7 +160,7 @@ export function Chip({
 }: {
   size: BarSize;
   width?: number;
-  padded: boolean;
+  titled: boolean;
   hovered?: boolean;
   pressed?: boolean;
   dropRing?: boolean;
@@ -173,9 +174,8 @@ export function Chip({
     <View
       style={{
         height: size.item,
-        width,
+        ...chipFrame(size, { titled, width }),
         maxWidth: size.itemMaxWidth,
-        paddingHorizontal: padded ? size.padding : 0,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",

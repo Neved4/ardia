@@ -173,21 +173,10 @@ TabSharingInfoBarDelegate* TabSharingDelegateFor(content::WebContents* contents,
   }
 }
 
-- (BOOL)noteInShownSlot {
-  return _contents && ardiacore::NoteTabInShownSlot(_contents);
-}
-
-- (void)whenSizeRestored:(void (^)(NSString* proof))restored {
-  if (!_contents) {
-    restored(@"");
-    return;
+- (void)noteInShownSlot {
+  if (_contents) {
+    ardiacore::NoteTabInShownSlot(_contents);
   }
-  ardiacore::WhenTabSizeRestored(
-      _contents, base::BindOnce(
-                     [](void (^done)(NSString*), const std::string& proof) {
-                       done(base::SysUTF8ToNSString(proof));
-                     },
-                     restored));
 }
 
 - (void)exitFullscreen {
@@ -273,6 +262,7 @@ TabSharingInfoBarDelegate* TabSharingDelegateFor(content::WebContents* contents,
                        PictureInPictureWindowManager* manager =
                            PictureInPictureWindowManager::GetInstance();
                        if (contents && manager->GetWebContents() == contents.get()) {
+                         ardiacore::NotePictureInPictureExitRequested();
                          manager->ExitPictureInPicture();
                        }
                      },
