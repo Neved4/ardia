@@ -65,6 +65,7 @@ NSInteger HoverEpisodeReportedAtQuitSeconds();
 void MarkHoverEpisodeCommittedAtQuit();
 void CancelHoverEpisodeAtQuit();
 void WatchPageCursor();
+void InstallPageWindowDrag();
 NSString *PageCursorDev(NSWindow *window, NSString *_Nullable argument);
 NSString *PaintProbeLine();
 void CheckPaintingAfterProfileSwitch(NSWindow *_Nullable window);

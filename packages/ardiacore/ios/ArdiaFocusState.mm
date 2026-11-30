@@ -182,6 +182,7 @@ void WatchFocusChanges() {
                                         }];
   WatchHover();
   WatchPageCursor();
+  InstallPageWindowDrag();
   WatchPainting();
 }
 
