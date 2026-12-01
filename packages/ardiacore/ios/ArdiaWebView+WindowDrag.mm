@@ -16,6 +16,7 @@ struct PagePress {
   NSPoint start{};
   bool eligible{};
   bool enteringMove{};
+  bool suppressRelease{};
 };
 
 PagePress gPress;
@@ -43,8 +44,18 @@ bool InPageBand(NSView *page, NSPoint point) {
 }
 
 NSEvent *WatchPagePress(NSEvent *event) {
-  if (gPress.enteringMove) return event;
+  if (gPress.enteringMove) {
+    if (event.type == NSEventTypeLeftMouseUp) {
+      gPress.suppressRelease = false;
+      gPress.eligible = false;
+      gPress.down = nil;
+      return nil;
+    }
+    return event;
+  }
   if (event.type == NSEventTypeLeftMouseDown) {
+    // The Window Server may consume the drag's mouse-up instead of sending it
+    // to the app. A new down means that gesture is over, so don't eat this click.
     ClearPress();
     NSWindow *window = event.window;
     if (!window || event.clickCount != 1 || event.modifierFlags & NSEventModifierFlagControl ||
@@ -57,6 +68,10 @@ NSEvent *WatchPagePress(NSEvent *event) {
     gPress.start = event.locationInWindow;
     gPress.eligible = true;
     return event;
+  }
+  if (gPress.suppressRelease && event.type == NSEventTypeLeftMouseUp) {
+    ClearPress();
+    return nil;
   }
   if (!gPress.eligible || event.window != gPress.window) {
     if (event.type == NSEventTypeLeftMouseUp) ClearPress();
@@ -76,10 +91,13 @@ NSEvent *WatchPagePress(NSEvent *event) {
     return event;
   }
   gPress.enteringMove = true;
+  gPress.suppressRelease = true;
   [ArdiaHost beginPressLoop:@"pageWindowDrag"];
   [window performWindowDragWithEvent:down];
   [ArdiaHost endPressLoop];
-  ClearPress();
+  gPress.enteringMove = false;
+  gPress.eligible = false;
+  gPress.down = nil;
   return nil;
 }
 
