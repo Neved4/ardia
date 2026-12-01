@@ -29,7 +29,7 @@ mod mac {
     const DRAG_DISTANCE: f64 = 3.0;
     const FULL_SCREEN: usize = 1 << 14;
     const PROBE_DEADLINE: Duration = Duration::from_millis(50);
-    const MAX_BUFFERED_DRAGS: usize = 8;
+    const MAX_BUFFERED_DRAGS: usize = 64;
     const HIT_TEST: &str = include_str!("../assets/page-header-drag.js");
 
     #[derive(Default)]
@@ -554,14 +554,19 @@ mod mac {
         #[test]
         fn a_qualified_press_keeps_its_latest_drag_after_pointer_jitter() {
             let mut drags = (0..MAX_BUFFERED_DRAGS).collect::<Vec<_>>();
-            assert!(!buffer_drag(&mut drags, Some(Probe::Press), 8));
-            assert_eq!(drags.last(), Some(&7));
-            for sample in 8..20 {
+            assert!(!buffer_drag(
+                &mut drags,
+                Some(Probe::Press),
+                MAX_BUFFERED_DRAGS
+            ));
+            assert_eq!(drags.last(), Some(&(MAX_BUFFERED_DRAGS - 1)));
+            let threshold_sample = MAX_BUFFERED_DRAGS + 12;
+            for sample in MAX_BUFFERED_DRAGS..threshold_sample {
                 assert!(buffer_drag(&mut drags, None, sample));
             }
-            assert!(buffer_drag(&mut drags, Some(Probe::Drag), 20));
+            assert!(buffer_drag(&mut drags, Some(Probe::Drag), threshold_sample));
             assert_eq!(drags.len(), MAX_BUFFERED_DRAGS);
-            assert_eq!(drags.last(), Some(&20));
+            assert_eq!(drags.last(), Some(&threshold_sample));
         }
 
         #[test]

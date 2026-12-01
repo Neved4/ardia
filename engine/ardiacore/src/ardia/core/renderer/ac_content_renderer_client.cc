@@ -53,7 +53,9 @@
 namespace blink {
 BLINK_EXPORT bool ArdiaAllowsPageWindowDrag(const WebNode& hit,
                                             v8::Isolate* isolate,
-                                            int app_script_id);
+                                            int app_script_id,
+                                            double x,
+                                            double y);
 }
 
 namespace ardiacore {
@@ -232,10 +234,23 @@ class ACPageObserver : public content::RenderFrameObserver,
         ISOLATED_WORLD_ID_CHROME_INTERNAL,
         Source(hit_test, "ardia://page-window-drag"),
         blink::BackForwardCacheAware::kAllow);
+    if (!alive || hit.IsEmpty() || !hit->IsArray()) {
+      std::move(reply).Run(false);
+      return;
+    }
+    auto location = hit.As<v8::Array>();
+    v8::Local<v8::Context> context;
+    v8::Local<v8::Value> target, x, y;
+    const bool valid = location->Length() == 3 &&
+                       location->GetCreationContext(isolate).ToLocal(&context) &&
+                       location->Get(context, 0).ToLocal(&target) &&
+                       location->Get(context, 1).ToLocal(&x) && x->IsNumber() &&
+                       location->Get(context, 2).ToLocal(&y) && y->IsNumber();
     std::move(reply).Run(
-        alive && !hit.IsEmpty() &&
+        valid && alive &&
         blink::ArdiaAllowsPageWindowDrag(
-            blink::WebNode::FromV8Value(isolate, hit), isolate, page_script_id_));
+            blink::WebNode::FromV8Value(isolate, target), isolate, page_script_id_,
+            x.As<v8::Number>()->Value(), y.As<v8::Number>()->Value()));
   }
 
   void Execute(const std::string& code) override {

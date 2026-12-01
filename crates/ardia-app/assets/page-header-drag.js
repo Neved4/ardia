@@ -12,7 +12,7 @@
   }
   const style = getComputedStyle(element);
   if (style.cursor !== "auto" && style.cursor !== "default") return null;
-  if (style.userSelect === "none") return element;
+  if (style.userSelect === "none") return [element, x, y];
   const range = document.createRange();
   for (const child of element.childNodes) {
     if (child.nodeType !== Node.TEXT_NODE || !child.textContent.trim()) continue;
@@ -21,5 +21,5 @@
       if (rect.left <= x && x < rect.right && rect.top <= y && y < rect.bottom) return null;
     }
   }
-  return element;
+  return [element, x, y];
 })(__X__, __Y__)
