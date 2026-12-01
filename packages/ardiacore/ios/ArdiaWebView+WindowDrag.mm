@@ -54,8 +54,6 @@ NSEvent *WatchPagePress(NSEvent *event) {
     return event;
   }
   if (event.type == NSEventTypeLeftMouseDown) {
-    // The Window Server may consume the drag's mouse-up instead of sending it
-    // to the app. A new down means that gesture is over, so don't eat this click.
     ClearPress();
     NSWindow *window = event.window;
     if (!window || event.clickCount != 1 || event.modifierFlags & NSEventModifierFlagControl ||
