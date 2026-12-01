@@ -37,6 +37,7 @@
 #include "third_party/blink/public/web/web_document.h"
 #include "third_party/blink/public/web/web_document_loader.h"
 #include "third_party/blink/public/web/web_local_frame.h"
+#include "third_party/blink/public/web/web_node.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom.h"
 #include "third_party/blink/public/mojom/script/script_evaluation_params.mojom.h"
 #include "third_party/blink/public/web/web_script_execution_callback.h"
@@ -48,6 +49,12 @@
 #include "v8/include/v8-local-handle.h"
 #include "v8/include/v8-persistent-handle.h"
 #include "v8/include/v8-primitive.h"
+
+namespace blink {
+BLINK_EXPORT bool ArdiaAllowsPageWindowDrag(const WebNode& hit,
+                                            v8::Isolate* isolate,
+                                            int app_script_id);
+}
 
 namespace ardiacore {
 
@@ -166,6 +173,7 @@ class ACPageObserver : public content::RenderFrameObserver,
     if (!alive || install.IsEmpty() || !install->IsFunction()) {
       return;
     }
+    const int script_id = install.As<v8::Function>()->ScriptId();
     v8::Local<v8::Value> post = PostFunction(isolate, context, std::nullopt);
     v8::Local<v8::Value> receive;
     const bool ran = frame
@@ -177,6 +185,7 @@ class ACPageObserver : public content::RenderFrameObserver,
         frame->MainWorldScriptContext() != context) {
       return;
     }
+    page_script_id_ = script_id;
     receive_.Reset(isolate, receive.As<v8::Function>());
     receive_context_.Reset(isolate, context);
   }
@@ -188,6 +197,7 @@ class ACPageObserver : public content::RenderFrameObserver,
     }
     receive_.Reset();
     receive_context_.Reset();
+    page_script_id_ = -1;
     installed_for_web_ = false;
     AnswerAll();
   }
@@ -205,6 +215,27 @@ class ACPageObserver : public content::RenderFrameObserver,
                                    gin::StringToV8(isolate, json)};
     std::ignore = frame->CallFunctionEvenIfScriptDisabled(
         receive_.Get(isolate), v8::Undefined(isolate), 2, args);
+  }
+
+  void PageWindowDragHit(const std::string& hit_test,
+                         PageWindowDragHitCallback reply) override {
+    blink::WebLocalFrame* frame = render_frame()->GetWebFrame();
+    if (!frame->IsOutermostMainFrame() ||
+        !GURL(frame->GetDocument().Url()).SchemeIsHTTPOrHTTPS()) {
+      std::move(reply).Run(false);
+      return;
+    }
+    auto* isolate = frame->GetAgentGroupScheduler()->Isolate();
+    v8::HandleScope scope(isolate);
+    auto alive = weak_factory_.GetWeakPtr();
+    auto hit = frame->ExecuteScriptInIsolatedWorldAndReturnValue(
+        ISOLATED_WORLD_ID_CHROME_INTERNAL,
+        Source(hit_test, "ardia://page-window-drag"),
+        blink::BackForwardCacheAware::kAllow);
+    std::move(reply).Run(
+        alive && !hit.IsEmpty() &&
+        blink::ArdiaAllowsPageWindowDrag(
+            blink::WebNode::FromV8Value(isolate, hit), isolate, page_script_id_));
   }
 
   void Execute(const std::string& code) override {
@@ -439,6 +470,7 @@ class ACPageObserver : public content::RenderFrameObserver,
   PrerenderPosts<blink::DocumentToken> prerender_posts_;
   v8::Global<v8::Function> receive_;
   v8::Global<v8::Context> receive_context_;
+  int page_script_id_ = -1;
   std::map<int, EvaluateCallback> evaluations_;
   int last_evaluation_ = 0;
   std::string page_color_;
