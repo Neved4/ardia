@@ -190,7 +190,6 @@ export const SETTING_SPECS = {
 type Specs = typeof SETTING_SPECS;
 export type SettingKey = keyof Specs;
 export const SETTING_KEYS = Object.keys(SETTING_SPECS) as SettingKey[];
-
 export type Settings = { -readonly [K in SettingKey]: Specs[K]["default"] };
 export type SettingsMeta = { chosen: string[]; inferred: string[]; chosenAt?: Record<string, number> };
 const NO_SETTINGS_META: SettingsMeta = { chosen: [], inferred: [] };

@@ -205,7 +205,6 @@ export const TabRow = memo(function TabRow({
               ) : null}
             </RowCloseSlot>
             </>, rowSurfaceFrame(textOnly ? TAB_ROW.contentLeft - TAB_ROW.titleGap : TAB_ROW.contentLeft))}
-          {container && containerTabIndicator === "line" ? <View pointerEvents="none" style={{ position: "absolute", right: 7, top: 8, bottom: 8, width: 3, borderRadius: CONTAINER_TAB_INDICATOR_LINE_RADIUS, backgroundColor: PROFILE_COLORS[container.color].swatch }} /> : null}
         </>
       ) })}
       {preview.values ? <SplitPreview panes={SINGLE(tabId)} values={preview.values} rowActive={active && !quiet} /> : null}
