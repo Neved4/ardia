@@ -136,6 +136,17 @@ mod mac {
         (at.x - origin.x).hypot(at.y - origin.y) > DRAG_DISTANCE
     }
 
+    fn buffer_drag<T>(drags: &mut Vec<T>, probe: Option<Probe>, event: T) -> bool {
+        if drags.len() == MAX_BUFFERED_DRAGS {
+            if probe == Some(Probe::Press) {
+                return false;
+            }
+            drags.pop();
+        }
+        drags.push(event);
+        true
+    }
+
     fn can_move(window: &AnyObject) -> bool {
         unsafe {
             let visible: bool = msg_send![window, isVisible];
@@ -496,13 +507,12 @@ mod mac {
                     }
                     true
                 }
-                Press::Checking(mut press, _) | Press::Eligible(mut press)
-                    if dragged
-                        && our_window(&press.window)
-                        && press.drags.len() < MAX_BUFFERED_DRAGS =>
-                {
+                Press::Checking(mut press, _) | Press::Eligible(mut press) => {
+                    let same = our_window(&press.window);
+                    if !dragged || !same || !buffer_drag(&mut press.drags, stage, event.retain()) {
+                        return self.replay(app, press, same.then_some(event));
+                    }
                     let at = screen_point(window.as_deref().expect("pressed window"), event);
-                    press.drags.push(event.retain());
                     if let Some(stage) = stage {
                         self.press.replace(Press::Checking(press, stage));
                     } else if moved(press.pointer, at) {
@@ -511,10 +521,6 @@ mod mac {
                         self.press.replace(Press::Eligible(press));
                     }
                     true
-                }
-                Press::Checking(press, _) | Press::Eligible(press) => {
-                    let after = our_window(&press.window).then_some(event);
-                    self.replay(app, press, after)
                 }
                 Press::Idle => false,
             }
@@ -544,6 +550,19 @@ mod mac {
     #[cfg(test)]
     mod tests {
         use super::*;
+
+        #[test]
+        fn a_qualified_press_keeps_its_latest_drag_after_pointer_jitter() {
+            let mut drags = (0..MAX_BUFFERED_DRAGS).collect::<Vec<_>>();
+            assert!(!buffer_drag(&mut drags, Some(Probe::Press), 8));
+            assert_eq!(drags.last(), Some(&7));
+            for sample in 8..20 {
+                assert!(buffer_drag(&mut drags, None, sample));
+            }
+            assert!(buffer_drag(&mut drags, Some(Probe::Drag), 20));
+            assert_eq!(drags.len(), MAX_BUFFERED_DRAGS);
+            assert_eq!(drags.last(), Some(&20));
+        }
 
         #[test]
         fn replay_matches_a_wheel_without_reading_the_mouse_event_number() {
