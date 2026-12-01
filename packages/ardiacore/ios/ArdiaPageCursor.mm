@@ -215,6 +215,12 @@ NSString *PageCursorDev(NSWindow *, NSString *argument) {
   } else if ([argument isEqualToString:@"reset"]) {
     gRestores = gHiddenRestores = gCoveredPageCursorsHeld = 0;
     gLastRestore = nil;
+  } else if ([argument isEqualToString:@"arrow"]) {
+    [NSCursor.arrowCursor set];
+  } else if ([argument isEqualToString:@"pointingHand"]) {
+    [NSCursor.pointingHandCursor set];
+  } else if ([argument isEqualToString:@"iBeam"]) {
+    [NSCursor.IBeamCursor set];
   }
   return [NSString stringWithFormat:@"cursor %@, restores %lu (hidden %lu), covered page cursors held %lu, last restore %@",
                                     CursorName(NSCursor.currentCursor), (unsigned long)gRestores, (unsigned long)gHiddenRestores,

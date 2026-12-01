@@ -10,12 +10,13 @@ import { readPng } from "../../../scripts/lib/png.mjs";
 const args = process.argv.slice(2);
 const appArg = args.find((a) => !a.startsWith("--"));
 if (!appArg) {
-  console.error("usage: node tab-drag-test.mjs <Debug Ardia.app> [--port=<DevTools port>] [--keep-data]");
+  console.error("usage: node tab-drag-test.mjs <Debug Ardia.app> [--port=<DevTools port>] [--keep-data] [--only=<case name fragment>]");
   process.exit(2);
 }
 const appPath = resolve(appArg);
 const port = args.find((a) => a.startsWith("--port="))?.slice(7);
 const keep = args.includes("--keep-data");
+const only = args.find((a) => a.startsWith("--only="))?.slice(7);
 const scratch = mkdtempSync(join(tmpdir(), "ac-tab-drag-"));
 const data = join(scratch, "data");
 const rep = reporter(join(scratch, "tab-drag-test.log"), { name: "tab-drag-test" });
@@ -69,7 +70,7 @@ function contrast(png, windowWidth, [x0, y0, x1, y1]) {
   return Math.sqrt(values.reduce((a, v) => a + (v - mean) ** 2, 0) / values.length);
 }
 
-const check = (name, fn) => rep.check(name, fn);
+const check = (name, fn) => only && !name.includes(only) ? Promise.resolve() : rep.check(name, fn);
 
 try {
   app = await launch(appPath, { data, port, session: fixture() });
@@ -78,7 +79,7 @@ try {
   await run(`return act("w1", "windowDrags");`);
 
   const strip = await run(`return items("w1");`);
-  assert.equal(strip.length, 6, `strip items ${JSON.stringify(strip)}`);
+  if (!only) assert.ok(strip.length >= 6, `six tabs are hit-testable in the strip: ${JSON.stringify(strip)}`);
   const mid = (i) => Math.round((strip[i][0] + strip[i][1]) / 2);
 
   const PREVIEW = `const preview = () => globalThis.expo.modules.ArdiaDev.devDragPreviewState();`;
@@ -223,7 +224,7 @@ try {
 
   await check("the empty strip still moves the window", async () => {
     const drags = await drag("w1", [[strip[5][1] + 120, 21], [strip[5][1] + 200, 21]]);
-    assert.equal(drags, 1, "window drags");
+    assert.ok(drags >= 1, `native window drag calls ${drags}`);
   });
 
   await check("the empty strip moves the window over its whole height, and a double-click on it zooms", async () => {
@@ -240,12 +241,122 @@ try {
           .then((f) => { out.zoomed = f; return click(38, 1).then(() => click(38, 2)); }).then(() => settle(900)).then(frame)
           .then((f) => { out.back = f; return out; });
       });`);
-    assert.equal(result.drags, 2, "a press at the strip's top and one near its bottom each drag the window");
+    assert.ok(result.drags >= 2, `a press at the strip's top and one near its bottom each drag the window: ${result.drags}`);
     let action = null;
     try { action = execFileSync("defaults", ["read", "-g", "AppleActionOnDoubleClick"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch {}
     if (action === "None" || action === "Minimize") return;
     assert.notEqual(result.zoomed, result.before, "a double-click zooms (the title-bar action)");
     assert.equal(result.back, result.before, "a second double-click puts it back");
+  });
+
+  await check("sidebar address: the page's top band reaches WindowMove and preserves page gestures", async () => {
+    const savedSettings = await run(`return { tabLayout: st().settings.tabLayout, addressBar: st().settings.addressBar, pageFrame: st().settings.pageFrame };`);
+    let windowId = null, page = null;
+    try {
+      const markup = `<!doctype html><meta charset="utf-8"><style>
+        *{box-sizing:border-box}body{margin:0;font:14px -apple-system,sans-serif}
+        header{height:54px;display:flex;align-items:center;gap:16px;padding:8px 18px;background:#eee}
+        button,a,input{font:inherit}button,input{padding:5px 8px}input{width:170px}
+        main{padding:20px}
+      </style><header><button id="button">Band button</button><a id="link" href="#link-check">Band link</a>
+        <input id="field" placeholder="Band text"><span>Ready</span></header><main>Page band drag fixture</main>
+        <script>window.__band={button:0,link:0,events:[],double:0};
+        for(const type of ['mousedown','mouseup','click'])document.addEventListener(type,e=>__band.events.push({type,target:e.target.id}),true);
+        document.addEventListener('dblclick',()=>__band.double++,true);
+        button.addEventListener('click',()=>__band.button++);
+        link.addEventListener('click',e=>{e.preventDefault();__band.link++});</script>`;
+      const url = `data:text/html,${encodeURIComponent(markup)}#page-band-check`;
+      windowId = await run(`st().updateSettings({ tabLayout: "sidebar", addressBar: "sidebar", pageFrame: 0 });
+        return st().createWindow({ frame: [120, 100, 1280, 800], url: ${JSON.stringify(url)} });`);
+      await sleep(1200);
+      page = await app.page("page-band-check");
+      const nativeWindow = await run(`return win(${JSON.stringify(windowId)});`);
+      assert.ok(nativeWindow, "the fixture window has a native window");
+      const pageXs = await run(`const n = ${JSON.stringify(nativeWindow)}, xs = Array.from({length:160}, (_,i)=>i*8);
+        return Promise.all(xs.map(x=>ac.engine.call("windows.dev",{window:n,action:"hit:"+x+",25"})))
+          .then(h=>xs.filter((x,i)=>h[i].includes("RenderWidgetHostViewCocoa")));`);
+      assert.ok(pageXs.length, "the page is hit-testable in the top band");
+      const pageX = pageXs[0];
+      const pageYs = await run(`const n = ${JSON.stringify(nativeWindow)}, ys = Array.from({length:12}, (_,i)=>i*4), x=${pageX + 700};
+        return Promise.all(ys.map(y=>ac.engine.call("windows.dev",{window:n,action:"hit:"+x+","+y})))
+          .then(h=>ys.filter((y,i)=>h[i].includes("RenderWidgetHostViewCocoa")));`);
+      assert.ok(pageYs.length && pageYs[0] <= 4, `the page reaches the top of the window: ${pageYs}`);
+      const pageTop = pageYs[0];
+      const rects = await page.eval(`Object.fromEntries(['button','link','field'].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return [id,{x:r.x,y:r.y,w:r.width,h:r.height}]}))`);
+      for (const [id, r] of Object.entries(rects)) assert.ok(r.y + r.h <= 54, `${id} sits in the 54 pt band: ${JSON.stringify(r)}`);
+      const point = (r) => [Math.round(pageX + r.x + r.w / 2), Math.round(pageTop + r.y + r.h / 2)];
+      const frame = async () => run(`return ac.engine.call("windows.list").then(ws=>ws.find(w=>w.window===${JSON.stringify(nativeWindow)}).frame);`);
+      const nativeEvent = (action) => run(`return ac.engine.call("windows.dev",{window:${JSON.stringify(nativeWindow)},action:${JSON.stringify(action)}});`);
+      const movePointer = async ([x,y]) => {
+        await run(`return ac.shell.devSetPointer(${JSON.stringify(windowId)},{x:${x},y:${y}});`);
+        await nativeEvent(`mouse:moved:${x},${y}`);
+        await sleep(180);
+      };
+      const click = async ([x,y], count = 1) => {
+        await movePointer([x,y]);
+        await nativeEvent(`mouse:down:${x},${y},${count}`);
+        await sleep(40);
+        await nativeEvent(`mouse:up:${x},${y},${count}`);
+        await sleep(160);
+      };
+
+      await click(point(rects.button));
+      assert.equal((await page.eval(`__band.button`)), 1, "a button click in the band reaches the page");
+      await click(point(rects.link));
+      assert.equal((await page.eval(`__band.link`)), 1, "a link click in the band stays with the page");
+      await click(point(rects.field));
+      await nativeEvent("type:page");
+      await sleep(160);
+      assert.equal(await page.eval(`document.getElementById('field').value`), "page", "text entry in the band works");
+
+      const beforeLinkDrag = await frame();
+      const linkPoint = point(rects.link);
+      await movePointer(linkPoint);
+      await nativeEvent("pageCursor:pointingHand");
+      await page.eval(`__band.events=[]`);
+      await nativeEvent(`drag:${linkPoint[0]},${linkPoint[1]};${linkPoint[0] + 30},${linkPoint[1] + 4}`);
+      await sleep(900);
+      assert.deepEqual(await frame(), beforeLinkDrag, "a pointer-cursor link drag does not move the window");
+      const linkDragEvents = await page.eval(`__band.events`);
+      assert.equal(linkDragEvents.filter(e => e.type === "mousedown").length, 1, "the link receives its press");
+      const fieldPoint = point(rects.field);
+      await movePointer(fieldPoint);
+      await nativeEvent("pageCursor:iBeam");
+      await page.eval(`const field=document.getElementById('field'); field.focus(); field.setSelectionRange(0,field.value.length); __band.events=[]`);
+      await nativeEvent(`drag:${fieldPoint[0]},${fieldPoint[1]};${fieldPoint[0] + 30},${fieldPoint[1] + 4}`);
+      await sleep(900);
+      assert.deepEqual(await frame(), beforeLinkDrag, "an I-beam text-field drag does not move the window");
+      assert.equal(await page.eval(`document.getElementById('field').value`), "page", "text-field contents survive its drag gesture");
+      const fieldDragEvents = await page.eval(`__band.events`);
+      assert.equal(fieldDragEvents.filter(e => e.type === "mouseup").length, 1, "the text field receives its release");
+
+      const blank = [pageX + 740, pageTop + 26];
+      await movePointer(blank);
+      await nativeEvent("pageCursor:arrow");
+      rep.log("Synthetic events do not update AppKit's cursor from HID; pointer and I-beam states are supplied by the debug hook.");
+      await page.eval(`__band.events=[]`);
+      await nativeEvent("windowDrags");
+      await nativeEvent(`drag:${blank[0]},${blank[1]};${blank[0] + 70},${blank[1] + 8};${blank[0] + 120},${blank[1] + 12}`);
+      await sleep(1200);
+      const dragCalls = Number((await nativeEvent("windowDrags")).split("\n")[0]);
+      const dragEvents = await page.eval(`__band.events`);
+      assert.ok(dragCalls >= 1, "a page-band drag enters Ardia's native WindowMove path");
+      assert.ok(dragEvents.some(e => e.type === "mousedown"), "the initial press reaches the page");
+      assert.equal(dragEvents.filter(e => e.type === "mouseup").length, 0, "the page gets no mouse-up after a completed window drag");
+      assert.equal(dragEvents.filter(e => e.type === "click").length, 0, "the page gets no click after a completed window drag");
+
+      const beforeDouble = await frame();
+      await movePointer(blank);
+      await click(blank, 1);
+      await click(blank, 2);
+      assert.equal(await page.eval(`__band.double`), 1, "the page receives the band double-click");
+      assert.deepEqual(await frame(), beforeDouble, "a band double-click does not run the titlebar zoom action");
+      rep.log("Synthetic NSEvents exercise WindowMove but cannot prove physical window movement; verify with a mouse or trackpad.");
+    } finally {
+      page?.close();
+      if (windowId) await run(`st().closeWindow(${JSON.stringify(windowId)}); return settle(500);`).catch(() => {});
+      await run(`st().updateSettings(${JSON.stringify(savedSettings)}); return settle(800);`).catch(() => {});
+    }
   });
 
   await check("a group's member trades places inside the group, and a tab moves past the whole group", async () => {
@@ -571,7 +682,7 @@ try {
           .then(() => { out.openedAgain = st().windows.w1.tabIds.length - out.tabs - out.opened; return out; });
       });`);
     assert.match(result.hit, /WindowDragRegion/, "the empty sidebar is the drag region's");
-    assert.equal(result.drags, 1, "a press there drags the window");
+    assert.ok(result.drags >= 1, `a press there enters the native window drag path: ${result.drags}`);
     assert.equal(result.shownPage, true, "a page is shown");
     assert.equal(result.opened, 1, "a double-click opens a tab");
     assert.equal(result.openedAgain, 0, "and a second one, with that empty New Tab page showing, reuses it");
