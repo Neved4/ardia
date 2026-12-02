@@ -13,5 +13,5 @@
       "react-native": ["../../node_modules/react-native-macos"]
     }
   },
-  "include": ["src", "index.js"]
+  "include": ["src"]
 }
