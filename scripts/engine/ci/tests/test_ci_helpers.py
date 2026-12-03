@@ -264,6 +264,69 @@ class RangedDownloadTest(Scratch):
         self.assertEqual((self.tmp / "out.zip").read_bytes(), body)
         self.assertGreaterEqual(seen["refused"], 1)
 
+    def serve_refusing(self, body, refusals):
+        import http.server
+        import threading
+        seen = {"refused": 0}
+        lock = threading.Lock()
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                with lock:
+                    refuse = seen["refused"] < refusals
+                    if refuse:
+                        seen["refused"] += 1
+                if refuse:
+                    self.send_response(403)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                start, end = 0, len(body) - 1
+                ranged = self.headers.get("Range")
+                if ranged:
+                    first, last = ranged.split("=")[1].split("-")
+                    start, end = int(first), min(int(last), len(body) - 1)
+                    self.send_response(206)
+                    self.send_header("Content-Range", f"bytes {start}-{end}/{len(body)}")
+                else:
+                    self.send_response(200)
+                self.send_header("Content-Length", str(end - start + 1))
+                self.end_headers()
+                self.wfile.write(body[start:end + 1])
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        return f"http://127.0.0.1:{server.server_port}", seen
+
+    def test_any_size_chunk_and_refusal_run_assembles_the_exact_bytes(self):
+        import artifact_store
+        import itertools
+        import random
+        rnd = random.Random(5456)
+        for case in range(24):
+            size = rnd.randint(1, 200_000)
+            body = rnd.randbytes(size)
+            refusals = rnd.randint(0, 3)
+            chunk = rnd.randint(1_000, 70_000)
+            with self.subTest(case=case, size=size, chunk=chunk, refusals=refusals):
+                base, seen = self.serve_refusing(body, refusals)
+                signed = itertools.count()
+                original = (artifact_store.redirect_location, artifact_store.CHUNK)
+                artifact_store.redirect_location = lambda artifact: f"{base}/signed-{next(signed)}"
+                artifact_store.CHUNK = chunk
+                out = self.tmp / f"out-{case}.zip"
+                try:
+                    with open(out, "w+b") as tmp:
+                        artifact_store.ranged_download(artifact_store.SignedUrl({"id": 1, "name": "x"}), tmp)
+                finally:
+                    artifact_store.redirect_location, artifact_store.CHUNK = original
+                self.assertEqual(out.read_bytes(), body)
+                self.assertEqual(seen["refused"], refusals)
+
 
 class PublishReuseTest(Scratch):
     DIGEST = "b" * 64
