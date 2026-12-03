@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closeSettings, closeSettingsFrom, followSettingsPath, offerAppIconPage, offerBrowseForMePage, offerSyncPages, openSettings, pushSettings, settingsDestinationKeys, settingsNav, settingsPath, settingsRouteFromKey, settingsRouteKey, type SettingsRoute } from "./nav.ts";
+import { closeSettings, closeSettingsFrom, followSettingsPath, offerAppIconPage, offerBrowseForMePage, offerSyncPages, openSettings, pushSettings, rememberSettingsScroll, settingsDestinationKeys, settingsNav, settingsPath, settingsRouteFromKey, settingsRouteKey, settingsScroll, type SettingsRoute } from "./nav.ts";
 
 test("every settings route turns into a path key and back, a filter list keeping its id", () => {
   const routes: SettingsRoute[] = [{ page: "appearance" }, { page: "siteSettings" }, { page: "filterList", id: "easylist:v2" }, { page: "syncConnect" }, { page: "whatsSent" }];
@@ -96,4 +96,62 @@ test("the App Icon page opens from Appearance only where the phone offers icons 
   assert.deepEqual(settingsPath(settingsNav().stack), ["appearance", "appIcon"]);
   closeSettings();
   offerAppIconPage(() => false);
+});
+
+test("a scroll remembered under an earlier Settings sheet's generation never shows in a newer sheet, and closed Settings keep none", () => {
+  openSettings({ page: "siteSettings" });
+  const earlier = settingsNav().generation;
+  assert.equal(typeof earlier, "number");
+  rememberSettingsScroll("siteSettings", 240, earlier);
+  assert.equal(settingsScroll("siteSettings"), 240);
+  openSettings({ page: "siteSettings" });
+  const newer = settingsNav().generation;
+  assert.ok(newer > earlier);
+  assert.equal(settingsScroll("siteSettings"), 0, "a new sheet starts at the top");
+  rememberSettingsScroll("siteSettings", 900, earlier);
+  assert.equal(settingsScroll("siteSettings"), 0, "a late write from the earlier sheet is dropped");
+  rememberSettingsScroll("siteSettings", 310, newer);
+  assert.equal(settingsScroll("siteSettings"), 310);
+  closeSettings();
+  rememberSettingsScroll("siteSettings", 700, newer);
+  assert.equal(settingsScroll("siteSettings"), 0, "closed Settings keep nothing");
+});
+
+test("over any order of opens, closes and scroll writes, each page's scroll is only what the open sheet wrote under its own generation", () => {
+  let seed = 7;
+  const pick = (count: number) => {
+    seed = (seed * 48271) % 2147483647;
+    return seed % count;
+  };
+  const pages = ["root", "appearance", "siteSettings"] as const;
+  const routes: SettingsRoute[] = [{ page: "root" }, { page: "appearance" }, { page: "siteSettings" }];
+  for (let run = 0; run < 100; run++) {
+    closeSettings();
+    const generations: number[] = [];
+    const written = new Map<string, number>();
+    for (let step = 0; step < 40; step++) {
+      const before = settingsNav().generation;
+      const action = pick(4);
+      if (action === 0) {
+        openSettings(routes[pick(routes.length)]!);
+      } else if (action === 1) {
+        closeSettings();
+      } else if (generations.length > 0) {
+        const page = pages[pick(pages.length)]!;
+        const y = 1000 * step + pick(1000);
+        const generation = generations[pick(generations.length)]!;
+        rememberSettingsScroll(page, y, generation);
+        if (settingsNav().open && generation === settingsNav().generation) written.set(page, y);
+      }
+      const now = settingsNav();
+      assert.equal(typeof now.generation, "number");
+      if (now.generation !== before) {
+        generations.push(now.generation);
+        written.clear();
+      }
+      if (!now.open) written.clear();
+      for (const page of pages) assert.equal(settingsScroll(page), written.get(page) ?? 0, `${page} at step ${step} of run ${run}`);
+    }
+  }
+  closeSettings();
 });
