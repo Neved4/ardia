@@ -37,7 +37,7 @@ export function inkCentered(box: number, shiftX: number, inkRise: number, metric
   };
 }
 
-export function inkCenteredOnGrid(box: number, shiftX: number, inkRise: number, metrics: LineMetrics, pixelsPerPoint: number): ViewStyle {
+function inkCenteredOnGrid(box: number, shiftX: number, inkRise: number, metrics: LineMetrics, pixelsPerPoint: number): ViewStyle {
   const top = box / 2 - Math.round(metrics.ascender) + inkRise;
   return {
     position: "absolute",
