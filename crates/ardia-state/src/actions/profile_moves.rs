@@ -375,12 +375,15 @@ impl Tx<'_> {
                         .filter(|g| &g.profile_id == profile && g.window_id == tab.window_id)
                         .map(|g| g.id.clone());
                     if self.s.group_of(id.as_str()).map(|g| g.id.clone()) != joins {
-                        let left =
+                        let mut next =
                             groups::leave_groups(&self.s.groups, &HashSet::from([id.clone()]));
-                        self.set_groups(left);
-                        if let Some(g) = joins.as_ref().and_then(|g| self.group_mut(g)) {
-                            g.tab_ids.push(id.clone());
+                        if let Some(joined) = &joins {
+                            if let Some(target) = next.get_mut(joined) {
+                                Arc::make_mut(target).tab_ids.push(id.clone());
+                            }
+                            groups::hold_in_ancestors(&mut next, joined, std::slice::from_ref(id));
                         }
+                        self.set_groups(next);
                     }
                 }
             }
