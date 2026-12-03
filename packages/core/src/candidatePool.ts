@@ -27,13 +27,17 @@ export type Candidate = {
 type Lookup = { get(key: string): Candidate | undefined; has(key: string): boolean };
 export type Pool = { list: Candidate[]; byKey: Lookup; byDocument: Pick<Lookup, "get"> };
 
-type BookmarkBase = { list: Candidate[]; byKey: Map<string, Candidate>; byDocument: Map<string, Candidate>; cursor: number; done: boolean };
+// Rows are treated as immutable (pageText caches per row). Arrays are checked by length, so appending or
+// removing rows rebuilds the index on the next call instead of serving a stale pool.
+type BookmarkBase = { list: Candidate[]; byKey: Map<string, Candidate>; byDocument: Map<string, Candidate>; cursor: number; done: boolean; length: number };
 type Builder = {
   base: BookmarkBase;
   history: readonly HistoryRow[];
   list: Candidate[];
   byKey: Map<string, Candidate>;
   byDocument: Map<string, Candidate>;
+  historyLength: number;
+  bookmarksLength: number;
   historyCursor: number;
   bookmarkCursor: number;
   pool: Pool | null;
@@ -66,7 +70,7 @@ function rootSlashed(url: string): string {
 
 function baseFor(bookmarks: readonly BookmarkRow[]): BookmarkBase {
   let base = bases.get(bookmarks);
-  if (!base) bases.set(bookmarks, (base = { list: [], byKey: new Map(), byDocument: new Map(), cursor: 0, done: false }));
+  if (!base || base.length !== bookmarks.length) bases.set(bookmarks, (base = { list: [], byKey: new Map(), byDocument: new Map(), cursor: 0, done: false, length: bookmarks.length }));
   return base;
 }
 
@@ -126,7 +130,9 @@ function builderFor(history: readonly HistoryRow[], bookmarks: readonly Bookmark
   let byBookmarks = builders.get(history);
   if (!byBookmarks) builders.set(history, (byBookmarks = new WeakMap()));
   let b = byBookmarks.get(bookmarks);
-  if (!b) byBookmarks.set(bookmarks, (b = { base: baseFor(bookmarks), history, list: [], byKey: new Map(), byDocument: new Map(), historyCursor: 0, bookmarkCursor: 0, pool: null }));
+  if (!b || b.historyLength !== history.length || b.bookmarksLength !== bookmarks.length) {
+    byBookmarks.set(bookmarks, (b = { base: baseFor(bookmarks), history, historyLength: history.length, bookmarksLength: bookmarks.length, list: [], byKey: new Map(), byDocument: new Map(), historyCursor: 0, bookmarkCursor: 0, pool: null }));
+  }
   return b;
 }
 
@@ -151,19 +157,20 @@ export function prepareSuggestions(source: SuggestionSource, deadline: number): 
   return advance(b, bookmarks, deadline);
 }
 
-const exactIndexes = new WeakMap<readonly { url: string }[], Map<string, { url: string }>>();
+const exactIndexes = new WeakMap<readonly { url: string }[], { length: number; index: Map<string, { url: string }> }>();
 
 function exactRows<Row extends { url: string }>(rows: readonly Row[]): Map<string, Row> {
-  let index = exactIndexes.get(rows) as Map<string, Row> | undefined;
-  if (!index) {
-    index = new Map();
+  let entry = exactIndexes.get(rows);
+  if (!entry || entry.length !== rows.length) {
+    const index = new Map<string, Row>();
     for (const row of rows) {
       const key = rootSlashed(row.url);
       if (!index.has(key)) index.set(key, row);
     }
-    exactIndexes.set(rows, index);
+    entry = { length: rows.length, index };
+    exactIndexes.set(rows, entry);
   }
-  return index;
+  return entry.index as Map<string, Row>;
 }
 
 export const savedVisit = (history: readonly HistoryRow[], url: string): HistoryRow | undefined => exactRows(history).get(rootSlashed(url));

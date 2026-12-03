@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { savedBookmark, savedVisit } from "./candidatePool.ts";
+import { poolFor, savedBookmark, savedVisit } from "./candidatePool.ts";
 import { withRootSlash } from "./pageText.ts";
 
 const row = (url: string) => ({ url, title: "t", favicon: null, visits: 1, lastVisit: 1 });
@@ -25,4 +25,25 @@ test("saved lookups agree with withRootSlash on tricky addresses", () => {
       assert.equal(savedVisit([stored], probe), expected, `${probe} vs ${url}`);
     }
   }
+});
+
+test("rows appended to a history array are seen by the next pool and lookup", () => {
+  const history: ReturnType<typeof row>[] = [row("https://a.dev/")];
+  const bookmarks: never[] = [];
+  assert.equal(poolFor(history, bookmarks).byKey.has("https://b.dev"), false);
+  assert.equal(savedVisit(history, "https://b.dev/"), undefined);
+  const added = row("https://b.dev/");
+  history.push(added);
+  assert.equal(poolFor(history, bookmarks).byKey.has("https://b.dev"), true);
+  assert.equal(savedVisit(history, "https://b.dev/"), added);
+});
+
+test("bookmarks appended to a bookmark array are seen by the next pool and lookup", () => {
+  const history = [row("https://a.dev/")];
+  const bookmarks: { url: string; title: string; folder: string }[] = [];
+  assert.equal(poolFor(history, bookmarks).byKey.has("https://c.dev"), false);
+  const added = { url: "https://c.dev/", title: "C", folder: "x" };
+  bookmarks.push(added);
+  assert.equal(poolFor(history, bookmarks).byKey.has("https://c.dev"), true);
+  assert.equal(savedBookmark(bookmarks, "https://c.dev/"), added);
 });
