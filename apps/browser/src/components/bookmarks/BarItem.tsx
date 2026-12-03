@@ -148,7 +148,7 @@ export const BarButton = forwardRef<View, {
   );
 });
 
-export function Chip({
+function Chip({
   size,
   width,
   titled,
