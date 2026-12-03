@@ -212,3 +212,14 @@ test("a typed Chromium settings address opens as typed, whatever follows the set
     assert.equal(first.url, typed, typed);
   }
 });
+
+test("typed ardia:// settings stay on the Ardia settings route, whatever the path, query or fragment", () => {
+  const tails = ["", "/privacy", "/privacy/ads", "?q=1", "#top", "/privacy?x=1#y"];
+  for (let i = 0; i < 200; i++) {
+    const r = rng(0xa4d + i);
+    const typed = `ardia://settings${r.pick(tails)}`;
+    const first = buildSuggestions(typed, { tabs: [], history: [] }, { now: NOW }).items[0];
+    assert.equal(first?.kind, "page", typed);
+    assert.equal(first.url, typed, typed);
+  }
+});
