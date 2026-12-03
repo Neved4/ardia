@@ -599,3 +599,58 @@ fn deleting_the_only_profile_is_refused_even_when_the_order_repeats_it() {
     assert!(refused.is_err(), "the only profile can't be deleted");
     assert!(w.state.profiles.contains_key(&home));
 }
+
+#[test]
+fn a_tab_dropped_from_another_profile_above_a_nested_group_header_stays_in_its_ancestors() {
+    let Spaces {
+        mut w,
+        win,
+        work,
+        ids,
+    } = spaces();
+    let grandparent = w
+        .act(Action::GroupTabs {
+            tabs: vec![ids["x"].clone(), ids["y"].clone(), ids["z"].clone()],
+            name: "Grandparent".into(),
+            pinned: false,
+        })
+        .group
+        .expect("a group");
+    let parent = w
+        .act(Action::GroupTabs {
+            tabs: vec![ids["y"].clone(), ids["z"].clone()],
+            name: "Parent".into(),
+            pinned: false,
+        })
+        .group
+        .expect("a group");
+    w.act(Action::GroupTabs {
+        tabs: vec![ids["z"].clone()],
+        name: "Header".into(),
+        pinned: false,
+    });
+    w.act(Action::DropTabsInProfile {
+        tabs: vec![ids["b"].clone()],
+        profile: work.clone(),
+        before: Some(ids["z"].clone()),
+        lane: ardia_state::actions::ProfileLane::List(Some(parent.clone())),
+    });
+    assert_eq!(w.state.tabs[&ids["b"]].profile_id, work);
+    let order: Vec<ardia_state::TabId> = w
+        .order(&win)
+        .into_iter()
+        .filter(|t| w.state.tabs[t].profile_id == work)
+        .collect();
+    let at = order
+        .iter()
+        .position(|t| t == &ids["b"])
+        .expect("the tab is in the work profile");
+    assert_eq!(
+        order.get(at + 1),
+        Some(&ids["z"]),
+        "directly above the header"
+    );
+    assert!(w.state.groups[&parent].tab_ids.contains(&ids["b"]));
+    assert!(w.state.groups[&grandparent].tab_ids.contains(&ids["b"]));
+    check_invariants(&w.state);
+}
