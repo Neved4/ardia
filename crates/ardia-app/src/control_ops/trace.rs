@@ -1240,3 +1240,43 @@ pub fn overall_rating(result: &Value) -> &'static str {
         "good"
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn main_frame_started() -> Value {
+        json!({
+            "name": "TracingStartedInBrowser",
+            "ph": "M",
+            "ts": 0.0,
+            "pid": 1,
+            "tid": 1,
+            "args": { "data": { "frames": [{ "frame": "F1", "isOutermostMainFrame": true, "processId": 1 }] } }
+        })
+    }
+
+    fn navigation_start(ts: f64, url: &str) -> Value {
+        json!({
+            "name": "navigationStart",
+            "ph": "I",
+            "ts": ts,
+            "pid": 1,
+            "tid": 1,
+            "args": { "frame": "F1", "data": { "documentLoaderURL": url, "navigationId": url, "isOutermostMainFrame": true } }
+        })
+    }
+
+    #[test]
+    fn a_second_navigation_at_the_same_timestamp_ends_the_first() {
+        let raw = vec![
+            main_frame_started(),
+            navigation_start(1000.0, "https://example.com/a"),
+            navigation_start(1000.0, "https://example.com/b"),
+            json!({ "name": "Paint", "ph": "X", "ts": 1500.0, "dur": 10.0, "pid": 1, "tid": 1, "args": { "frame": "F1" } }),
+        ];
+        let model = build_model(&raw);
+        assert_eq!(model.navigation.as_ref().map(|nav| nav.url.as_str()), Some("https://example.com/a"));
+        assert!(model.events.iter().all(|ev| ev.name != "Paint"));
+    }
+}
