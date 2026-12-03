@@ -983,3 +983,20 @@ test("outside a rebase a value the adapter would keep isn't republished just for
   await a.sync();
   assert.equal(a.store.get("x:1"), "two");
 });
+
+test("a few small logs never write a snapshot, however long since the last one (random counts)", async () => {
+  let seed = 11;
+  const random = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+  const now = 10 * 86_400_000;
+  for (let run = 0; run < 100; run++) {
+    const folder = new Folder();
+    const state = emptyScope();
+    const logs = 41 + Math.floor(random() * 359);
+    state.vv = { devA: logs };
+    state.files.snap = { d: "devB", k: "snapshot", vv: {}, at: now - 3_600_000 * (1 + Math.floor(random() * 100)), b: 1_000_000 };
+    for (let s = 1; s <= logs; s++) state.files[`log${s}`] = { d: "devA", k: "log", s, at: now - 1000, b: 60 };
+    const compacted = await compact(state, folder.transport("devA"), "s", "devA", now, { compactAfterFiles: 40, compactInterval: 600_000, pruneGrace: 0 });
+    assert.equal(compacted, false, `run ${run}: ${logs} logs of 60 bytes`);
+    assert.equal(folder.fileCount(), 0, `run ${run}: no snapshot written`);
+  }
+});
