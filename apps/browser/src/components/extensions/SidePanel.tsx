@@ -28,7 +28,7 @@ export function ExtensionSidePanel() {
   return opened ? <SidePanels windowId={windowId} /> : null;
 }
 
-export function SidePanels({ windowId }: { windowId: string }) {
+function SidePanels({ windowId }: { windowId: string }) {
   const entry = useExtensions((e) => e.sidePanels[windowId]);
   const cards = useExtensions((e) => e.sidePanelCards[windowId] ?? NO_CARDS);
   const panel = entry && !entry.hidden ? entry : undefined;
