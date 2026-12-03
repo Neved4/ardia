@@ -137,13 +137,8 @@ export function buildSuggestions(raw: string, source: SuggestionSource, options:
       const base = c.logVisits - age + (c.bookmarked ? 20 : 0);
       const upper = m + base - derank + 7;
       const belowTop = !bound && top.floor >= upper;
-      let cannotLead: boolean | undefined;
-      if (belowTop && !tabTop.takes(m, upper)) {
-        cannotLead = !completes || (inline !== null && inline.s >= upper) || c.visits <= 0 || !c.text.shownLower.startsWith(q);
-        if (cannotLead) continue;
-      }
       const tabId = c.tabId ?? (c.openIn === tabsNow.mark ? c.openTabId : undefined);
-      if (belowTop && !tabId && (cannotLead ?? (!completes || (inline !== null && inline.s >= upper) || c.visits <= 0 || !c.text.shownLower.startsWith(q)))) continue;
+      if (belowTop && (!tabId || !tabTop.takes(m, upper)) && (!completes || c.visits <= 0 || (inline !== null && inline.s >= upper) || !c.text.shownLower.startsWith(q))) continue;
       const s = m + (base + (tabId ? 6 : 0)) - derank;
       let r: Ranked | undefined;
       if (top.floor < s || top.items.length < limit + 1) {
