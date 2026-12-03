@@ -681,4 +681,195 @@ mod tests {
         assert!(plugin_page_css(&tokens::LIGHT).contains("color-scheme: light;"));
         assert_eq!(ROLE_NAMES.len(), css_roles(&tokens::DARK).len() - 1);
     }
+    fn channel_spec(text: &str) -> Option<u8> {
+        let trimmed = text.trim();
+        let value: u8 = trimmed.parse().ok()?;
+        (value.to_string() == trimmed).then_some(value)
+    }
+
+    fn alpha_spec(text: &str) -> Option<f32> {
+        let trimmed = text.trim();
+        let (whole, fraction) = match trimmed.split_once('.') {
+            Some((whole, fraction)) => (whole, Some(fraction)),
+            None => (trimmed, None),
+        };
+        let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+        let accepted = match (whole, fraction) {
+            ("0" | "1", None) => true,
+            ("" | "0", Some(fraction)) => digits(fraction),
+            ("1", Some(fraction)) => !fraction.is_empty() && fraction.bytes().all(|b| b == b'0'),
+            _ => false,
+        };
+        accepted.then(|| trimmed.parse::<f32>().ok()).flatten()
+    }
+
+    fn strings_up_to(length: usize, alphabet: &[char]) -> Vec<String> {
+        let mut all = vec![String::new()];
+        let mut layer = vec![String::new()];
+        for _ in 0..length {
+            layer = layer
+                .iter()
+                .flat_map(|prefix| alphabet.iter().map(move |c| format!("{prefix}{c}")))
+                .collect();
+            all.extend(layer.iter().cloned());
+        }
+        all
+    }
+
+    #[test]
+    fn channel_and_alpha_text_match_their_spec_on_every_short_string() {
+        let channels = strings_up_to(
+            4,
+            &[
+                '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', ' ', '+', '-', 'a',
+            ],
+        );
+        for text in &channels {
+            assert_eq!(channel(text), channel_spec(text), "channel {text:?}");
+        }
+        for value in 0..=255u8 {
+            assert_eq!(channel(&value.to_string()), Some(value));
+        }
+        let alphas = strings_up_to(5, &['0', '1', '.', '5', 'e', '+', '-', ' ']);
+        for text in &alphas {
+            assert_eq!(alpha(text), alpha_spec(text), "alpha {text:?}");
+        }
+    }
+
+    #[test]
+    fn eight_digit_colours_round_trip_through_css_for_every_byte_of_every_channel() {
+        for value in 0..=255u8 {
+            for position in 0..4 {
+                let mut bytes = [0x37u8, 0x9B, 0xE0, 0x80];
+                bytes[position] = value;
+                let text = format!(
+                    "#{:02X}{:02X}{:02X}{:02X}",
+                    bytes[0], bytes[1], bytes[2], bytes[3]
+                );
+                let parsed = theme_color(&json!(text)).expect("a colour");
+                let expected = if bytes[3] == 255 {
+                    format!("#{:02X}{:02X}{:02X}", bytes[0], bytes[1], bytes[2])
+                } else {
+                    text.clone()
+                };
+                assert_eq!(css_color(parsed), expected, "{text}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_role_name_accepts_only_the_value_kind_its_slot_holds_in_both_modes() {
+        let samples = [
+            json!("#fff"),
+            json!(0.5),
+            json!(["#fff", "#000"]),
+            json!("nope"),
+            json!(250),
+            json!(true),
+            json!(null),
+            json!({}),
+        ];
+        for role in ROLE_NAMES {
+            let role: &str = role;
+            let mut scratch = *tokens::roles(true);
+            let kind = match slot(&mut scratch, role) {
+                Some(Slot::Color(_)) => 0,
+                Some(Slot::Number(..)) => 1,
+                Some(Slot::Pair(_)) => 2,
+                None => panic!("{role} isn't a slot"),
+            };
+            for mode in ["dark", "light"] {
+                for sample in &samples {
+                    let text = format!(r#"{{"{mode}":{{"{role}":{sample}}}}}"#);
+                    let parsed = parse_theme_file("t.json", &text);
+                    let roles = parsed.roles.expect("roles");
+                    let list = if mode == "dark" {
+                        &roles.dark
+                    } else {
+                        &roles.light
+                    };
+                    let accepted = match kind {
+                        0 => sample == &json!("#fff"),
+                        1 => sample == &json!(0.5),
+                        _ => sample == &json!(["#fff", "#000"]),
+                    };
+                    let stored = list.iter().any(|(name, _)| name.as_str() == role);
+                    let problems = parsed
+                        .problems
+                        .iter()
+                        .filter(|p| p.contains(&format!("{mode}.{role} ")))
+                        .count();
+                    assert_eq!(stored, accepted, "{mode}.{role} = {sample}");
+                    assert_eq!(problems, usize::from(!accepted), "{mode}.{role} = {sample}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn css_names_are_unique_and_prefixed_for_every_role() {
+        let mut seen = std::collections::BTreeSet::new();
+        for name in ROLE_NAMES.iter().copied().chain(["background", "text"]) {
+            let css = css_name(name);
+            assert!(
+                css.strip_prefix("--ardia-")
+                    .is_some_and(|rest| !rest.is_empty()
+                        && rest
+                            .bytes()
+                            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')),
+                "{css}"
+            );
+            assert!(seen.insert(css), "{name} collides");
+        }
+    }
+
+    #[test]
+    #[ignore = "counterexample; repro: CARGO_TARGET_DIR=/tmp/ardia-inv.lAiZxo/target/profile-theme scripts/agent/run --as profile-theme -- cargo test -p ardia-theme theme_file::tests::counterexample_number_rules_are_checked_after_f32_rounding -- --ignored --exact"]
+    fn counterexample_number_rules_are_checked_after_f32_rounding() {
+        for text in [
+            r#"{"dark":{"grain":1.00000001}}"#,
+            r#"{"dark":{"grain":-1e-50}}"#,
+        ] {
+            let roles = parse_theme_file("t.json", text).roles.expect("roles");
+            assert!(
+                roles.dark.is_empty(),
+                "{text} is outside 0 to 1 but was accepted"
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "counterexample; repro: CARGO_TARGET_DIR=/tmp/ardia-inv.lAiZxo/target/profile-theme scripts/agent/run --as profile-theme -- cargo test -p ardia-theme theme_file::tests::counterexample_theme_file_and_colour_parsers_accept_the_same_text -- --ignored --exact"]
+    fn counterexample_theme_file_and_colour_parsers_accept_the_same_text() {
+        let texts = [
+            "#abcd",
+            "rgb(1.5,2,3)",
+            "RGB(1,2,3)",
+            "rgba(0,0,0,1.5)",
+            "rgb(01,0,0)",
+        ];
+        let disagree: Vec<&str> = texts
+            .into_iter()
+            .filter(|text| theme_color(&json!(text)).is_some() != RgbaColor::parse(text).is_some())
+            .collect();
+        assert!(disagree.is_empty(), "{disagree:?}");
+    }
+
+    #[test]
+    #[ignore = "counterexample; repro: CARGO_TARGET_DIR=/tmp/ardia-inv.lAiZxo/target/profile-theme scripts/agent/run --as profile-theme -- cargo test -p ardia-theme theme_file::tests::counterexample_an_outer_base_guard_drop_clears_a_live_inner_guard -- --ignored --exact"]
+    fn counterexample_an_outer_base_guard_drop_clears_a_live_inner_guard() {
+        let glyph = |color: &str| {
+            parse_theme_file(
+                "t.json",
+                &format!(r##"{{"dark":{{"hudCloseGlyph":"{color}"}}}}"##),
+            )
+            .roles
+        };
+        let outer = base_theme_here(glyph("#123456"));
+        let inner = base_theme_here(glyph("#654321"));
+        let inner_roles = base_roles(true);
+        drop(outer);
+        assert_eq!(base_roles(true), inner_roles);
+        drop(inner);
+    }
 }

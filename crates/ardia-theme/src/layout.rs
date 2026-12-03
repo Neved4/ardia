@@ -843,4 +843,59 @@ mod tests {
         let mixed = tab_strip::tab_widths(300.0, &[32.0, 128.0, 32.0]);
         assert_eq!(mixed, vec![82.0, 128.0, 82.0]);
     }
+    #[test]
+    fn page_frame_inset_stays_in_range_for_every_stored_value_and_flag_set() {
+        for stored in 0..=255u8 {
+            for flags in 0..32u8 {
+                let rules = FrameRules {
+                    borderless_mode: (flags & 1) != 0,
+                    zero_in_full_screen: (flags & 2) != 0,
+                    full_screen: (flags & 4) != 0,
+                    zero_when_tabs_hidden: (flags & 8) != 0,
+                    tabs_hidden: (flags & 16) != 0,
+                };
+                let inset = page_frame_inset(f32::from(stored), rules);
+                assert!(
+                    inset.is_finite() && (0.0..=f32::from(PAGE_FRAME_MAX)).contains(&inset),
+                    "{stored} {rules:?} gave {inset}"
+                );
+                let zeroed = rules.borderless_mode
+                    || (rules.full_screen
+                        && (rules.zero_in_full_screen
+                            || (rules.tabs_hidden && rules.zero_when_tabs_hidden)));
+                assert_eq!(inset == 0.0, zeroed || stored == 0, "{stored} {rules:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn concentric_corners_track_the_window_curve_for_every_reachable_inset() {
+        for quarter_inset in 36..=48 {
+            let inset = quarter_inset as f32 / 4.0;
+            for quarter_window in 56..=128 {
+                let window = quarter_window as f32 / 4.0;
+                for drawn in [4.0f32, 10.0, 19.0, 24.0] {
+                    let frame = PageFrame::concentric(inset, window, drawn);
+                    assert_eq!(
+                        frame.radius + inset,
+                        window,
+                        "inset {inset} window {window} drawn {drawn}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "counterexample; repro: CARGO_TARGET_DIR=/tmp/ardia-inv.lAiZxo/target/profile-theme scripts/agent/run --as profile-theme -- cargo test -p ardia-theme layout::tests::counterexample_concentric_identity_breaks_for_windows_under_fourteen_points -- --ignored --exact"]
+    fn counterexample_concentric_identity_breaks_for_windows_under_fourteen_points() {
+        let frame = PageFrame::concentric(9.0, 10.0, 10.0);
+        assert_eq!(frame.radius + 9.0, 10.0);
+    }
+
+    #[test]
+    #[ignore = "counterexample; repro: CARGO_TARGET_DIR=/tmp/ardia-inv.lAiZxo/target/profile-theme scripts/agent/run --as profile-theme -- cargo test -p ardia-theme layout::tests::counterexample_unknown_width_gives_a_wider_sidebar_limit_than_a_real_narrow_window -- --ignored --exact"]
+    fn counterexample_unknown_width_gives_a_wider_sidebar_limit_than_a_real_narrow_window() {
+        assert!(sidebar_width_limit(Some(1.0)) >= sidebar_width_limit(Some(0.0)));
+    }
 }
