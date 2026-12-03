@@ -30,7 +30,7 @@ test("isSurfaceMessage accepts only the three surface kinds with a string surfac
   assert.equal(isSurfaceMessage(null), false);
 });
 
-test("isSurfaceMessage accepts only messages that carry the fields of their surface kind", { todo: "@Neved4 until 2027-03-31: the guard checks only surface and surfaceId, so a message missing viewId and kind, or handlerId and args, passes; repro: isSurfaceMessage({ surface: 'event', surfaceId: 's' }) returns true" }, () => {
+test("isSurfaceMessage accepts only messages that carry the fields of their surface kind", { todo: "@Neved4 until 2027-03-31: the guard checks only surface and surfaceId, so a message missing viewId and kind, or handlerId and args, passes. Repro: isSurfaceMessage({ surface: 'event', surfaceId: 's' }) returns true" }, () => {
   assert.equal(isSurfaceMessage({ surface: "event", surfaceId: "s" }), false);
   assert.equal(isSurfaceMessage({ surface: "mount", surfaceId: "s" }), false);
 });

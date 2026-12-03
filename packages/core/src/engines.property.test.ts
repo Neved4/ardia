@@ -57,7 +57,7 @@ test("validateEngine rejects a keyword already used by another engine, ignoring 
   assert.equal(validateEngine({ name: "n", keyword: "x", url: "https://n.example/%s" }, ENGINES, undefined), null);
 });
 
-test("validateEngine accepts an engine URL only when it has no whitespace or control characters", { todo: "@Neved4 until 2027-03-31: only the authority is checked for whitespace, so a space or newline in the path is accepted; repro: validateEngine({ name: 'x', keyword: 'x', url: 'https://x.example/a b?q=%s' }, []) returns null" }, () => {
+test("validateEngine accepts an engine URL only when it has no whitespace or control characters", { todo: "@Neved4 until 2027-03-31: only the authority is checked for whitespace, so a space or newline in the path is accepted. Repro: validateEngine({ name: 'x', keyword: 'x', url: 'https://x.example/a b?q=%s' }, []) returns null" }, () => {
   for (const url of ["https://x.example/a b?q=%s", "https://x.example/a\nb/%s"]) {
     assert.notEqual(validateEngine({ name: "x", keyword: "x", url }, []), null, JSON.stringify(url));
   }

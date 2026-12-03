@@ -30,7 +30,7 @@ test("providerText returns at most max characters, with single spaces and no out
   assert.ok(truncated > 100, `only ${truncated} truncations were exercised`);
 });
 
-test("providerText replaces every format character with a space", { todo: "@Neved4 until 2027-03-31: HIDDEN covers only part of the Unicode format category (Cf); U+E0041 (tag character) and U+180E survive; repro: providerText('a\\u{E0041}b', 60) keeps U+E0041" }, () => {
+test("providerText replaces every format character with a space", { todo: "@Neved4 until 2027-03-31: HIDDEN covers only part of the Unicode format category (Cf). U+E0041 (tag character) and U+180E survive. Repro: providerText('a\\u{E0041}b', 60) keeps U+E0041" }, () => {
   for (const text of ["a\u{E0041}b", "a᠎b"]) {
     assert.doesNotMatch(providerText(text, 60), /\p{Cf}/u, JSON.stringify(text));
   }
@@ -102,17 +102,17 @@ test("matchProviderRows returns only input rows, each holding every query token"
   assert.ok(matched > 50, `only ${matched} matches were checked`);
 });
 
-test("parseProviderReply returns only http or https row URLs", { todo: "@Neved4 until 2027-03-31: a reply's urls[i] is used without providerUrl, so a javascript: URL becomes a row; repro: parseProviderReply(['q', ['t'], [], ['javascript:alert(1)']])" }, () => {
+test("parseProviderReply returns only http or https row URLs", { todo: "@Neved4 until 2027-03-31: a reply's urls[i] is used without providerUrl, so a javascript: URL becomes a row. Repro: parseProviderReply(['q', ['t'], [], ['javascript:alert(1)']])" }, () => {
   const rows = parseProviderReply(["q", ["t"], [], ["javascript:alert(1)"]]);
   for (const row of rows) assert.equal(providerUrl(row.url), row.url, JSON.stringify(row));
 });
 
-test("parseProviderReply returns only http or https row URLs for the object form", { todo: "@Neved4 until 2027-03-31: the object form keeps any row with a url, so a file: URL is returned; repro: parseProviderReply([{ title: 't', url: 'file:///etc/hosts' }])" }, () => {
+test("parseProviderReply returns only http or https row URLs for the object form", { todo: "@Neved4 until 2027-03-31: the object form keeps any row with a url, so a file: URL is returned. Repro: parseProviderReply([{ title: 't', url: 'file:///etc/hosts' }])" }, () => {
   const rows = parseProviderReply([{ title: "t", url: "file:///etc/hosts" }]);
   for (const row of rows) assert.equal(providerUrl(row.url), row.url, JSON.stringify(row));
 });
 
-test("safeProviderRows gives a fallback title that is well-formed UTF-16", { todo: "@Neved4 until 2027-03-31: the fallback title slices the URL by UTF-16 units and can end in a lone surrogate; repro: safeProviderRows({ id: 'p', title: 'P' }, [{ url: 'https://e.x/' + 'a'.repeat(107) + '😀' }])[0].title" }, () => {
+test("safeProviderRows gives a fallback title that is well-formed UTF-16", { todo: "@Neved4 until 2027-03-31: the fallback title slices the URL by UTF-16 units and can end in a lone surrogate. Repro: safeProviderRows({ id: 'p', title: 'P' }, [{ url: 'https://e.x/' + 'a'.repeat(107) + '😀' }])[0].title" }, () => {
   const [row] = safeProviderRows({ id: "p", title: "P" }, [{ url: `https://e.x/${"a".repeat(107)}😀` }]);
   assert.ok(row, "row was dropped");
   assert.doesNotMatch(row.title, /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/u);

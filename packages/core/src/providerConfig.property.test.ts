@@ -133,7 +133,7 @@ test("isRemoteEndpoint accepts only https, or loopback http, and only with a que
   assert.ok(accepted > 10, `only ${accepted} endpoints were accepted`);
 });
 
-test("a provider title of 1 to 60 characters is accepted, counting an emoji as one character", { todo: "@Neved4 until 2027-03-31: title length counts UTF-16 units, so 31 emoji (31 characters) are rejected; repro: readProviderEntries([{ title: '😀'.repeat(31), rows: [{ title: 'a', url: 'https://a.example/' }] }]).entries.length === 0" }, () => {
+test("a provider title of 1 to 60 characters is accepted, counting an emoji as one character", { todo: "@Neved4 until 2027-03-31: title length counts UTF-16 units, so 31 emoji (31 characters) are rejected. Repro: readProviderEntries([{ title: '😀'.repeat(31), rows: [{ title: 'a', url: 'https://a.example/' }] }]).entries.length === 0" }, () => {
   const entries = readProviderEntries([{ title: "😀".repeat(31), rows: [{ title: "a", url: "https://a.example/" }] }]).entries;
   assert.equal(entries.length, 1);
 });
