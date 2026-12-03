@@ -22,12 +22,9 @@ const DAY = 86_400_000;
 const lowerOrigin = (url: string) => url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, (origin) => origin.toLowerCase());
 const withoutFragment = (url: string) => url.replace(/#.*$/, "");
 function withoutLead(listed: readonly Ranked[], lead: readonly Ranked[]): Ranked[] {
+  const inLead = new Set<Ranked>(lead);
   const rest: Ranked[] = [];
-  for (const x of listed) {
-    let inLead = false;
-    for (const y of lead) if (y === x) inLead = true;
-    if (!inLead) rest[rest.length] = x;
-  }
+  for (const x of listed) if (!inLead.has(x)) rest.push(x);
   return rest;
 }
 
