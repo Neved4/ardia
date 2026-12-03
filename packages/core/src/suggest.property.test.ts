@@ -199,3 +199,16 @@ test("a tabs list edited in place is read again", () => {
   source.tabs.length = 0;
   same();
 });
+
+test("a typed Chromium settings address opens as typed, whatever follows the settings name (400 random addresses)", () => {
+  const r = rng(4841);
+  const TAIL = "abcdefghijklmnopqrstuvwxyz0123456789/?#=&-._";
+  const tail = () => Array.from({ length: r.int(14) }, () => TAIL[r.int(TAIL.length)]).join("");
+  for (let i = 0; i < 400; i++) {
+    const rest = r.int(4) === 0 ? "" : r.pick(["/", "?", "#"]) + tail();
+    const typed = `${r.pick(["", "view-source:"])}chrome://settings${rest}`;
+    const first = buildSuggestions(typed, { tabs: [], history: [] }, { now: NOW }).items[0];
+    assert.equal(first?.kind, "page", typed);
+    assert.equal(first.url, typed, typed);
+  }
+});
