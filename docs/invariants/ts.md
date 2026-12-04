@@ -139,3 +139,12 @@ Note: the pending-output check uses `>=` in the refusal, so the queue can sit ex
 The integration crate is Linux-only. Its `main.rs` is the sandbox entry point and depends on `ardia-plugin-jail`, which is `#![cfg(target_os = "linux")]` and x86-64 only. `tests/real_host.rs` is `#![cfg(target_os = "linux")]` and runs the real host under the jail, probing sockets and file access. It has no portable logic of its own to check on this Mac.
 
 Status: unverified on this machine (platform). Needs a Linux x86-64 run of `cargo test -p ardia-plugin-integration` and the jail's `escape` test.
+
+## packages/sync (canonical JSON, folder parent links)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| canonical ignores object key order and undefined fields, so equal records serialise the same | packages/sync/src/canon.ts `canonical`, `sortKeys` | seeded (200 records) | packages/sync/src/canon-folders.invariants.test.ts "canonical ignores key order and undefined fields, so equal records match" |
+| canonical keeps array order and ignores object key order | src/canon.ts `canonical` | unit | "canonical keeps array order (it is meaningful), unlike object key order" |
+| folderChildren never leaves a parent cycle: every folder reaches a root | src/folders.ts `folderChildren` | seeded (200 random parent maps) + mutation-checked (removing the re-root fails 2 tests) | "folderChildren never leaves a folder whose parent chain loops" |
+| A folder that points at itself is re-rooted to the fallback | src/folders.ts `folderChildren` | unit | "a folder that points at itself is re-rooted to the fallback" |
