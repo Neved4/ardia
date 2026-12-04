@@ -53,3 +53,11 @@ These rows are existing repo tests, not new proofs. I have not run mutation chec
 | Nothing inside the prune grace window is retired | src/compaction.ts `retiredBy` | seeded property (300 runs) | "nothing inside the prune grace window is retired" |
 | The snapshot being kept is never retired | src/compaction.ts `retiredBy` | unit | "the snapshot being kept is never retired" |
 | An older snapshot is retired only when dominated by the vector, and never under "logs" | src/compaction.ts `retiredBy` | unit | "an older snapshot is retired only when it is dominated by the vector" |
+
+## packages/sync (applied state)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| Every marked sequence stays applied whatever order it was marked in, and the vector reaches the top | packages/sync/src/applied.ts `markApplied`, `isApplied` | seeded property (300 shuffles) + mutation-checked (dropping out-of-order marks fails 2 tests) | packages/sync/src/applied.invariants.test.ts "every marked sequence reads as applied, whatever the order it was marked in" |
+| A sequence reads as applied only if it was marked or is under the vector | src/applied.ts `isApplied` | seeded property (300 runs) | "a sequence that was never marked does not read as applied" |
+| Raising a lower sequence never moves the vector back | src/applied.ts `raiseApplied` | unit | "the version vector never moves back when a lower sequence is raised" |
