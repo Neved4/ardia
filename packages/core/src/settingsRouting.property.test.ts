@@ -46,3 +46,22 @@ test("seeded: a typed chrome://settings address keeps its path, query and fragme
     assert.equal(first.url, `chrome://settings${tail}`, typed);
   }
 });
+
+// Pinned: ardia://settings stays on Ardia's own settings route. The earlier
+// version of this rule sent it to Chromium; b525a4d5d reversed that.
+test("a typed ardia://settings address stays ardia://settings, not chrome://", () => {
+  for (const typed of ["ardia://settings", "ardia://settings/privacy"]) {
+    const first = firstItem(typed);
+    assert.equal(first?.kind, "page", typed);
+    assert.equal(first.url, typed, typed);
+  }
+});
+
+test("seeded: a typed ardia://settings address never turns into a chrome:// address", () => {
+  const rand = mulberry32(0x5eed22);
+  for (let i = 0; i < 500; i++) {
+    const typed = `ardia://settings${pick(rand, TAILS)}`;
+    const first = firstItem(typed);
+    assert.equal(first?.url.startsWith("chrome://"), false, JSON.stringify({ typed, url: first?.url }));
+  }
+});
