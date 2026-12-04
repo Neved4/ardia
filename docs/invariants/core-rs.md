@@ -199,3 +199,12 @@ Note: hand-picked cases, one per rule, not an exhaustive search of the argument 
 | New file ids are distinct tags of TAG_LENGTH | src/keys.rs `new_file_id` | seeded (200 draws; collisions are unlikely, not impossible) | `new_file_ids_are_distinct_tags_of_the_fixed_length` |
 
 Note: the file-id row is a sampled check of randomness, not a proof of uniqueness.
+
+## ardia-update-core: shipped Linux update key
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| The shipped LINUX_UPDATE_PUBLIC_KEY decodes as an Ed25519 point and is not a small-order (weak) key | packages/core-rs/crates/ardia-update-core/src/manifest.rs `LINUX_UPDATE_PUBLIC_KEY` | unit + mutation-checked (replacing the shipped key with all zeros fails 1 test) | packages/core-rs/crates/ardia-update-core/tests/invariants_shipped_key.rs `the_shipped_linux_update_key_is_a_valid_non_weak_ed25519_point` |
+| The shipped key rejects an all-zero signature | src/manifest.rs via ardia-crypto `ed25519_verify` | unit | `the_shipped_key_rejects_a_zero_signature` |
+
+Not established by these checks: that the key's private half is held only by the release process, that the key is the one the release pipeline uses, or how the key was generated. A well-formed key proves the constant is usable, not that it is trusted. Those need a provenance check against the release signing setup, which is out of scope for a source-only audit.
