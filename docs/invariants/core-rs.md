@@ -134,3 +134,13 @@ Note: the limits used are small custom values (5 nodes, 4096 bytes) so the check
 | COUNTEREXAMPLE: an oversized account file alone, with no local file, is refused as TooLarge | src/chromium_bookmarks.rs `chromium_bookmarks_with` (`.and_then(Result::ok)` drops the account error) | counterexample (ignored). `chromium_bookmarks_with(Missing, Oversized)` returns Ok with no bookmarks. Repro: `cargo test -p ardia-import-core --test invariants_chromium_limits -- --ignored` | `an_oversized_account_file_alone_is_refused_as_too_large` (#[ignore]) |
 
 Cause: the account file's error is discarded with `.and_then(Result::ok)`. When the local file is missing, the function returns success with no bookmarks rather than reporting the oversized account file. The impact is that a too-large account file is silently skipped. Not fixed, per scope.
+
+## ardia-import-core: HTML tokenizer (reached through the Netscape parser)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| Parsing random markup never panics and returns a tree or Unreadable | packages/core-rs/crates/ardia-import-core/src/html.rs `Scanner::next_tag`, `text_until` | seeded (400 inputs of 1 to 300 bytes) | tests/invariants_html_robustness.rs `random_markup_never_panics_and_returns_a_defined_result` |
+| Unterminated comments, unclosed tags and stray `<` do not panic | src/html.rs | unit over 5 inputs | `an_unterminated_comment_or_tag_does_not_panic` |
+| A link inside an HTML comment is never imported | src/html.rs `Scanner::next_tag` (comment skip) | unit + mutation-checked (removing the comment rule imports the hidden link, fails 1 test) | `a_link_inside_a_comment_is_never_imported` |
+
+Note: termination is checked on 400 seeded inputs, not proven for all inputs. A test generator bug (an index past the byte set) was found and fixed during this work; it was in the test, not the parser.
