@@ -15,7 +15,3 @@ export function edgeMaskAt(x: number, width: number, { left, right }: EdgeStreng
   return 1 - (1 - EDGE_FADE_FLOOR) * Math.min(1, fromLeft + fromRight);
 }
 
-export function edgeMaskGradient(width: number, { left, right }: EdgeStrength): { alphas: number[]; stops: number[] } {
-  const edge = width > 0 ? Math.min(0.5, EDGE_FADE / width) : 0.5;
-  return { alphas: [1 - (1 - EDGE_FADE_FLOOR) * left, 1, 1, 1 - (1 - EDGE_FADE_FLOOR) * right], stops: [0, edge, 1 - edge, 1] };
-}

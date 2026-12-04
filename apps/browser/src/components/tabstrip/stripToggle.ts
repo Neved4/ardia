@@ -15,12 +15,4 @@ export const memberClipEdge = (pill: number) => pill - CLIP_TAIL;
 
 type MemberFrame = { left: number; shown: number; content: number };
 
-export function revealedMembers(start: number, offsets: readonly number[], widths: readonly number[], pill: number): MemberFrame[] {
-  const edge = memberClipEdge(pill);
-  return widths.map((content, i) => {
-    const left = start + offsets[i]!;
-    return { left, content, shown: Math.max(0, Math.min(content, edge - left)) };
-  });
-}
-
-export const toggleFrame = (from: number, to: number, t: number) => from + (to - from) * toggleEase(Math.max(0, Math.min(1, t)));
+const toggleFrame = (from: number, to: number, t: number) => from + (to - from) * toggleEase(Math.max(0, Math.min(1, t)));

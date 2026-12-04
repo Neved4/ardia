@@ -30,8 +30,8 @@ export function heldAfterClose(held: Hold | null, last: LastLayout, entries: Str
   return { ...next, tailEdge: lastSlot && !entries.some(stillThere) ? last.end : undefined };
 }
 
-export const NO_FOLDS: ReadonlySet<string> = new Set();
-export const unfolded = (folded: ReadonlySet<string>) => (tabId: string) => !folded.has(tabId);
+const NO_FOLDS: ReadonlySet<string> = new Set();
+const unfolded = (folded: ReadonlySet<string>) => (tabId: string) => !folded.has(tabId);
 const ALWAYS = () => true;
 
 type FoldInputs = { genius: boolean; even: boolean; holding: boolean; closedWhileIn: boolean; cache: FoldCache | null; entries: StripEntry[]; stripIds: string[]; pageWidth: number; activeId: string; heldFolded: ReadonlySet<string> | undefined; fold: () => ReadonlySet<string> };

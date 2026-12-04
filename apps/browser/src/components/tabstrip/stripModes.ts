@@ -1,9 +1,9 @@
 import { EDGE_FADE } from "./tokens";
 
 export type SlotSpan = { tabIds: readonly string[]; left: number; width: number };
-export type StripView = { left: number; right: number };
+type StripView = { left: number; right: number };
 
-export function outOfView(slots: readonly SlotSpan[], view: StripView, spanOf: (tabId: string) => readonly [number, number] | null): { left: number; right: number } {
+function outOfView(slots: readonly SlotSpan[], view: StripView, spanOf: (tabId: string) => readonly [number, number] | null): { left: number; right: number } {
   let left = 0;
   let right = 0;
   const shown = (l: number, w: number) => l >= view.left - 0.5 && l + w <= view.right + 0.5;
@@ -24,7 +24,7 @@ export function outOfView(slots: readonly SlotSpan[], view: StripView, spanOf: (
   return { left, right };
 }
 
-export function playingAtEdges(slots: readonly SlotSpan[], view: StripView, playing: ReadonlySet<string>, spanOf: (tabId: string) => readonly [number, number] | null): { left: string | null; right: string | null } {
+function playingAtEdges(slots: readonly SlotSpan[], view: StripView, playing: ReadonlySet<string>, spanOf: (tabId: string) => readonly [number, number] | null): { left: string | null; right: string | null } {
   let left: string | null = null;
   let right: string | null = null;
   if (!playing.size) return { left, right };
@@ -78,7 +78,7 @@ export function wholeTabOffset(lefts: readonly number[], offset: number, max: nu
   return Math.max(0, Math.min(max, best));
 }
 
-export function inheritClosedSlot(before: readonly string[], after: readonly string[], folded: ReadonlySet<string>): ReadonlySet<string> {
+function inheritClosedSlot(before: readonly string[], after: readonly string[], folded: ReadonlySet<string>): ReadonlySet<string> {
   const kept = new Set(after);
   const closedAt = before.findIndex((id) => !kept.has(id));
   if (closedAt < 0) return folded;

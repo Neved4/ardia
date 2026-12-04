@@ -29,7 +29,7 @@ export type TabWidths = { chip: number; titled: number; selected: number };
 const halfPoint = (w: number) => Math.round(w * 2) / 2;
 const floorHalfPoint = (w: number) => Math.floor(w * 2 + 1e-6) / 2;
 
-export function stripTabWidths(o: {
+function stripTabWidths(o: {
   pageWidth: number;
   dockWidth: number;
   groups: { chip: number; expanded: boolean; shown: boolean }[];
@@ -120,7 +120,7 @@ export function leaveIndex({ slots, lefts }: DragGeometry, slot: number, chip: n
   return null;
 }
 
-export function dockCellOf(cells: string[], members: (cell: string) => string[], tabId: string): number {
+function dockCellOf(cells: string[], members: (cell: string) => string[], tabId: string): number {
   const own = cells.indexOf(tabId);
   return own >= 0 ? own : cells.findIndex((cell) => members(cell).includes(tabId));
 }
@@ -238,13 +238,9 @@ export function layoutStrip(entries: StripEntry[], activeId: string, pageWidth: 
   return { chip, selected, widths, tabWidth, top, memberWidth, spanOf, tabsEnd: dockSpan(dock) + end, tabsShrink: tabUnits > 0, wideShown, compactShown, titledShown };
 }
 
-export function nameGrowth(natural: number | undefined): number {
+function nameGrowth(natural: number | undefined): number {
   if (natural === undefined) return GROUP_TITLE_MAX - GROUP_TITLE_TIGHT;
   return Math.max(0, Math.min(natural, GROUP_TITLE_MAX) - Math.min(natural, GROUP_TITLE_TIGHT));
-}
-
-export function withRoomyNames(measures: StripMeasures, nameWidth: (groupId: string) => number | undefined): StripMeasures {
-  return { ...measures, groupChip: (groupId) => { const base = measures.groupChip(groupId); return base === undefined ? undefined : base + nameGrowth(nameWidth(groupId)); } };
 }
 
 export function namesStayTight(tight: boolean, fit: StripFit, roomy: () => StripFit): boolean {
@@ -288,7 +284,7 @@ export function stripFit(entries: StripEntry[], activeId: string, pageWidth: num
   return { selectedMin: tight, titledMin: TITLED_CHIP, compactMin: COMPACT_CHIP };
 }
 
-export function underPressure({ selectedMin, titledMin }: StripFit): boolean {
+function underPressure({ selectedMin, titledMin }: StripFit): boolean {
   return selectedMin < SELECTED_MIN_CHIP || titledMin < TITLED_CHIP;
 }
 
@@ -312,7 +308,7 @@ export const EVEN_FIT: StripFit = { selectedMin: EVEN_CHIP_MIN, titledMin: EVEN_
 
 export const stripRoom = (pageWidth: number, newTabRoom: number = NEW_TAB_ROOM) => pageWidth + 0.5 - GAP - newTabRoom;
 
-export function fewestFolds(sleepers: readonly string[], fits: (folded: ReadonlySet<string>) => boolean): ReadonlySet<string> {
+function fewestFolds(sleepers: readonly string[], fits: (folded: ReadonlySet<string>) => boolean): ReadonlySet<string> {
   const first = (k: number) => new Set(sleepers.slice(0, k));
   if (fits(first(0))) return first(0);
   let lo = 0;

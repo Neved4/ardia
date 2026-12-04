@@ -13,7 +13,7 @@ import { EDGE_PLAYING_BOX, GAP, ITEM_HEIGHT, ITEM_TOP, STRIP_COUNT_BOX, tabRadiu
 
 const COUNT_HEIGHT = 22;
 
-export function openStripList(windowId: string, from: "count" | "shortcut") {
+function openStripList(windowId: string, from: "count" | "shortcut") {
   noteTabStripListOpen(from, consentToken());
   setSidebarUi({ searchTabs: windowId, hover: null });
 }
