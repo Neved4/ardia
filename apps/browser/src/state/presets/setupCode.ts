@@ -6,8 +6,8 @@ import { keyText } from "../commands/keyText";
 
 const SETUP_CODE_VERSION = 1;
 export const SETUP_CODE_PREFIX = `ardia${SETUP_CODE_VERSION}-`;
-export const SETUP_CODE_MAX_LENGTH = 160;
-export const SETUP_CODE_MAX_INPUT = SETUP_CODE_MAX_LENGTH * 8;
+const SETUP_CODE_MAX_LENGTH = 160;
+const SETUP_CODE_MAX_INPUT = SETUP_CODE_MAX_LENGTH * 8;
 
 export const SETUP_SETTING_KEYS = [
   "tabLayout",
@@ -45,7 +45,7 @@ type Field<T> = { key: string; values: readonly T[] };
 
 const BOOL = [false, true] as const;
 
-export const SETTING_FIELDS: { [K in SetupSettingKey]: Field<Settings[K]> } = {
+const SETTING_FIELDS: { [K in SetupSettingKey]: Field<Settings[K]> } = {
   tabLayout: { key: "t", values: ["sidebar", "top"] },
   sidebarSide: { key: "d", values: ["left", "right"] },
   addressBar: { key: "a", values: ["toolbar", "sidebar"] },
@@ -70,7 +70,7 @@ const PRESET_FIELD: Field<Preset> = { key: "p", values: ["arc", "dia", "chrome",
 const COLOR_FIELD: Field<ProfileColor> = { key: "x", values: ["plum", "blue", "purple", "pink", "red", "orange", "yellow", "green", "neutral"] };
 const PINS_KEY = "f";
 
-export const SETUP_PIN_SITES = ["gmail", "calendar", "slack", "notion", "figma", "github", "linear", "docs", "drive", "outlook", "youtube", "spotify"] as const;
+const SETUP_PIN_SITES = ["gmail", "calendar", "slack", "notion", "figma", "github", "linear", "docs", "drive", "outlook", "youtube", "spotify"] as const;
 
 const ENTRY = /([a-z])(\d{1,9})/y;
 const MAX_ENUM_DIGITS = 2;
@@ -78,7 +78,7 @@ const MAX_MASK_DIGITS = 9;
 const CHECK_DIGITS = 2;
 const CHECK_SPACE = 36 ** CHECK_DIGITS;
 
-export const SETUP_CODE_ERRORS = {
+const SETUP_CODE_ERRORS = {
   empty: "Paste a setup code first.",
   shape: `That doesn't look like a setup code. It starts with ${SETUP_CODE_PREFIX}`,
   newer: "That code is from a newer Ardia. Update Ardia, then paste it again.",
