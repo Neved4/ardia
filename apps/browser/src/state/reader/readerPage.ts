@@ -270,5 +270,5 @@ const run = (expression: string) => `${INSTALL}\npost("result", JSON.stringify($
 
 export const readerCheckCall = () => run(`${reader}.check(${READERABLE})`);
 export const readerToggleCall = (look: ReaderLook) => run(`${reader}.toggle(${READABILITY}, ${JSON.stringify(look)})`);
-export const readerOpenCall = (look: ReaderLook) => run(`${reader}.open(${READABILITY}, ${JSON.stringify(look)})`);
+const readerOpenCall = (look: ReaderLook) => run(`${reader}.open(${READABILITY}, ${JSON.stringify(look)})`);
 export const readerCall = (op: "state" | "hide" | "setLook", ...args: unknown[]) => run(`${reader}.${op}(...${JSON.stringify(args)})`);
