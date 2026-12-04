@@ -133,3 +133,9 @@ Gap: the sticky-reason row is the weakest. Its test does not distinguish the gua
 | Pending output never passes MAX_PENDING_OUTPUT (the cap is reached exactly, never passed) | src/channel.rs `Outbox::queue` | seeded fill to the cap | `pending_output_never_reaches_the_cap` |
 
 Note: the pending-output check uses `>=` in the refusal, so the queue can sit exactly at the cap. An earlier version of this test asserted strictly below the cap and was wrong; it was corrected to `<=` to match the code and the module's own test.
+
+## packages/plugin-broker/crates/integration (not run on macOS)
+
+The integration crate is Linux-only. Its `main.rs` is the sandbox entry point and depends on `ardia-plugin-jail`, which is `#![cfg(target_os = "linux")]` and x86-64 only. `tests/real_host.rs` is `#![cfg(target_os = "linux")]` and runs the real host under the jail, probing sockets and file access. It has no portable logic of its own to check on this Mac.
+
+Status: unverified on this machine (platform). Needs a Linux x86-64 run of `cargo test -p ardia-plugin-integration` and the jail's `escape` test.
