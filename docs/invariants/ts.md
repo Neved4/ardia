@@ -196,3 +196,11 @@ Note: the reconcile logic in extensions.ts (the adapter that changes live extens
 | An unknown kind is refused | src/syncFile.ts `parseSyncFile` | unit | "an unknown kind is refused" |
 
 Note: hand-picked malformed cases, one per rule. Not an exhaustive fuzz of the file format.
+
+## packages/sync (crash recovery, applyRecovery.ts)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| Recovery with no journalled batches returns the extraction unchanged and leaves the base store alone | packages/sync/src/applyRecovery.ts `recoverBatches` | seeded (100 base stores) + mutation-checked (rewriting the base store on the empty-journal path fails 1 test) | packages/sync/src/applyRecovery.invariants.test.ts "recovery with no journalled batches returns the extraction and changes nothing" |
+
+Not covered: the cut-point search (`tryHypothesis`, `valueAt`, `chainsOf`) and the journal-driven restore. Those need a crafted journal and a live extraction to test meaningfully, and this check does not exercise them. Crash recovery is therefore only partly verified here.
