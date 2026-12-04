@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "typecheck": "tsrs -p .",
-    "test": "node --experimental-strip-types --no-warnings --test src/state/telemetry/countFor.test.mjs src/state/history/historyChanges.test.mjs src/state/settings/settingsRouting.test.mjs src/state/settings/scrollBarDefault.test.mjs src/lib/pageScriptDrmPlayback.test.mjs src/state/omnibox/typedRedirectsDocumentLimit.test.mjs src/state/omnibox/leavesTheSite.test.mjs && node scripts/test-bundled.mjs src/state/omnibox/lastTabOfWindow.test.mjs src/state/omnibox/typedSearchTemplate.test.mjs src/state/omnibox/typedLoadShownPage.test.mjs src/state/pins/topAppsSyncCommit.test.mjs src/state/pins/topAppsPinnedGroup.test.mjs"
+    "test": "node --experimental-strip-types --no-warnings --test src/state/telemetry/countFor.test.mjs src/state/history/historyChanges.test.mjs src/state/settings/settingsRouting.test.mjs src/state/settings/scrollBarDefault.test.mjs src/lib/pageScriptDrmPlayback.test.mjs src/state/omnibox/typedRedirectsDocumentLimit.test.mjs src/state/omnibox/leavesTheSite.test.mjs && node scripts/test-bundled.mjs src/state/omnibox/lastTabOfWindow.test.mjs src/state/omnibox/typedSearchTemplate.test.mjs src/state/omnibox/typedLoadShownPage.test.mjs src/state/pins/topAppsSidebarOrder.test.mjs src/state/pins/topAppsSyncCommit.test.mjs src/state/pins/topAppsPinnedGroup.test.mjs"
   },
   "dependencies": {
     "@ardia/core": "workspace:*",
