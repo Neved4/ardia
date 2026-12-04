@@ -9,7 +9,7 @@ export function adoptIconPage(tabId: string) {
   if (iconPageOf(tabId) === null) setIconPage(tabId, useBrowser.getState().tabs[tabId]?.url || null);
 }
 
-export function noteIconPage(tabId: string) {
+function noteIconPage(tabId: string) {
   setIconPage(tabId, useBrowser.getState().tabs[tabId]?.url || null);
 }
 

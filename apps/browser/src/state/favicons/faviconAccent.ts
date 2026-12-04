@@ -7,7 +7,7 @@ import { takeRequest } from "./privateLookups";
 
 const KEPT = 64;
 
-export const useFaviconAccents = create<{ byUri: Record<string, string | null> }>()(() => ({ byUri: {} }));
+const useFaviconAccents = create<{ byUri: Record<string, string | null> }>()(() => ({ byUri: {} }));
 
 const asking = new Map<string, symbol>();
 
@@ -22,7 +22,7 @@ function remember(uri: string, accent: string | null) {
   useFaviconAccents.setState({ byUri: { ...Object.fromEntries(kept), [uri]: accent } });
 }
 
-export function askFaviconAccent(uri: string) {
+function askFaviconAccent(uri: string) {
   if (asking.has(uri) || !faviconHeld(uri)) return;
   const request = Symbol(uri);
   asking.set(uri, request);
