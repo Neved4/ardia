@@ -100,7 +100,7 @@ export function TabRow({ g, look, t, x = ROW.x, y, w = ROW.w, selected, lit, sty
   );
 }
 
-export function NewTabButton({ g, look, y, style }: { g: Geo; look: Look; y: number; style?: Styles }) {
+function NewTabButton({ g, look, y, style }: { g: Geo; look: Look; y: number; style?: Styles }) {
   return <TabRow g={g} look={look} t={NEW_TAB} y={y} style={style} />;
 }
 
@@ -151,14 +151,6 @@ export function Toolbar({ g, look, w, t, site, crumb = true, icons = TOOLBAR_ICO
 
 export function FieldPlate({ g, look, style, children }: { g: Geo; look: Look; style?: Styles; children?: ReactNode }) {
   return <Animated.View style={[{ position: "absolute", borderRadius: radii.chrome * g.s, backgroundColor: look.t.pinnedResting }, style as ViewStyle]}>{children}</Animated.View>;
-}
-
-export function SidebarField({ g, look, t, style, children }: { g: Geo; look: Look; t: Tab; style?: Styles; children?: ReactNode }) {
-  return (
-    <FieldPlate g={g} look={look} style={[atRect(g, FIELD), { justifyContent: "center", paddingHorizontal: space.l * g.s, overflow: "hidden" }, style]}>
-      {children ?? <Crumb g={g} look={look} t={t} />}
-    </FieldPlate>
-  );
 }
 
 export function Card({ g, look, rect, children, style, bg }: { g: Geo; look: Look; rect?: Rect; children?: ReactNode; style?: Styles; bg?: string }) {

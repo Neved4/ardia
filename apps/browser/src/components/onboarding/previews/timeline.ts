@@ -5,10 +5,10 @@ import { curve, nativeLoop } from "../../ui/motion";
 export type Stop = readonly [number, number];
 
 const SAMPLES = 8;
-export const easeOut = (x: number) => 1 - (1 - x) ** 3;
+const easeOut = (x: number) => 1 - (1 - x) ** 3;
 export const linear = (x: number) => x;
 
-export function track(p: Animated.Value, duration: number, stops: readonly Stop[], ease: (x: number) => number = easeOut) {
+function track(p: Animated.Value, duration: number, stops: readonly Stop[], ease: (x: number) => number = easeOut) {
   const input: number[] = [];
   const output: number[] = [];
   const push = (ms: number, value: number) => {

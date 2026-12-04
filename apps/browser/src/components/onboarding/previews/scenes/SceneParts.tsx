@@ -43,18 +43,6 @@ export function NewTabRow({ g, look, opts, i, style }: { g: Geo; look: Look; opt
   return <TabRow g={g} look={look} t={NEW_TAB} y={rowY(i)} style={style} />;
 }
 
-export function RestList({ g, look, opts, lit, from = 0 }: { g: Geo; look: Look; opts: SceneOpts; lit?: (i: number) => Lit | undefined; from?: number }) {
-  const n = tabCount(g, opts);
-  return (
-    <>
-      {Array.from({ length: n }, (_, i) => (
-        <ListItem key={i} g={g} look={look} opts={opts} t={tab(from + i)} i={i} lit={lit?.(i)} />
-      ))}
-      <NewTabRow g={g} look={look} opts={opts} i={n} />
-    </>
-  );
-}
-
 export function KeyPress({ g, t, label, ms, back }: { g: Geo; t: Tracker; label: string; ms: number; back: number }) {
   return <Keycap g={g} x={g.W - 22} y={g.H - 50} label={label} style={{ opacity: t.pulse(ms, back, 160, 200), transform: [{ scale: t([[ms, 0.82], [ms + 260, 1], [back, 1], [back + 200, 0.92]]) }] }} />;
 }
@@ -144,7 +132,7 @@ export const dropTrip = (t: Tracker, g: Geo, ms: number, back: number) => ({
   transform: [{ translateY: t.trip(-10 * g.s, 0, ms, back, 300, 220) }, { scale: t.trip(0.97, 1, ms, back, 300, 220) }],
 });
 
-export function Desktop({ look }: { look: Look }) {
+function Desktop({ look }: { look: Look }) {
   const [a, b] = look.dark ? mockInk.desktop.dark : mockInk.desktop.light;
   return <Backdrop look={{ ...look, tint: [a, b] }} />;
 }

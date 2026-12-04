@@ -37,8 +37,6 @@ export const restCard = (g: Geo, top: boolean, frame: number): Rect => {
   return { x, y: frame, w: g.W - x - frame, h: g.H - 2 * frame };
 };
 
-export const sideCard = (g: Geo): Rect => ({ x: SIDE_CARD_X, y: CARD, w: g.W - SIDE_CARD_X - CARD, h: g.H - 2 * CARD });
-export const topCard = (g: Geo): Rect => ({ x: CARD, y: STRIP_H, w: g.W - 2 * CARD, h: g.H - STRIP_H - CARD });
 
 export const at = (g: Geo, x: number, y: number, w: number, h: number): ViewStyle => ({ position: "absolute", left: x * g.s, top: y * g.s, width: w * g.s, height: h * g.s });
 export const atRect = (g: Geo, r: Rect) => at(g, r.x, r.y, r.w, r.h);

@@ -197,6 +197,6 @@ export const onboardingType = {
   get coachTitle() { return ONBOARDING_TYPE().coachTitle; },
 } as const;
 
-export const CONTENT_WIDTH = 368;
+const CONTENT_WIDTH = 368;
 
 export const TILE_WIDTH = (CONTENT_WIDTH - space.m * 3) / 4;

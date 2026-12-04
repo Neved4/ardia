@@ -63,7 +63,7 @@ function AccentBackdrop({ look, accent, custom }: { look: Look; accent: string; 
 
 export type SiteTint = Animated.Value | Animated.AnimatedInterpolation<number> | number;
 
-export function SiteBand({ look, site }: { look: Look; site: SiteTint }) {
+function SiteBand({ look, site }: { look: Look; site: SiteTint }) {
   return (
     <Animated.View style={[fill, { opacity: site }]}>
       <View style={[fill, { backgroundColor: look.site.background ?? look.card }]} />
@@ -79,7 +79,7 @@ export function SelectedChip({ g, look, site, x = CHIP.x, style }: { g: Geo; loo
   );
 }
 
-export function RestChips({ g, look, site, from = 0 }: { g: Geo; look: Look; site: SiteTint; from?: number }) {
+function RestChips({ g, look, site, from = 0 }: { g: Geo; look: Look; site: SiteTint; from?: number }) {
   return (
     <>
       <SelectedChip g={g} look={look} site={site} />
