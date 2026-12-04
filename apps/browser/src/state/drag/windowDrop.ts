@@ -73,7 +73,7 @@ export function openDroppedUrls(windowId: string, profileId: string, placement: 
 
 type DroppedEntry = { kind: "file"; url: string } | { kind: "url"; url: string } | { kind: "text"; text: string };
 
-export function droppedInputs(items: DroppedEntry[]): string[] {
+function droppedInputs(items: DroppedEntry[]): string[] {
   return items.flatMap((item) => {
     if (item.kind === "file") return /^file:\/\/\/[^/]/i.test(item.url) ? [item.url] : [];
     const input = item.kind === "url" ? item.url.trim() : item.text.trim();
