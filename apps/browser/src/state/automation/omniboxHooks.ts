@@ -12,7 +12,7 @@ const TEXT_LIMIT = 2048;
 
 const registered = new Map<string, () => void>();
 
-export function providerRows(answer: unknown): ProviderRow[] {
+function providerRows(answer: unknown): ProviderRow[] {
   if (!Array.isArray(answer)) return [];
   const rows: ProviderRow[] = [];
   for (const item of answer) {

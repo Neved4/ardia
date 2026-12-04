@@ -46,7 +46,7 @@ export type GroupNode = {
 
 export type FolderNode = { type: "folder"; id: string; name: string; items: TabNode[] };
 
-export type Space = {
+type Space = {
   profile: string;
   profileName: string;
   shown: boolean;

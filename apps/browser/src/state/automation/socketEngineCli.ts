@@ -7,7 +7,7 @@ import { bool, int, obj, oneOf, TAB, text } from "./socketSchema";
 import { tabOf } from "./socketTargets";
 import { OpError } from "./workspaceTargets";
 
-export const MAX_BATCH = 64;
+const MAX_BATCH = 64;
 const METHOD_NAME = /^[A-Za-z][A-Za-z0-9]{0,63}\.[A-Za-z][A-Za-z0-9_]{0,63}$/;
 const CHILD_SESSION = /^[A-Za-z0-9]{1,128}$/;
 const REF = { type: "string", pattern: "^e[0-9]{1,9}$", description: "A ref from tabs.snapshot (e12)" } as const satisfies JsonSchema;

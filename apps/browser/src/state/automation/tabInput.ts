@@ -67,7 +67,7 @@ function modifiersOf(value: unknown): TabInputModifier[] | undefined {
   return INPUT_MODIFIERS.filter((m) => seen.has(m));
 }
 
-export function isKeyName(key: unknown): key is string {
+function isKeyName(key: unknown): key is string {
   if (typeof key !== "string" || !key || key.length > MAX_KEY_LENGTH || !wellFormed(key)) return false;
   const points = [...key];
   if (points.length === 1) {

@@ -6,11 +6,11 @@ import type { MethodSpec } from "./socketCatalog";
 import { id, int, obj } from "./socketSchema";
 import { now, page, profileArg } from "./socketTargets";
 
-export const MAX_GROUP_TABS = 200;
-export const MAX_GROUP_BYTES = 768 * 1024;
+const MAX_GROUP_TABS = 200;
+const MAX_GROUP_BYTES = 768 * 1024;
 const utf8 = new TextEncoder();
-export const MAX_TAB_URL = 2048;
-export const MAX_TAB_TITLE = 512;
+const MAX_TAB_URL = 2048;
+const MAX_TAB_TITLE = 512;
 
 function clippedTab(id: string, url: string, title: string, active: boolean) {
   const clipped = [...(url.length > MAX_TAB_URL ? ["url"] : []), ...(title.length > MAX_TAB_TITLE ? ["title"] : [])];

@@ -8,9 +8,9 @@ import { useBrowser } from "../browser/store";
 
 const TYPES = DATA_TYPES.map((t) => t.id);
 
-export const SETTLE_MS = 3000;
+const SETTLE_MS = 3000;
 
-export function settles(check: () => boolean, ms = SETTLE_MS): Promise<boolean> {
+function settles(check: () => boolean, ms = SETTLE_MS): Promise<boolean> {
   if (check()) return Promise.resolve(true);
   return new Promise((resolve) => {
     const finish = (ok: boolean) => {

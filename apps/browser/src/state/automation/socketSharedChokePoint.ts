@@ -18,7 +18,7 @@ function syncedProjection(s: BrowserState): Map<string, string> {
   return out;
 }
 
-export function changesSharedFolders(before: BrowserState, after: BrowserState): boolean {
+function changesSharedFolders(before: BrowserState, after: BrowserState): boolean {
   if (before === after) return false;
   const was = syncedProjection(before);
   const now = syncedProjection(after);

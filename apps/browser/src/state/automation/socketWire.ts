@@ -3,7 +3,7 @@ import { noteSocketLineShrunk } from "../telemetry/cliCounts";
 import type { ConsentToken } from "../telemetry/client";
 import { isFields } from "../../lib/decode";
 
-export const LINE_BYTE_LIMIT = 1024 * 1024;
+const LINE_BYTE_LIMIT = 1024 * 1024;
 export const PAGE_BYTE_BUDGET = 512 * 1024;
 export const CLIPPED_STRING_CHARS = 32 * 1024;
 

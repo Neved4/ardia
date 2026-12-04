@@ -87,6 +87,3 @@ export function approvedRules(s: Store = useAutomationApprovals.getState()): App
   return Object.values(s.approved).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export function resetApprovalsForTests() {
-  useAutomationApprovals.setState({ loaded: true, approved: {}, dismissed: [], offered: {} });
-}

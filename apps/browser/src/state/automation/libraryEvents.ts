@@ -14,7 +14,7 @@ export const LIBRARY_EVENTS = ["bookmarks.changed", "history.removed", "download
 
 const MAX_IDS = 1000;
 
-export const HISTORY_EVENT_LINE_BYTES = 256 * 1024;
+const HISTORY_EVENT_LINE_BYTES = 256 * 1024;
 
 const TIME_DIGITS_ROOM = 20;
 
@@ -22,7 +22,7 @@ const capped = (ids: readonly string[]) => (ids.length > MAX_IDS ? ids.slice(0, 
 
 const jsonBytes = (value: unknown) => frameBytes(JSON.stringify(value)) - 1;
 
-export function historyRemoval(profiles: string[], all: boolean, urls: readonly string[]) {
+function historyRemoval(profiles: string[], all: boolean, urls: readonly string[]) {
   const envelope = { event: "history.removed", time: 0, data: { profiles, all, count: urls.length, urls: [] as string[], truncated: false } };
   let bytes = frameBytes(JSON.stringify(envelope)) + TIME_DIGITS_ROOM + DROPPED_MARKER_ROOM;
   const kept: string[] = [];

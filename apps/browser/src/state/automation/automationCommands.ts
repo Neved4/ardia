@@ -4,7 +4,7 @@ import { isConfigSettingKey } from "../settings/configAllowlist";
 
 type AutomationDecision = "run" | "endsApp" | "changesEngine" | "leftOutSetting" | "control" | "needsArgument" | "needsPerson";
 
-export const AUTOMATION: Readonly<Record<BrowserCommand, AutomationDecision>> = {
+const AUTOMATION: Readonly<Record<BrowserCommand, AutomationDecision>> = {
   newTab: "run",
   newWindow: "run",
   newIncognitoWindow: "run",
@@ -135,7 +135,7 @@ const SPECS = COMMANDS as Readonly<Record<BrowserCommand, SpecView>>;
 
 export const isCatalogCommand = (id: unknown): id is BrowserCommand => typeof id === "string" && Object.hasOwn(SPECS, id);
 
-export const settingOf = (command: BrowserCommand): string | undefined => SPECS[command].toggles ?? SPECS[command].chooses;
+const settingOf = (command: BrowserCommand): string | undefined => SPECS[command].toggles ?? SPECS[command].chooses;
 
 export function automationDecision(command: BrowserCommand): AutomationDecision {
   const setting = settingOf(command);
@@ -143,7 +143,7 @@ export function automationDecision(command: BrowserCommand): AutomationDecision 
   return AUTOMATION[command] ?? "control";
 }
 
-export const isAutomatable = (command: BrowserCommand) => automationDecision(command) === "run";
+const isAutomatable = (command: BrowserCommand) => automationDecision(command) === "run";
 
 export const variantsOf = (command: BrowserCommand): string[] | null => {
   const variants = SPECS[command].variants;

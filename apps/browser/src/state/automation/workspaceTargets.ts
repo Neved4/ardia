@@ -119,7 +119,7 @@ export function profileOf(id: string): string {
 
 const isNormal = (s: BrowserState, id: string) => eligibleKind(s, id) === "normal";
 
-export function defaultWindow(profileId?: string): string {
+function defaultWindow(profileId?: string): string {
   const s = store();
   const order = [...s.ui.focusOrder, ...s.windowOrder.filter((id) => !s.ui.focusOrder.includes(id))].filter((id) => isNormal(s, id));
   const showing = profileId ? order.find((id) => s.windows[id]!.profileId === profileId) : undefined;

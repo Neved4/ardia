@@ -1,11 +1,11 @@
 import { OpError } from "./workspaceTargets";
 
-export const FIELD_DATA_ENDPOINT = "https://chromeuxreport.googleapis.com/v1/records:queryRecord";
-export const FIELD_DATA_TIMEOUT_MS = 8_000;
+const FIELD_DATA_ENDPOINT = "https://chromeuxreport.googleapis.com/v1/records:queryRecord";
+const FIELD_DATA_TIMEOUT_MS = 8_000;
 const METRICS = ["largest_contentful_paint", "cumulative_layout_shift", "interaction_to_next_paint", "first_contentful_paint", "experimental_time_to_first_byte"];
 
 export type FieldDataRequest = { pageUrl: string; apiKey: string; formFactor: "PHONE" | "DESKTOP" | "TABLET" | null };
-export type FieldMetric = { p75: number | null; good: number | null; poor: number | null };
+type FieldMetric = { p75: number | null; good: number | null; poor: number | null };
 export type FieldData = { origin: string; formFactor: string | null; metrics: Record<string, FieldMetric>; collectionPeriod: unknown } | { origin: string; found: false };
 
 const isFields = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);

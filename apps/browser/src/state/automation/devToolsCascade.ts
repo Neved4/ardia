@@ -8,8 +8,8 @@ const MAX_INHERITED = 32;
 type Fields = Record<string, unknown>;
 
 export type SheetHeader = { url: string | null; origin: string | null; startLine: number; startColumn: number; isInline: boolean };
-export type Specificity = [number, number, number];
-export type Declaration = {
+type Specificity = [number, number, number];
+type Declaration = {
   value: string;
   important: boolean;
   origin: string;
@@ -19,10 +19,10 @@ export type Declaration = {
   inheritedFrom: number;
   shorthand: string | null;
 };
-export type OverriddenDeclaration = Declaration & { reason: string };
+type OverriddenDeclaration = Declaration & { reason: string };
 export type PropertyCascade = { property: string; computed: string | null; winner: Declaration | null; overridden: OverriddenDeclaration[]; overriddenOmitted: number };
-export const MAX_OVERRIDDEN_PER_PROPERTY = 32;
-export const MAX_OVERRIDDEN_TOTAL = 512;
+const MAX_OVERRIDDEN_PER_PROPERTY = 32;
+const MAX_OVERRIDDEN_TOTAL = 512;
 
 type Candidate = Declaration & { order: number; active: boolean; invalid: boolean; disabled: boolean; conditionActive: boolean; layerRank: number };
 
@@ -41,11 +41,11 @@ const text = (value: unknown, max = 4096): string | null => (typeof value === "s
 const whole = (value: unknown): number | null => (typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null);
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
-export const propertyKey = (name: string) => (name.startsWith("--") ? name : name.toLowerCase());
+const propertyKey = (name: string) => (name.startsWith("--") ? name : name.toLowerCase());
 
-export const isInherited = (property: string) => property.startsWith("--") || INHERITED.has(property);
+const isInherited = (property: string) => property.startsWith("--") || INHERITED.has(property);
 
-export function estimateSpecificity(selector: string): Specificity {
+function estimateSpecificity(selector: string): Specificity {
   const stripped = selector.replace(/\\./g, "_").replace(/"[^"]*"|'[^']*'/g, "").replace(/:(?:where)\((?:[^()]|\([^()]*\))*\)/g, "");
   const ids = (stripped.match(/#[\w-]+/g) ?? []).length;
   const elements = (stripped.match(/::[\w-]+/g) ?? []).length;
@@ -144,7 +144,7 @@ function candidatesOf(styles: Entry[], property: string, headers: ReadonlyMap<st
   return out;
 }
 
-export function registeredInheritance(matched: unknown): Map<string, boolean> {
+function registeredInheritance(matched: unknown): Map<string, boolean> {
   const registered = new Map<string, boolean>();
   for (const rule of list(field(matched, "cssPropertyRules")).slice(0, MAX_RULES)) {
     const name = text(field(field(rule, "propertyName"), "text"), 256);
@@ -243,7 +243,7 @@ function stylesOfLevel(level: unknown, withAttributes: boolean): Entry[] {
   return styles;
 }
 
-export function declaredProperties(matched: unknown): string[] {
+function declaredProperties(matched: unknown): string[] {
   const names = new Set<string>();
   for (const entry of stylesOfLevel(matched, true)) {
     if (entry.origin === "user-agent") continue;
@@ -257,7 +257,7 @@ export function declaredProperties(matched: unknown): string[] {
   return [...names];
 }
 
-export function cascadeFor(matched: unknown, computed: unknown, properties: readonly string[], headers: ReadonlyMap<string, SheetHeader>): PropertyCascade[] {
+function cascadeFor(matched: unknown, computed: unknown, properties: readonly string[], headers: ReadonlyMap<string, SheetHeader>): PropertyCascade[] {
   const computedValues = new Map<string, string>();
   for (const entry of list(field(computed, "computedStyle") ?? computed)) {
     const name = text(field(entry, "name"), 256);
@@ -289,7 +289,7 @@ export function cascadeFor(matched: unknown, computed: unknown, properties: read
   });
 }
 
-export function headerOf(params: unknown): [string, SheetHeader] | null {
+function headerOf(params: unknown): [string, SheetHeader] | null {
   const header = field(params, "header");
   const id = text(field(header, "styleSheetId"), 256);
   if (!id) return null;

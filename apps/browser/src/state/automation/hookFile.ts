@@ -24,7 +24,7 @@ const FILTER_KEYS: Record<string, DecideEvent> = { from: "link.opening", kinds: 
 const OPEN_MODES = ["tab", "littleArdia", "window"] as const;
 
 export type Rewrite = { pattern: string; spec: MatchSpec; to: string };
-export type Route = { profile: string | null; open: (typeof OPEN_MODES)[number] | null };
+type Route = { profile: string | null; open: (typeof OPEN_MODES)[number] | null };
 type DecideRules = {
   rewrite?: Rewrite[];
   cancel?: true;
@@ -60,9 +60,9 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
 
-export const hookRevision = (raw: Fields) => hexOf(sha256(canonicalJson(raw))).slice(0, 32);
+const hookRevision = (raw: Fields) => hexOf(sha256(canonicalJson(raw))).slice(0, 32);
 
-export function parseDuration(value: unknown): number | null {
+function parseDuration(value: unknown): number | null {
   if (typeof value !== "string") return null;
   const found = /^(\d+)(s|m|h|d)$/.exec(value.trim());
   if (!found) return null;

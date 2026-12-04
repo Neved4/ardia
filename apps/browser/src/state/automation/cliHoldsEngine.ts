@@ -5,15 +5,15 @@ import { cliHoldsLeft, drainDisconnectReleases, onCliHoldsChanged } from "../tab
 import { consentToken, type ConsentToken } from "../telemetry/client";
 import { noteChromeDiscardsKeptForCli, noteCliHoldsReleasedOnDisconnect } from "../telemetry/tabSleepCounts";
 
-export const CLI_HOLD_REFRESH_MS = 10_000;
-export const CLI_HOLD_PUSH_MS = 3_000;
+const CLI_HOLD_REFRESH_MS = 10_000;
+const CLI_HOLD_PUSH_MS = 3_000;
 
 let watching = false;
 let pushing: Promise<ReadonlySet<string> | null> = Promise.resolve(new Set());
 let countingSince: ConsentToken | null = null;
 let refresh: ReturnType<typeof setInterval> | null = null;
 
-export function pushCliHoldsToEngine(consent: ConsentToken | null): Promise<ReadonlySet<string> | null> {
+function pushCliHoldsToEngine(consent: ConsentToken | null): Promise<ReadonlySet<string> | null> {
   keepRefreshing(cliHoldsLeft().length > 0);
   noteCliHoldsReleasedOnDisconnect(drainDisconnectReleases(), consent);
   pushing = pushing.then(async () => {

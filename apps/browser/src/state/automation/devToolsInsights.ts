@@ -10,9 +10,9 @@ const SHIFT_WINDOW_US = 5_000_000;
 const CULPRIT_WINDOW_US = 500_000;
 
 export type Rating = "good" | "needs-improvement" | "poor";
-export type Metric = { ms: number; rating: Rating };
+type Metric = { ms: number; rating: Rating };
 export type InsightId = "lcp-breakdown" | "cls-culprits" | "inp-breakdown" | "long-tasks" | "render-blocking" | "document-latency" | "network-bottlenecks";
-export type Insight = { id: InsightId; title: string; rating: Rating; summary: string; savingsMs: number | null; details: Fields };
+type Insight = { id: InsightId; title: string; rating: Rating; summary: string; savingsMs: number | null; details: Fields };
 
 export type TraceInsights = {
   navigation: { url: string; navigationId: string | null } | null;

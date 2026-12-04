@@ -2,7 +2,7 @@ import { MAX_TRACE_EVENTS } from "./devToolsInsights";
 import { TRANSPORT_LOSS, type InspectionSession } from "./devToolsSession";
 import { OpError } from "./workspaceTargets";
 
-export const TRACE_CATEGORIES = [
+const TRACE_CATEGORIES = [
   "blink.user_timing",
   "devtools.timeline",
   "disabled-by-default-devtools.timeline",
@@ -17,7 +17,7 @@ export const TRACE_CATEGORIES = [
   "disabled-by-default-v8.compile",
 ];
 
-export const COMPLETE_TIMEOUT_MS = 15_000;
+const COMPLETE_TIMEOUT_MS = 15_000;
 
 export type Recording = { events: unknown[]; truncated: boolean; complete: boolean };
 

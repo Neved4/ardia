@@ -1,7 +1,7 @@
 import { originalPositionFor, SourceMapResolver, type Original } from "./devToolsSourceMaps";
 
-export const MAX_CAUSE_DEPTH = 16;
-export const MAX_FRAMES = 64;
+const MAX_CAUSE_DEPTH = 16;
+const MAX_FRAMES = 64;
 const MAX_TEXT = 4096;
 
 export const CAUSE_CHAIN_FUNCTION =
@@ -9,8 +9,8 @@ export const CAUSE_CHAIN_FUNCTION =
 
 type Fields = Record<string, unknown>;
 
-export type Frame = { functionName: string | null; url: string; line: number; column: number; async: string | null };
-export type ResolvedFrame = Frame & { original: Original | null };
+type Frame = { functionName: string | null; url: string; line: number; column: number; async: string | null };
+type ResolvedFrame = Frame & { original: Original | null };
 export type ChainLink = { name: string | null; message: string | null; frames: Frame[] };
 export type ResolvedLink = { name: string | null; message: string | null; frames: ResolvedFrame[] };
 
@@ -52,7 +52,7 @@ function frameOfLine(line: string): Frame | null {
   return { functionName: functionName ? functionName.slice(0, 512) : null, url: match[1]!.slice(0, 2048), line: lineNo, column, async: prefix[1] ? "await" : null };
 }
 
-export function framesOfStack(stack: string): Frame[] {
+function framesOfStack(stack: string): Frame[] {
   const frames: Frame[] = [];
   for (const line of stack.split("\n").slice(0, 512)) {
     const frame = frameOfLine(line.slice(0, 4096));

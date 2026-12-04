@@ -17,7 +17,7 @@ let mover: DownloadMover | null = null;
 const handled = new Set<string>();
 const HANDLED_CAP = 500;
 
-export function approvedDownloadFolders(): string[] {
+function approvedDownloadFolders(): string[] {
   const folders = useHookRules
     .getState()
     .hooks.filter((h) => h.rules?.folder && !isInsideDownloads(h.rules.folder) && activeHook(h))
@@ -101,10 +101,3 @@ export function startDownloadHooks(next: DownloadMover) {
   onDownload(noteDownloadEvent);
 }
 
-export function resetDownloadHooksForTests() {
-  mover = null;
-  claimant = null;
-  handled.clear();
-  inProgress.clear();
-  lastApproved = null;
-}

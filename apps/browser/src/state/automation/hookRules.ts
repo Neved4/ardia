@@ -76,7 +76,7 @@ function applyHooks(hooks: HookSpec[], problems: string[], stamp: string | null)
   if (!same) for (const listener of changeListeners) listener();
 }
 
-export function reloadHooks() {
+function reloadHooks() {
   const read = readConfigFile(HOOKS_FILE);
   if (read.status === "missing") return applyHooks([], [], read.stamp ?? null);
   if (read.status !== "ok") {
@@ -90,10 +90,6 @@ export function reloadHooks() {
     return;
   }
   applyHooks(parsed.hooks, [], read.stamp ?? null);
-}
-
-export function setHooksForTests(hooks: HookSpec[]) {
-  applyHooks(hooks, [], null);
 }
 
 export function decideHooks(event: DecideEvent): HookSpec[] {

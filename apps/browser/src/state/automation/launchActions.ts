@@ -2,8 +2,6 @@ import { automationCommands, automationDecision, isCatalogCommand, variantsOf } 
 
 type LaunchAction = { command: string; arg: string | null };
 
-export const MAX_LAUNCH_ACTIONS = 20;
-
 export function parseLaunchAction(entry: string): LaunchAction | string {
   const colon = entry.indexOf(":");
   const command = colon < 0 ? entry : entry.slice(0, colon);
@@ -15,4 +13,4 @@ export function parseLaunchAction(entry: string): LaunchAction | string {
   return { command, arg };
 }
 
-export const launchActionIds = (): string[] => automationCommands().flatMap((c) => [c.id, ...(c.variants ?? []).map((v) => `${c.id}:${v}`)]);
+const launchActionIds = (): string[] => automationCommands().flatMap((c) => [c.id, ...(c.variants ?? []).map((v) => `${c.id}:${v}`)]);

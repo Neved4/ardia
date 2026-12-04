@@ -25,7 +25,7 @@ type MethodEntry = { name: string; area: string; mutates: boolean; description: 
 
 export type ConnectionAccess = "owner" | "plugin";
 
-export const PLUGIN_SESSION_METHODS: ReadonlySet<string> = new Set(["hello", "methods"]);
+const PLUGIN_SESSION_METHODS: ReadonlySet<string> = new Set(["hello", "methods"]);
 
 export const SOCKET_FAMILIES = ["core", "workspace", "tabs", "windows", "profiles", "splits", "peek", "bookmarks", "history", "downloads", "settings", "sites", "extensions", "plugins", "media", "sync", "secrets", "pins", "favicons", "shared_folders", "live", "presets", "air_traffic", "permissions", "menus", "devtools", "files"] as const;
 export type SocketFamily = (typeof SOCKET_FAMILIES)[number];
@@ -137,7 +137,7 @@ export function accessProblem(access: ConnectionAccess, spec: MethodSpec): Metho
 
 const PROTOTYPE_KEYS = new Set([...Object.getOwnPropertyNames(Object.prototype), "toJSON", "then"]);
 
-export class UnlistedParamError extends Error {}
+class UnlistedParamError extends Error {}
 
 const isClosedObject = (schema: JsonSchema | undefined): schema is JsonSchema => !!schema && schema.additionalProperties === false && typeof schema.properties === "object";
 
@@ -168,7 +168,7 @@ function guarded(method: string, schema: JsonSchema, value: Record<string, unkno
   });
 }
 
-export const listedParams = (spec: MethodSpec, params: Record<string, unknown>): Record<string, unknown> => guarded(spec.name, spec.params, params, "");
+const listedParams = (spec: MethodSpec, params: Record<string, unknown>): Record<string, unknown> => guarded(spec.name, spec.params, params, "");
 
 export function checkedParams(spec: MethodSpec, params: Record<string, unknown>): { params: Record<string, unknown> } | SocketBody {
   const problem = schemaProblem(spec.params, params, "params");

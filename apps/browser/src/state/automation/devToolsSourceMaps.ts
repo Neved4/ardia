@@ -1,6 +1,6 @@
-export const MAX_MAP_BYTES = 10 * 1024 * 1024;
+const MAX_MAP_BYTES = 10 * 1024 * 1024;
 export const MAX_MAPS_PER_CALL = 16;
-export const MAX_SOURCE_PATH = 2048;
+const MAX_SOURCE_PATH = 2048;
 const MAX_SEGMENTS = 1_000_000;
 const MAX_LINES = 200_000;
 const MAX_SECTIONS = 64;
@@ -67,7 +67,7 @@ function decodeMappings(mappings: string): Segment[][] {
   return lines;
 }
 
-export function parseSourceMap(raw: unknown, depth = 0): ParsedMap | null {
+function parseSourceMap(raw: unknown, depth = 0): ParsedMap | null {
   const value = typeof raw === "string" ? safeJson(raw) : raw;
   if (!isFields(value) || value.version !== 3) return null;
   if (Array.isArray(value.sections)) {
@@ -163,7 +163,7 @@ function directiveOf(line: string): string | null {
   return ref && MAP_REF.test(ref) ? ref : null;
 }
 
-export function sourceMapRefOf(script: string): string | null {
+function sourceMapRefOf(script: string): string | null {
   let end = script.length;
   while (end > 0) {
     const start = script.lastIndexOf("\n", end - 1) + 1;
@@ -181,7 +181,7 @@ export const isDataUrl = (value: string) => /^data:/i.test(value);
 
 const INLINE_MAP = /^data:application\/json(?:;charset=[\w-]+)?;base64,([A-Za-z0-9+/=]+)$/i;
 
-export function inlineMapText(ref: string): string | null {
+function inlineMapText(ref: string): string | null {
   const inline = INLINE_MAP.exec(ref);
   if (!inline || inline[1]!.length > (MAX_MAP_BYTES * 4) / 3) return null;
   try {

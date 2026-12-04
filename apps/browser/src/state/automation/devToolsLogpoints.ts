@@ -4,11 +4,11 @@ import { STOPPED } from "./socketCatalog";
 import { OpError } from "./workspaceTargets";
 
 export const MAX_EXPRESSION = 2000;
-export const MAX_LOGPOINTS_PER_CONNECTION = 50;
-export const SCRIPTS_SETTLE_MS = 250;
-export const MAX_HELD_SCRIPTS = 20_000;
-export const MAX_HELD_MAP_BYTES = 32 * 1024 * 1024;
-export const MAX_HELD_FRAMES = 1_000;
+const MAX_LOGPOINTS_PER_CONNECTION = 50;
+const SCRIPTS_SETTLE_MS = 250;
+const MAX_HELD_SCRIPTS = 20_000;
+const MAX_HELD_MAP_BYTES = 32 * 1024 * 1024;
+const MAX_HELD_FRAMES = 1_000;
 
 type Fields = Record<string, unknown>;
 type Script = { url: string; sourceMapURL: string | null; frameId: string | null; contextId: number | null; startLine: number; startColumn: number };
@@ -24,14 +24,14 @@ let nextId = 0;
 const isFields = (value: unknown): value is Fields => typeof value === "object" && value !== null && !Array.isArray(value);
 const text = (value: unknown, max = 2048): string | null => (typeof value === "string" ? value.slice(0, max) : null);
 
-export function checkedExpression(value: string, what: string): string {
+function checkedExpression(value: string, what: string): string {
   if (!value.trim()) throw new OpError("bad_request", `${what} can't be empty.`);
   if (value.length > MAX_EXPRESSION) throw new OpError("bad_request", `${what} is longer than ${MAX_EXPRESSION} characters.`);
   if (value.includes("\u0000")) throw new OpError("bad_request", `${what} can't contain a NUL character.`);
   return value;
 }
 
-export function logpointCondition(id: string, expression: string, condition: string | null): string {
+function logpointCondition(id: string, expression: string, condition: string | null): string {
   const label = JSON.stringify(`[ardia logpoint ${id}]`);
   const guard = condition === null ? "true" : `eval(${JSON.stringify(condition)})`;
   return `(() => { try { if (${guard}) console.log(${label}, eval(${JSON.stringify(expression)})); } catch (e) { try { console.log(${label}, "logpoint error: " + String(e)); } catch (_) {} } return false; })()`;
@@ -71,11 +71,9 @@ async function openHeld(connection: number, tabId: string): Promise<Held> {
   return entry;
 }
 
-export const newScriptBook = (): ScriptBook => ({ scripts: new Map(), frames: new Set(), frameContexts: new Map(), mapBytes: 0 });
+const newScriptBook = (): ScriptBook => ({ scripts: new Map(), frames: new Set(), frameContexts: new Map(), mapBytes: 0 });
 
 let retainedMapBytes = 0;
-
-export const retainedLogpointMapBytes = () => retainedMapBytes;
 
 function forget(book: ScriptBook, scriptId: string) {
   const script = book.scripts.get(scriptId);
@@ -86,7 +84,7 @@ function forget(book: ScriptBook, scriptId: string) {
   book.scripts.delete(scriptId);
 }
 
-export function discardScriptBook(book: ScriptBook) {
+function discardScriptBook(book: ScriptBook) {
   retainedMapBytes -= book.mapBytes;
   book.mapBytes = 0;
   book.scripts.clear();
@@ -94,7 +92,7 @@ export function discardScriptBook(book: ScriptBook) {
   book.frames.clear();
 }
 
-export function recordScript(book: ScriptBook, params: Fields) {
+function recordScript(book: ScriptBook, params: Fields) {
   const scriptId = text(params.scriptId, 256);
   const url = text(params.url);
   if (!scriptId || !url) return;
@@ -139,7 +137,7 @@ async function release(connection: number, tabId: string, only?: Held) {
 
 type Target = { url: string; line: number; column: number | null; scriptId: string | null; original: { source: string; line: number; column: number | null } | null };
 
-export function locate(book: ScriptBook, url: string, line: number, column: number | null): Target | null {
+function locate(book: ScriptBook, url: string, line: number, column: number | null): Target | null {
   const scripts = [...book.scripts.entries()];
   if (scripts.some(([, s]) => s.url === url)) return { url, line, column, scriptId: null, original: null };
   const resolver = new SourceMapResolver();
@@ -225,4 +223,4 @@ export async function dropAllLogpoints() {
   for (const connection of [...held.keys()]) await dropLogpoints(connection);
 }
 
-export const heldLogpointSessions = () => [...held.values()].reduce((sum, own) => sum + own.size, 0);
+const heldLogpointSessions = () => [...held.values()].reduce((sum, own) => sum + own.size, 0);

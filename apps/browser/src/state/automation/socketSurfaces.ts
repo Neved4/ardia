@@ -18,7 +18,7 @@ const DYNAMIC_ROW_REFUSED = "That row stands for a menu built from open windows,
 
 const privateOpen = (s: BrowserState) => Object.values(s.windows).some((w) => w.kind === "private");
 
-export const surfaceRunMode = { background: backgroundInstance };
+const surfaceRunMode = { background: backgroundInstance };
 
 function refusePrivate(call?: SocketCall) {
   call?.stillServing();

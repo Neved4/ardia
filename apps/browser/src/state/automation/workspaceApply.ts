@@ -73,7 +73,7 @@ function besideOwnGroup(s: BrowserState, ids: string[], where: Space): string | 
   return nextOutside(s, where.windowId, where.profileId, blockEnd(s, ids[0]!), new Set(ids));
 }
 
-export function openTabs(urls: string[], where: Space, created: string[]): string[] {
+function openTabs(urls: string[], where: Space, created: string[]): string[] {
   const ids: string[] = [];
   for (const url of urls) {
     const id = store().newTab(where.windowId, { url, background: true, profileId: where.profileId });

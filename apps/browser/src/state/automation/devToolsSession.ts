@@ -15,7 +15,7 @@ export const TRANSPORT_LOSS = "Ardia.transportLoss";
 
 export type TransportOpener = (tabId: string, signal: AbortSignal) => Promise<DevToolsTransport>;
 
-export const INSPECTION_METHODS: ReadonlySet<string> = new Set([
+const INSPECTION_METHODS: ReadonlySet<string> = new Set([
   "Tracing.start",
   "Tracing.end",
   "Audits.enable",
@@ -43,9 +43,9 @@ const DISABLE_OF: Readonly<Record<string, string>> = {
   "Debugger.enable": "Debugger.disable",
 };
 
-export const TEARDOWN_WAIT_MS = 2_000;
-export const CLEANUP_STEP_MS = 1_000;
-export const OPEN_TIMEOUT_MS = 10_000;
+const TEARDOWN_WAIT_MS = 2_000;
+const CLEANUP_STEP_MS = 1_000;
+const OPEN_TIMEOUT_MS = 10_000;
 
 function within<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -53,8 +53,8 @@ function within<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
   return Promise.race([work.catch(() => fallback), deadline]).finally(() => clearTimeout(timer));
 }
 
-export const UNAVAILABLE = "This Ardia can't open a DevTools inspection session on a tab yet.";
-export const SESSION_ENDED = "The inspection session ended before it finished.";
+const UNAVAILABLE = "This Ardia can't open a DevTools inspection session on a tab yet.";
+const SESSION_ENDED = "The inspection session ended before it finished.";
 
 let opener: TransportOpener | null = null;
 const byConnection = new Map<number, Set<InspectionSession>>();
@@ -63,7 +63,7 @@ const pendingOpens = new Map<number, Set<() => void>>();
 let controlEpoch = 0;
 
 export const setInspectionTransport = (next: TransportOpener | null) => void (opener = next);
-export const liveInspectionSessions = () => [...byConnection.values()].reduce((sum, set) => sum + set.size, 0);
+const liveInspectionSessions = () => [...byConnection.values()].reduce((sum, set) => sum + set.size, 0);
 
 export class InspectionSession {
   readonly tabId: string;

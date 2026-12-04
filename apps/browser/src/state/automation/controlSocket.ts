@@ -69,7 +69,7 @@ let nextTicket = 0;
 
 const controlOn = () => programControlOn(useBrowser.getState());
 
-export const replyLine = (id: RequestId, body: Body, method?: string, consent: ConsentToken | null = null) => fittedReply(id, body, method ? methodSpec(method) : undefined, consent);
+const replyLine = (id: RequestId, body: Body, method?: string, consent: ConsentToken | null = null) => fittedReply(id, body, method ? methodSpec(method) : undefined, consent);
 
 function send(connection: number, id: RequestId, body: Body, ticket = 0, method?: string, consent: ConsentToken | null = null) {
   replyOnControlSocket(connection, replyLine(id, body, method, consent), ticket);
@@ -118,8 +118,6 @@ type MethodHandler = (method: string, params: Record<string, unknown>, serving: 
 
 let pluginMethods: MethodHandler | null = null;
 
-export const handlePluginSocketMethods = (handler: MethodHandler | null) => void (pluginMethods = handler);
-
 export function setFeedConsumer(key: string, consumer: FeedConsumer | null) {
   if (consumer) consumers.set(key, consumer);
   else consumers.delete(key);
@@ -139,7 +137,7 @@ function replayLaunch(connection: number) {
 
 export type Body = { result: unknown } | { error: unknown };
 
-export function handleControlRequest({ connection, generation: tagged, line }: ControlRequest) {
+function handleControlRequest({ connection, generation: tagged, line }: ControlRequest) {
   const request = parseRequest(line);
   if ("error" in request) return send(connection, request.id, { error: request.error });
   const { id, method, params } = request;
@@ -383,15 +381,3 @@ function sync() {
 
 let started = false;
 
-export function startAutomation() {
-  if (started) return;
-  started = true;
-  registerSocketAreas();
-  startDecideHooks();
-  recordLaunch();
-  runLaunchActions();
-  sync();
-  useBrowser.subscribeTo(["settings"], (s, prev) => {
-    if (s.settings !== prev.settings) sync();
-  });
-}

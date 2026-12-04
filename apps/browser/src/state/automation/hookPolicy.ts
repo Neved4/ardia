@@ -49,7 +49,7 @@ export function launchActionApproval(entry: string): ApprovalRule | null {
   return { key: `launchAction:${hexOf(sha256(entry)).slice(0, 32)}`, kind: "launchAction", name: `launchActions: ${entry}`, summary: `Runs ${entry} each time Ardia starts` };
 }
 
-export function applyTemplate(template: string, href: string): string | null {
+function applyTemplate(template: string, href: string): string | null {
   const url = urlParts(href);
   if (!url) return null;
   const parts: Record<string, string> = { url: href, origin: originOf(url), host: hostWithPort(url), path: url.path, query: url.query, hash: url.hash };
@@ -69,7 +69,7 @@ export function rewriteOf(rewrites: readonly Rewrite[], href: string, matches: (
   return target;
 }
 
-export const sameOrigin = (a: string, b: string) => {
+const sameOrigin = (a: string, b: string) => {
   const x = urlParts(a);
   const y = urlParts(b);
   return !!x && !!y && originOf(x) === originOf(y);

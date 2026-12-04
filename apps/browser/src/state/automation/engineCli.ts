@@ -59,7 +59,7 @@ function route(event: ControlDevToolsEvent) {
   });
 }
 
-export function startEngineCli(pusher: EngineCliPush) {
+function startEngineCli(pusher: EngineCliPush) {
   push = pusher;
   subscription ??= onControlDevTools(route);
 }
@@ -69,12 +69,6 @@ export function installEngineCli(isOpen: (connection: number) => boolean) {
     if (isOpen(connection)) broadcastOnControlSocket([connection], fittedEvent(name, Date.now(), data, consentToken()));
   });
   setInspectionTransport(engineInspectionOpener);
-}
-
-export function stopEngineCli() {
-  subscription?.remove();
-  subscription = null;
-  push = null;
 }
 
 export async function attachSession(connection: number, tab: string, serving: () => boolean) {
@@ -91,7 +85,7 @@ export async function attachSession(connection: number, tab: string, serving: ()
   return opened;
 }
 
-export function ownedSession(connection: number, session: number): SocketSession {
+function ownedSession(connection: number, session: number): SocketSession {
   const owned = socketSessions.get(session);
   if (!owned || owned.connection !== connection) throw new OpError("no_window", `There's no DevTools session ${session} on this connection.`);
   return owned;
@@ -125,9 +119,7 @@ export function closeAllEngineCli() {
   epoch++;
 }
 
-export const liveEngineSessions = () => socketSessions.size;
-
-export const engineInspectionOpener: TransportOpener = async (tabId) => {
+const engineInspectionOpener: TransportOpener = async (tabId) => {
   const owner = inspectOwner();
   const opened = await controlDevToolsOpen(tabId, owner, "inspect").catch((error: unknown) => {
     throw engineFailure(error);

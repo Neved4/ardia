@@ -4,7 +4,7 @@ import { noteDoorbellOutcome, noteDoorbellShown, type DoorbellOutcome } from "..
 import { refreshControlApprovals } from "./controlApprovals";
 import { shownWindowId } from "./socketAsk";
 
-export const DOORBELL_CHOICES: Record<"remember" | "once", readonly (readonly [string, ControlPeerAnswer])[]> = {
+const DOORBELL_CHOICES: Record<"remember" | "once", readonly (readonly [string, ControlPeerAnswer])[]> = {
   remember: [
     ["Allow Once", "once"],
     ["Allow for 30 Minutes", "halfHour"],
@@ -21,12 +21,12 @@ const choicesFor = (ask: ControlPeerAsk) => DOORBELL_CHOICES[ask.remember ? "rem
 
 const CONTROLS = /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g;
 
-export function plainText(text: string, limit: number): string {
+function plainText(text: string, limit: number): string {
   const kept = [...text.replace(CONTROLS, "")];
   return kept.length > limit ? `${kept.slice(0, limit - 1).join("")}…` : kept.join("");
 }
 
-export function doorbellOptions(ask: ControlPeerAsk): Omit<ChooseOptions, "windowId" | "dismissKey"> {
+function doorbellOptions(ask: ControlPeerAsk): Omit<ChooseOptions, "windowId" | "dismissKey"> {
   const choices = choicesFor(ask);
   const who = [`“${plainText(ask.name, 64)}”: ${plainText(ask.signedBy, 120)}`, plainText(ask.path, 300)].filter(Boolean).join("\n");
   const lines = [who, "It could open, read and change your tabs and pages, with your logins, as the ardia command can."];
@@ -41,7 +41,7 @@ export function doorbellOptions(ask: ControlPeerAsk): Omit<ChooseOptions, "windo
   };
 }
 
-export function answerFor(ask: ControlPeerAsk, result: { choice: number; unshown?: boolean }): ControlPeerAnswer | null {
+function answerFor(ask: ControlPeerAsk, result: { choice: number; unshown?: boolean }): ControlPeerAnswer | null {
   if (result.unshown) return "unshown";
   return choicesFor(ask)[result.choice]?.[1] ?? null;
 }
@@ -68,7 +68,7 @@ type DoorbellDeps = {
   ended: (outcome: ControlPeerOutcome) => void;
 };
 
-export function createDoorbell(deps: DoorbellDeps) {
+function createDoorbell(deps: DoorbellDeps) {
   const queued: ControlPeerAsk[] = [];
   let showing: { ask: ControlPeerAsk; key: string } | null = null;
   const ended = new Set<number>();

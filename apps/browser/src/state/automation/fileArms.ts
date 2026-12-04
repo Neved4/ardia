@@ -18,8 +18,8 @@ export const MAX_ARM_SECONDS = 600;
 export const MAX_ARMS = 16;
 const POLL_MS = 2_000;
 const KEEP_ENDED_MS = 600_000;
-export const UPLOAD_COPIES_MS = 1_800_000;
-export const STAGED_HANDOFF_MS = 3_600_000;
+const UPLOAD_COPIES_MS = 1_800_000;
+const STAGED_HANDOFF_MS = 3_600_000;
 const MARGIN_MS = 60_000;
 const STAGING_MARKS = ["/.ardia-", "/download-staging/"];
 
@@ -27,9 +27,9 @@ const keepTrackedFor = (t: Tracked) => (t.kind === "upload" ? UPLOAD_COPIES_MS :
 
 const armsFilePanels = () => PLATFORM_FEATURES.silentFilePanels && nativeArmsFilePanels();
 
-export const UNSUPPORTED = "Answering file panels for the ardia command needs Ardia on macOS for now.";
+const UNSUPPORTED = "Answering file panels for the ardia command needs Ardia on macOS for now.";
 
-export type DownloadProgress = { downloadId: string; state: "downloading" | "finished" | "failed" | "cancelled"; path: string | null; bytes: number; reason?: string; sourceLeft?: true; sourceLeftAt?: string };
+type DownloadProgress = { downloadId: string; state: "downloading" | "finished" | "failed" | "cancelled"; path: string | null; bytes: number; reason?: string; sourceLeft?: true; sourceLeftAt?: string };
 
 type Tracked = {
   id: string;
@@ -58,7 +58,7 @@ let poll: ReturnType<typeof setInterval> | null = null;
 
 const encoder = new TextEncoder();
 
-export function localPathProblem(value: unknown): string | null {
+function localPathProblem(value: unknown): string | null {
   if (typeof value !== "string" || !value) return "a path is a non-empty string";
   if (!value.startsWith("/")) return `${value.slice(0, 80)} isn't an absolute path`;
   if (/[\0\r\n]/.test(value)) return "a path can't hold a NUL or a line break";
@@ -294,7 +294,7 @@ export async function armFiles(request: ArmRequest, call: SocketCall) {
   return armView(made.arm);
 }
 
-export function armView(row: FileArmRow) {
+function armView(row: FileArmRow) {
   const t = tracked.get(row.id);
   const downloads = t?.downloads.map((d) => ({ ...d })) ?? [];
   const last = downloads[downloads.length - 1];
@@ -338,14 +338,3 @@ export function clearFileArms() {
   poll = null;
 }
 
-export function resetFileArmsForTests() {
-  clearFileArms();
-  tracked.clear();
-  byDownload.clear();
-  downloadsWatched?.remove();
-  downloadsWatched = null;
-  settling.clear();
-  tabsWatched?.();
-  tabsWatched = null;
-  setDownloadClaimant(null);
-}

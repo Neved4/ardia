@@ -5,10 +5,10 @@ const MAX_TEXT = 2048;
 
 type Fields = Record<string, unknown>;
 
-export type IssueKind = "cors" | "cookie" | "csp" | "mixed-content" | "deprecation" | "heavy-ad" | "blocked-by-response" | "low-contrast" | "quirks-mode" | "generic" | "other";
-export type IssueSeverity = "error" | "warning" | "info";
+type IssueKind = "cors" | "cookie" | "csp" | "mixed-content" | "deprecation" | "heavy-ad" | "blocked-by-response" | "low-contrast" | "quirks-mode" | "generic" | "other";
+type IssueSeverity = "error" | "warning" | "info";
 
-export type Affected = {
+type Affected = {
   request: { requestId: string | null; url: string | null } | null;
   nodeId: number | null;
   frameId: string | null;
@@ -178,7 +178,7 @@ const DETAILS_KEY: Readonly<Record<string, string>> = {
   GenericIssue: "genericIssueDetails",
 };
 
-export function describeIssue(raw: unknown): DescribedIssue | null {
+function describeIssue(raw: unknown): DescribedIssue | null {
   const issue = isFields(raw) && isFields(raw.issue) ? raw.issue : raw;
   const code = text(field(issue, "code"), 128);
   if (!code || !/^[A-Za-z]+$/.test(code)) return null;

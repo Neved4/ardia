@@ -6,13 +6,13 @@ export type DiagnosticKind = (typeof DIAGNOSTIC_KINDS)[number];
 
 export const DEFAULT_DIAGNOSTICS_LIMIT = 200;
 export const MAX_DIAGNOSTICS_LIMIT = 500;
-export const MAX_MESSAGE_LENGTH = 1000;
-export const REDACTED = "[redacted]";
+const MAX_MESSAGE_LENGTH = 1000;
+const REDACTED = "[redacted]";
 
-export type ConsoleKind = "console" | "exception" | "rejection";
+type ConsoleKind = "console" | "exception" | "rejection";
 
-export type ConsoleRow = Omit<TabConsoleEntry, "clipped"> & { kind: ConsoleKind; clipped?: true };
-export type NetworkRow = Omit<TabNetworkEntry, "failed" | "cached"> & { failed: boolean; cached?: true };
+type ConsoleRow = Omit<TabConsoleEntry, "clipped"> & { kind: ConsoleKind; clipped?: true };
+type NetworkRow = Omit<TabNetworkEntry, "failed" | "cached"> & { failed: boolean; cached?: true };
 
 export type DiagnosticsQuery = { since: number; kind: DiagnosticKind; onlyErrors: boolean; limit: number };
 
@@ -166,7 +166,7 @@ function validPort(port: string): boolean {
   return /^\d{1,5}$/.test(port) && Number(port) <= 65535;
 }
 
-export function redactUrl(url: string, clipped = false): string {
+function redactUrl(url: string, clipped = false): string {
   if (typeof url !== "string" || !url) return "";
   const bare = minimizedUrl(url).replace(USER_INFO, "$1");
   const originMatch = /^([a-z][a-z0-9+.-]*:\/\/)([^/]*)/i.exec(bare);
@@ -190,7 +190,7 @@ export function redactUrl(url: string, clipped = false): string {
   return origin + shown;
 }
 
-export function redactText(text: string, clipped = false): string {
+function redactText(text: string, clipped = false): string {
   if (typeof text !== "string" || !text) return "";
   let out = text.replace(PRIVATE_KEY, REDACTED);
   out = redactUrlsIn(out, clipped);
@@ -215,7 +215,7 @@ export function redactText(text: string, clipped = false): string {
   return out.length > MAX_MESSAGE_LENGTH ? `${out.slice(0, MAX_MESSAGE_LENGTH - 1)}…` : out;
 }
 
-export function consoleKind(entry: Pick<TabConsoleEntry, "level" | "message">): ConsoleKind {
+function consoleKind(entry: Pick<TabConsoleEntry, "level" | "message">): ConsoleKind {
   if (entry.level !== "error") return "console";
   if (entry.message.startsWith("Uncaught (in promise)")) return "rejection";
   if (entry.message.startsWith("Uncaught ")) return "exception";
@@ -258,7 +258,7 @@ function networkRow(entry: TabNetworkEntry): NetworkRow {
 
 const isProblem = (row: ConsoleRow | NetworkRow) => ("level" in row ? row.level === "warning" || row.level === "error" : row.failed);
 
-export function droppedSince(read: Pick<TabDiagnosticsRead, "console" | "network" | "nextSeq" | "clearedBefore">, since: number, until = finite(read.nextSeq, 1)): number {
+function droppedSince(read: Pick<TabDiagnosticsRead, "console" | "network" | "nextSeq" | "clearedBefore">, since: number, until = finite(read.nextSeq, 1)): number {
   const from = Math.max(since, finite(read.clearedBefore, 1), 1);
   const end = Math.min(until, finite(read.nextSeq, 1));
   const inRange = (e: { seq: number }) => e.seq >= from && e.seq < end;

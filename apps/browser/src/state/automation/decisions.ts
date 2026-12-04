@@ -43,7 +43,7 @@ function askHook<A>(hook: HookSpec, event: DecideEvent, data: Record<string, unk
   );
 }
 
-export function decide<A>(event: DecideEvent, data: Record<string, unknown>, plan: Plan<A>, signal?: AbortSignal): A | null | Promise<A | null> {
+function decide<A>(event: DecideEvent, data: Record<string, unknown>, plan: Plan<A>, signal?: AbortSignal): A | null | Promise<A | null> {
   const found = decidingHook(event, plan);
   if (!found) return null;
   if ("verdict" in found) return found.verdict;

@@ -8,7 +8,7 @@ import { OpError } from "./workspaceTargets";
 import { ownValue } from "../../lib/decode";
 
 const MAX_DEPTH = 64;
-export const TREE_MAX_ITEMS = 5000;
+const TREE_MAX_ITEMS = 5000;
 const TREE_MAX_BYTES = 1024 * 1024;
 
 type TreeBudget = { items: number; bytes: number; truncated: boolean };
