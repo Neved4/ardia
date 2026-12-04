@@ -837,3 +837,105 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod id_and_fit_checks {
+    use proptest::prelude::*;
+
+    use super::*;
+
+    fn refused_with_null_id(line: &str) -> bool {
+        matches!(parse_request(line.as_bytes()), Err((Value::Null, _)))
+    }
+
+    /// Exhaustive over the integers at the safe-integer boundary and over string lengths: ASCII up to 260
+    /// bytes and two-byte characters up to 130 characters (260 bytes). Usable ids are exactly the safe
+    /// integers (|n| < 2^53) and strings of at most MAX_ID_BYTES UTF-8 bytes.
+    #[test]
+    fn request_ids_are_safe_integers_or_strings_of_at_most_256_bytes() {
+        let safe = 1i128 << 53;
+        let numbers: [i128; 8] = [
+            0,
+            1,
+            safe - 1,
+            -(safe - 1),
+            safe,
+            -safe,
+            i64::MIN as i128,
+            u64::MAX as i128,
+        ];
+        for n in numbers {
+            let accepted = n.unsigned_abs() < safe as u128;
+            let line = format!(r#"{{"id":{n},"method":"hello"}}"#);
+            let parsed = parse_request(line.as_bytes());
+            assert_eq!(parsed.is_ok(), accepted, "id {n}");
+            if !accepted {
+                assert!(matches!(parsed, Err((Value::Null, _))), "id {n} keeps a null id");
+            }
+        }
+        for float in ["1.0", "1.5", "-0.5"] {
+            assert!(refused_with_null_id(&format!(r#"{{"id":{float},"method":"hello"}}"#)));
+        }
+        for length in 0..=260 {
+            let id = "a".repeat(length);
+            let accepted = length <= MAX_ID_BYTES;
+            let parsed = parse_request(format!(r#"{{"id":"{id}","method":"hello"}}"#).as_bytes());
+            assert_eq!(parsed.is_ok(), accepted, "ascii id of {length} bytes");
+        }
+        for chars in 0..=130 {
+            let id = "é".repeat(chars);
+            let accepted = chars * 2 <= MAX_ID_BYTES;
+            let parsed = parse_request(format!(r#"{{"id":"{id}","method":"hello"}}"#).as_bytes());
+            assert_eq!(parsed.is_ok(), accepted, "{chars} two-byte characters");
+        }
+        // A lone surrogate is not well-formed UTF-16, so the JSON reader refuses it and the id is null.
+        assert!(refused_with_null_id(r#"{"id":"\ud800","method":"hello"}"#));
+    }
+
+    fn json_value() -> impl Strategy<Value = Value> {
+        let leaf = prop_oneof![
+            9 => prop_oneof![
+                Just(Value::Null),
+                any::<bool>().prop_map(Value::Bool),
+                any::<i64>().prop_map(|n| json!(n)),
+                "\\PC{0,300}".prop_map(Value::String),
+            ],
+            1 => (0usize..1_200_000).prop_map(|n| Value::String("y".repeat(n))),
+        ];
+        leaf.prop_recursive(2, 24, 4, |inner| {
+            prop_oneof![
+                prop::collection::vec(inner.clone(), 0..4).prop_map(Value::Array),
+                prop::collection::hash_map("[a-z]{1,6}", inner, 0..4)
+                    .prop_map(|map| Value::Object(map.into_iter().collect())),
+            ]
+        })
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(200))]
+
+        /// Whatever the reply holds, its line (without the newline the writer adds) is under the limit, it is
+        /// valid JSON, and a usable id comes back unchanged.
+        #[test]
+        fn a_fitted_reply_always_fits_its_line_and_keeps_a_usable_id(
+            id in prop_oneof![
+                any::<u32>().prop_map(|n| json!(n)),
+                "[ -~]{0,40}".prop_map(Value::String),
+            ],
+            result in json_value(),
+            mutating in any::<bool>(),
+            as_error in any::<bool>(),
+        ) {
+            let reply = if as_error {
+                json!({ "id": id, "error": { "code": "refused", "message": result.to_string() } })
+            } else {
+                json!({ "id": id, "result": result })
+            };
+            let line = fitted_reply(&reply, mutating);
+            prop_assert!(line.len() < LINE_BYTE_LIMIT, "line of {} bytes", line.len());
+            let parsed: Value = serde_json::from_str(&line)
+                .map_err(|problem| TestCaseError::fail(problem.to_string()))?;
+            prop_assert_eq!(&parsed["id"], &id);
+        }
+    }
+}
