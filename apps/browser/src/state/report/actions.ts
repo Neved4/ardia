@@ -30,7 +30,7 @@ import { SAVED_DRAFT_DOC, restoredDraft, savedDraftJson, savedDraftOf } from "./
 import { currentReport, initialReportState, patchDraft, patchReport, useReportSheet, type ReportSheetState } from "./store";
 import { NOT_SENT_STATUS, isBusy, restartReason, sendReport, type RestartReason, type UploadDeps, type UploadState } from "./upload";
 
-export const FEEDBACK_URL = "https://ardia.dev/api/feedback";
+const FEEDBACK_URL = "https://ardia.dev/api/feedback";
 const POST_TIMEOUT_MS = 30_000;
 
 const feedbackEndpoint = () => feedbackURLOverride() ?? FEEDBACK_URL;
@@ -108,7 +108,7 @@ export async function closeReport() {
   patchReport({ windowId: null, attachedOpen: false, preview: false });
 }
 
-export function resetReport() {
+function resetReport() {
   discardRecording();
   discardTrace();
   const s = currentReport();

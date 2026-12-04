@@ -82,7 +82,7 @@ function extendsCluster(cp: number): boolean {
 
 const isRegionalIndicator = (cp: number) => cp >= 0x1f1e6 && cp <= 0x1f1ff;
 
-export function fallbackGraphemes(text: string): string[] {
+function fallbackGraphemes(text: string): string[] {
   const out: string[] = [];
   let joinNext = false;
   let regionalOpen = false;
@@ -106,7 +106,7 @@ function graphemes(text: string): string[] {
   return fallbackGraphemes(text);
 }
 
-export const characterCount = (text: string) => graphemes(text).length;
+const characterCount = (text: string) => graphemes(text).length;
 
 const codePointCount = (text: string) => Array.from(text).length;
 
@@ -152,7 +152,7 @@ export function draftProblems(draft: ReportDraft): DraftProblem[] {
   return problems;
 }
 
-export const canSend = (draft: ReportDraft) => draftProblems(draft).length === 0;
+const canSend = (draft: ReportDraft) => draftProblems(draft).length === 0;
 
 export type DraftField = "title" | "description" | "contact";
 
@@ -199,7 +199,7 @@ export function watchDays(draft: ReportDraft, sharing: boolean): number {
 
 const utf8Bytes = (text: string) => Array.from(text).reduce((sum, ch) => sum + (ch.codePointAt(0)! < 0x80 ? 1 : ch.codePointAt(0)! < 0x800 ? 2 : ch.codePointAt(0)! < 0x10000 ? 3 : 4), 0);
 
-export function capDiagnostics(diagnostics: Record<string, unknown>): Record<string, unknown> {
+function capDiagnostics(diagnostics: Record<string, unknown>): Record<string, unknown> {
   const capped: Record<string, unknown> = {};
   let bytes = 2;
   for (const [key, value] of Object.entries(diagnostics)) {

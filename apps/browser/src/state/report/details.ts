@@ -8,7 +8,7 @@ import { PLATFORM_IDS, PLATFORM_TERMS } from "../../lib/platformTerms";
 
 type SystemDetails = Record<string, string | number | null>;
 
-export async function systemDetails(): Promise<SystemDetails> {
+async function systemDetails(): Promise<SystemDetails> {
   const app = systemInfo();
   const [engine, snapshot] = await Promise.all([engineInfo().catch(() => null), diagnosticsSnapshot().catch(() => null)]);
   const s = useBrowser.getState();

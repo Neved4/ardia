@@ -29,7 +29,7 @@ export const canRecord = recordsReports;
 
 let makingDraftDir: Promise<string> | null = null;
 
-export function ensureDraftDir(): string | Promise<string> {
+function ensureDraftDir(): string | Promise<string> {
   const dir = currentReport().draftDir;
   if (dir) return dir;
   if (makingDraftDir) return makingDraftDir;

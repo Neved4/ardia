@@ -6,11 +6,11 @@ export type FailureClass = "offline" | "unsupported" | "storage" | "server" | "r
 
 export const NOT_SENT_STATUS = -1;
 
-export const RETRY_DELAYS_MS = [2_000, 8_000] as const;
+const RETRY_DELAYS_MS = [2_000, 8_000] as const;
 
 export type Created = { id: string; name: string | null; token: string; uploadUrls: Record<string, string>; uploaded: string[]; declared?: Record<string, number> };
 
-export type Sent = { id: string; name: string | null; issueUrl: string | null; issueNumber: number | null; uploadMs: number; bytes: number; retries: number };
+type Sent = { id: string; name: string | null; issueUrl: string | null; issueNumber: number | null; uploadMs: number; bytes: number; retries: number };
 
 export type UploadState =
   | { phase: "idle" }
@@ -35,7 +35,7 @@ type Endpoint = { url: string; key: string; keyHeader: string };
 const object = (value: unknown): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 const text = (value: unknown): string | null => (typeof value === "string" && value ? value : null);
 
-export function resolveUrl(base: string, path: string): string {
+function resolveUrl(base: string, path: string): string {
   if (/^https?:\/\//i.test(path)) return path;
   const origin = /^(https?:\/\/[^/?#]+)/i.exec(base)?.[1] ?? "";
   if (path.startsWith("/")) return `${origin}${path}`;
@@ -46,7 +46,7 @@ function reportPath(endpoint: string, id: string, suffix: string): string {
   return `${endpoint.replace(/\/+$/, "")}/${encodeURIComponent(id)}/${suffix}`;
 }
 
-export function uploadUrlsFrom(json: unknown, endpoint: string, id: string, files: ReportFile[]): Record<string, string> {
+function uploadUrlsFrom(json: unknown, endpoint: string, id: string, files: ReportFile[]): Record<string, string> {
   const raw = object(json).upload_urls;
   const urls: Record<string, string> = {};
   if (Array.isArray(raw)) {
@@ -64,12 +64,12 @@ export function uploadUrlsFrom(json: unknown, endpoint: string, id: string, file
   return urls;
 }
 
-export function issueNumberOf(url: string | null): number | null {
+function issueNumberOf(url: string | null): number | null {
   const match = url ? /\/(?:issues|pull)\/(\d+)/.exec(url) : null;
   return match ? Number(match[1]) : null;
 }
 
-export function failureClass(status: number, json: unknown): FailureClass {
+function failureClass(status: number, json: unknown): FailureClass {
   const error = text(object(json).error) ?? "";
   if (status < 0) return "unsupported";
   if (status === 0) return "offline";
