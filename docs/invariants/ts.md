@@ -44,3 +44,12 @@ These rows are existing repo tests, not new proofs. I have not run mutation chec
 | Successive ticks are strictly increasing, including when the wall clock stands still or goes back | packages/sync/src/hlc.ts `Clock.tick` | seeded property (200 runs x 200 ticks) | packages/sync/src/hlc.invariants.test.ts "successive ticks are strictly increasing..." |
 | A tick after observing a remote stamp is strictly after that stamp | src/hlc.ts `Clock.observe`, `tick` | seeded property (200 runs) + mutation-checked (disabling `observe` fails 1 test) | "a tick after observing a remote stamp is strictly after that stamp" |
 | Observing an older stamp never moves the clock back | src/hlc.ts `Clock.observe` | unit | "observing an older stamp never moves the clock back" |
+
+## packages/sync (compaction)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| A retired log is always covered by the version vector | packages/sync/src/compaction.ts `retiredBy` | seeded property (300 runs) + mutation-checked (ignoring the vector fails 1 test) | packages/sync/src/compaction.invariants.test.ts "a retired log is always covered by the version vector" |
+| Nothing inside the prune grace window is retired | src/compaction.ts `retiredBy` | seeded property (300 runs) | "nothing inside the prune grace window is retired" |
+| The snapshot being kept is never retired | src/compaction.ts `retiredBy` | unit | "the snapshot being kept is never retired" |
+| An older snapshot is retired only when dominated by the vector, and never under "logs" | src/compaction.ts `retiredBy` | unit | "an older snapshot is retired only when it is dominated by the vector" |
