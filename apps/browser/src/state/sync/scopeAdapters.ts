@@ -21,7 +21,7 @@ import type { ConsentToken } from "../telemetry/consentPeriod";
 
 const fromSession = (adapter: Adapter): Adapter => ({ ...adapter, sessionBacked: true });
 
-export const deviceName = () => SyncNative?.deviceName() ?? `This ${PLATFORM_TERMS.computerTitle}`;
+const deviceName = () => SyncNative?.deviceName() ?? `This ${PLATFORM_TERMS.computerTitle}`;
 
 const passwordAdapters = new Map<string, (forced: boolean) => Adapter>();
 const extensionAdapters = new Map<string, ExtensionsAdapter>();
@@ -86,7 +86,7 @@ function openTabsMode(doc: SyncDoc, profileId: string): OpenTabsMode {
   return link.tabsRetire ? "retire" : "off";
 }
 
-export function openTabCloses(doc: SyncDoc, scope: string): OpenTabCloses {
+function openTabCloses(doc: SyncDoc, scope: string): OpenTabCloses {
   return {
     keys: () => doc.tabCloses?.[scope] ?? [],
     settle: (keys) => {

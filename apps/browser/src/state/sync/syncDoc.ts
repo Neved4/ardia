@@ -29,8 +29,6 @@ const TYPE_IDS = Object.keys(SYNC_TYPES) as DataType[];
 
 const offered = (id: DataType) => id !== "passwords" || PLATFORM_FEATURES.syncsPasswords;
 
-export const SYNCED_KINDS = `bookmarks, history, open tabs, pinned tabs, groups, ${PLATFORM_FEATURES.syncsPasswords ? "passwords, " : ""}extensions and settings`;
-
 export const DATA_TYPES = TYPE_IDS.filter(offered).map((id) => ({ id, title: SPECS[id].title, description: SPECS[id].description }));
 
 export const typeSyncedFor = (types: Record<DataType, boolean>, type: DataType, ownsData: boolean) =>

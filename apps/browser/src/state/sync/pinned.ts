@@ -21,7 +21,7 @@ export function pinnedAreaAdapters(profileId: string, pageWrites?: PinPageWrites
   ];
 }
 
-export function pinnedAdapter(profileId: string, pageWrites?: PinPageWrites): Adapter {
+function pinnedAdapter(profileId: string, pageWrites?: PinPageWrites): Adapter {
   return {
     prefix: "pin",
     extract: (base, queued, now, _known, _remote, stamp) => extractPinned(profileId, base, queued, now, stamp),

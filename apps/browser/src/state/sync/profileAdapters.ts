@@ -185,6 +185,3 @@ export function profileOpenTabsAdapter(links: () => Record<string, { syncId: str
   };
 }
 
-export function profileSyncAdapters(links: () => Record<string, { syncId: string; themeAdopting?: true }>, records: () => Record<string, Stamped> | undefined): Adapter[] {
-  return [profilesAdapter(links, NOTHING_REMOVED, records), profileThemesAdapter(links, records)];
-}

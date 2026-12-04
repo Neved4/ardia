@@ -191,7 +191,7 @@ async function cycleOnce(native: NonNullable<typeof SyncNative>, folder: string,
 
 export const adoptProfileTheme = (profileId: string): void => void (themeChosenHere(doc, profileId) && (save(), doc.enabled && scheduleSync(AFTER_EDIT_MS)));
 
-export const retireProfile = (profileId: string): void => void (doc.enabled && retireDeletedProfile(doc, profileId) && (cycle || save(), scheduleSync()));
+const retireProfile = (profileId: string): void => void (doc.enabled && retireDeletedProfile(doc, profileId) && (cycle || save(), scheduleSync()));
 
 async function loadSavedState(consent: ConsentToken | null = null) {
   const loading = doc;
@@ -363,38 +363,3 @@ export function sendTab(tabId: string, deviceId: string): boolean {
 
 export const appScopeRecords = () => doc.scopes[APP_SCOPE]?.records ?? {};
 
-export function startSync() {
-  if (!SyncNative) return;
-  load();
-  publishUi({ status: doc.enabled ? "starting" : "off" });
-  watchExtensions();
-  if (doc.enabled && doc.deviceId) {
-    const consent = consentToken();
-    stateLoading = SyncNative.unlock(doc.deviceId)
-      .then(async (ok) => {
-        if (!ok) return publishUi({ status: "locked", error: `Enter your recovery phrase to keep syncing on this ${PLATFORM_TERMS.computer}.` });
-        await loadSavedState(consent);
-        publishUi();
-        scheduleSync(500);
-      })
-      .catch((error: unknown) => {
-        warnFor(consent, "[sync] unlocking at launch failed", error);
-        publishUi({ status: "stalled", error: errorText(error) });
-      });
-  }
-  saveBeforeQuit(checkpoint);
-  onProfileDeleted(retireProfile);
-  onProfilesOpened(() => {
-    if (!doc.enabled || !doc.deviceId) return;
-    watchExtensions();
-    scheduleSync();
-  });
-  useBrowser.subscribeTo(["tabs", "bookmarks", "settings", "profiles", "profileOrder", "groups"], (s, prev) => {
-    if (!doc.enabled) return;
-    const closed = !isQuitting() && recordOpenTabCloses(doc, openTabsClosed(s, prev));
-    if (closed && !cycle) save();
-    if (closed || (!cycle && (s.bookmarks !== prev.bookmarks || s.settings !== prev.settings || s.profiles !== prev.profiles || s.profileOrder !== prev.profileOrder || s.groups !== prev.groups))) scheduleSync();
-  });
-  if (__DEV__)
-    exposeDevSync({ useSync, syncNow, turnOnSync, enterRecoveryPhrase: (folder: string, text: string) => enterRecoveryPhrase(folder, asSecret("syncPhrase", text)), stopSync, setTypeSynced, setProfileSynced, setOpenTabsSynced, addRemoteProfile, removeRemoteProfile, removeSyncedDevice, setSyncFolder, moveSyncFolder, recreateSyncFolder, folderInfo, doc: () => doc, native: SyncNative });
-}

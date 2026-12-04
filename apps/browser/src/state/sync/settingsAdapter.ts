@@ -13,7 +13,7 @@ export const settingOf = (key: string) => (key.slice(4) === LEGACY_CLEAN_UP_KEY 
 const toRecord = (name: string, value: unknown) => (name === CLEAN_UP_KEY ? hoursFromMinutes(value as number | null) : value);
 const fromRecord = (name: string, value: unknown) => (name === CLEAN_UP_KEY ? minutesFromHours(value) : value);
 
-export const SYNCED_SETTINGS = SETTING_KEYS.filter((key) => SETTING_SPECS[key].synced);
+const SYNCED_SETTINGS = SETTING_KEYS.filter((key) => SETTING_SPECS[key].synced);
 const TAB_SWITCHER_MODES = ["tabSwitcherOrder", "tabSwitcherView"] as const;
 
 export const settingsAdapter: Adapter = {
@@ -79,7 +79,7 @@ function applySettingRecords(visible: ReadonlyMap<string, unknown>, changedKeys:
 
 export const settingSyncedIn = (records: Record<string, SyncRecord>, name: SettingKey) => records[recordKey(name)] !== undefined;
 
-export function settingsToReapply(records: Record<string, SyncRecord>): string[] {
+function settingsToReapply(records: Record<string, SyncRecord>): string[] {
   const settings = store().settings;
   const meta = store().settingsMeta;
   const chosen = new Set(meta.chosen);
@@ -92,7 +92,7 @@ export function settingsToReapply(records: Record<string, SyncRecord>): string[]
   });
 }
 
-export function retiredDefaultsHeldBySync(records: Record<string, SyncRecord>): Map<string, { v: unknown }> {
+function retiredDefaultsHeldBySync(records: Record<string, SyncRecord>): Map<string, { v: unknown }> {
   const meta = store().settingsMeta;
   const held = new Map<string, { v: unknown }>();
   for (const name of retiredDefaultsWaiting(meta)) {

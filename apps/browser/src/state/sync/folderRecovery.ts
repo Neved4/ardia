@@ -36,7 +36,7 @@ export function syncStatusLine(status: SyncStatus, lastSyncedAt: number | null, 
   return pending ? `${line} · waiting for ${pending === 1 ? "1 file" : `${pending} files`} to download` : line;
 }
 
-export function unavailableFolderError(info: Pick<FolderInfo, "inICloud" | "iCloudAvailable" | "exists"> | null): string {
+function unavailableFolderError(info: Pick<FolderInfo, "inICloud" | "iCloudAvailable" | "exists"> | null): string {
   if (info && info.inICloud && !info.iCloudAvailable) {
     return `${PLATFORM_TERMS.cloudDrive} is off on this ${PLATFORM_TERMS.computer}. ${PLATFORM_TERMS.turnOnCloudDrive} to keep syncing.`;
   }
@@ -46,7 +46,7 @@ export function unavailableFolderError(info: Pick<FolderInfo, "inICloud" | "iClo
   return "The sync folder isn’t available. Check that it’s still there and that Ardia can open it.";
 }
 
-export const CHAIN_MISSING_TEXT = `This device is out of sync. Sync may have been reset from another device, or the sync folder hasn’t finished syncing. Everything on this ${PLATFORM_TERMS.computer} is kept, and sync carries on once its data is back. To set sync up again, choose Stop Syncing.`;
+const CHAIN_MISSING_TEXT = `This device is out of sync. Sync may have been reset from another device, or the sync folder hasn’t finished syncing. Everything on this ${PLATFORM_TERMS.computer} is kept, and sync carries on once its data is back. To set sync up again, choose Stop Syncing.`;
 
 type ChainGoneContext = { native: SyncNativeApi; doc: SyncDoc; folder: string; consent: ConsentToken | null; wasOffline: boolean; publish: (patch: Partial<SyncUi>) => void };
 
@@ -111,7 +111,7 @@ export function folderRecreateMessage(result: FolderRecreateResult, label: strin
   }
 }
 
-export const hasScopeData = (state: ScopeState) =>
+const hasScopeData = (state: ScopeState) =>
   Object.keys(state.records).length > 0 || state.outbox.length > 0 || (state.journal?.length ?? 0) > 0 || Object.keys(state.vv).length > 0;
 
 export type ReseedContext = {

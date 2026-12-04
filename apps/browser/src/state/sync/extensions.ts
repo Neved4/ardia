@@ -27,11 +27,6 @@ type Intents = { generation: number; profiles: Record<string, Record<string, Ext
 let intents: Intents | null = null;
 let unreadable = false;
 
-export function resetExtensionIntents() {
-  intents = null;
-  unreadable = false;
-}
-
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }

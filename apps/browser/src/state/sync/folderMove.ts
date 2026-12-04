@@ -62,7 +62,7 @@ const baseName = (path: string) => trimmed(path).split("/").pop() ?? "";
 const within = (inner: string, outer: string) => trimmed(inner).startsWith(`${trimmed(outer)}/`);
 const samePath = (a: string, b: string) => trimmed(a) === trimmed(b);
 
-export async function syncFolderAt(picked: string, info: (path: string) => Promise<FolderInfo | null>): Promise<string> {
+async function syncFolderAt(picked: string, info: (path: string) => Promise<FolderInfo | null>): Promise<string> {
   const folder = trimmed(picked);
   if ((await info(folder))?.hasSyncData) return folder;
   const inside = `${folder === "/" ? "" : folder}/${SYNC_FOLDER_NAME}`;

@@ -7,7 +7,7 @@ import { beingRemoved, sharesItsData } from "./profileRemoval";
 import { deviceBeingRemoved } from "./deviceRemoval";
 import { APP_SCOPE, type RemoteProfile, type RemoteTabs, type SyncDoc, type SyncedDevice, type SyncUi } from "./syncDoc";
 
-export function firstSyncRunning(doc: SyncDoc): boolean {
+function firstSyncRunning(doc: SyncDoc): boolean {
   const app = doc.scopes[APP_SCOPE];
   if (doc.joining || !app?.joined) return true;
   return Object.entries(doc.profiles).some(([id, link]) => link.enabled && !dormantLink(doc, id) && doc.scopes[profileScope(link.syncId)]?.awaitRemote);

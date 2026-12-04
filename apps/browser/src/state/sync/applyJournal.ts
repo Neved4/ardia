@@ -7,7 +7,7 @@ export type ScopeRest = Partial<ScopeState> & { applyingIds?: number[]; applying
 type Chunk = ApplyBatch & { n: number; i: number };
 export type Assembly = Map<string, Map<number, { n: number; chunks: Map<number, ApplyBatch> }>>;
 
-export const APPLYING_PART_CHARS = 1_000_000;
+const APPLYING_PART_CHARS = 1_000_000;
 
 const isIdList = (v: unknown): v is number[] => Array.isArray(v) && v.every((id) => typeof id === "number" && Number.isFinite(id));
 const isKeyList = (v: unknown): v is string[] => Array.isArray(v) && v.every((key) => typeof key === "string");

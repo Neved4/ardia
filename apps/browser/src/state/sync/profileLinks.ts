@@ -111,7 +111,7 @@ export function addSyncedProfile(doc: SyncDoc, syncId: string): string | null | 
   return shareWith;
 }
 
-export function addLinkedProfile(doc: SyncDoc, syncId: string, record: ProfileRecord, shareWith: string | null): string {
+function addLinkedProfile(doc: SyncDoc, syncId: string, record: ProfileRecord, shareWith: string | null): string {
   const shareTopApps = remoteTopApps(doc, syncId)?.on;
   const missing = Object.keys(doc.profiles).find((id) => doc.profiles[id]!.syncId === syncId && dormantLink(doc, id));
   const id = startedBySync(() => useBrowser.getState().createProfile({ id: missing, name: record.n, color: record.c, icon: record.i, shareWith, shareTopApps }));
