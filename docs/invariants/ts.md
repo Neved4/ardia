@@ -61,3 +61,11 @@ These rows are existing repo tests, not new proofs. I have not run mutation chec
 | Every marked sequence stays applied whatever order it was marked in, and the vector reaches the top | packages/sync/src/applied.ts `markApplied`, `isApplied` | seeded property (300 shuffles) + mutation-checked (dropping out-of-order marks fails 2 tests) | packages/sync/src/applied.invariants.test.ts "every marked sequence reads as applied, whatever the order it was marked in" |
 | A sequence reads as applied only if it was marked or is under the vector | src/applied.ts `isApplied` | seeded property (300 runs) | "a sequence that was never marked does not read as applied" |
 | Raising a lower sequence never moves the vector back | src/applied.ts `raiseApplied` | unit | "the version vector never moves back when a lower sequence is raised" |
+
+## packages/sync (file health)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| An unreadable file is set aside only after longer than the give-up window | packages/sync/src/fileHealth.ts `noteFileHealth` | seeded property (200 runs) + mutation-checked (setting aside immediately fails 2 tests) | packages/sync/src/fileHealth.invariants.test.ts "an unreadable file is set aside only after longer than the give-up window" |
+| A file that reads again is never set aside, and its damage record is cleared | src/fileHealth.ts `noteFileHealth` | unit | "a file that reads again is never set aside, and its damage record is cleared" |
+| A set-aside file keeps the pull from settling | src/fileHealth.ts `pullSettled` | unit | "a set-aside file keeps the pull from settling" |
