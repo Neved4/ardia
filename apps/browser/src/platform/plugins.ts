@@ -20,7 +20,7 @@ import {
 } from "@ardia/shell";
 
 export type {
-  OfficialCandidate,
+  
   OfficialFetchProgress,
   OfficialFetchResult,
   OfficialPinned,
@@ -32,11 +32,10 @@ export type {
   PluginLine,
   PluginProgramsResult,
   PluginProgramsSpec,
-  PluginProgramRegistry,
-  PluginRemoveResult,
-  PluginStartResult,
+  
+  
+  
   PluginStartSpec,
-  PluginStorageReadResult,
 };
 
 let bound: ReturnType<typeof nativeModule<"ArdiaPlugins">> | null = null;
@@ -59,7 +58,7 @@ export const legacyProgramsInstalled = () => Plugins().legacyProgramsInstalled()
 export const programRegistry = () => Plugins().programRegistry();
 export const revealPluginLog = (name: string) => Plugins().revealLog(name);
 export const revealPluginsFolder = () => Plugins().revealFolder();
-export const devSnapshotPluginPage = (name: string, path: string) => Plugins().devSnapshotPage(name, path);
+const devSnapshotPluginPage = (name: string, path: string) => Plugins().devSnapshotPage(name, path);
 export const officialPluginsPinned = () => Plugins().officialPlugins();
 export const fetchOfficialPlugin = (name: string) => Plugins().fetchOfficial(name);
 export const cancelOfficialPluginFetch = (name: string) => Plugins().cancelOfficialFetch(name);

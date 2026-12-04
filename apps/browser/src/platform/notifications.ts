@@ -9,4 +9,4 @@ export const requestNotificationPermission = () => Notifications.requestNotifica
 export const postNotification = (options: NotificationOptions) => Notifications.postNotification(options);
 export const removeNotifications = (ids: string[]) => Notifications.removeNotifications(ids);
 export const openNotificationSettings = () => Notifications.openNotificationSettings();
-export const onNotificationResponse = (listener: (e: NotificationResponse) => void) => Notifications.addListener("onNotificationResponse", listener);
+const onNotificationResponse = (listener: (e: NotificationResponse) => void) => Notifications.addListener("onNotificationResponse", listener);

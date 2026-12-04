@@ -1,6 +1,6 @@
 import type { PageEventName } from "@ardia/ardiacore";
 
-export type Bridge = {
+type Bridge = {
   __callFunction(module: string, method: string, args: unknown[]): void;
   __invokeCallback(id: number, args: unknown[]): void;
 };
@@ -14,7 +14,7 @@ type Options = {
   report: (error: unknown) => void;
   transaction?: (run: () => void) => void;
 };
-export type Hold = ReturnType<typeof createHold>;
+type Hold = ReturnType<typeof createHold>;
 
 const HELD_PAGE_EVENTS: ReadonlySet<string> = new Set<PageEventName>([
   "navigation",
@@ -30,7 +30,7 @@ const HELD_PAGE_EVENTS: ReadonlySet<string> = new Set<PageEventName>([
 ]);
 const isHeldPageEvent = (args: unknown[]) =>
   args[1] === "topPageEvent" && HELD_PAGE_EVENTS.has(String((args[2] as { name?: unknown } | null)?.name));
-export function createHold({ batch, schedule, report, transaction = (run) => run() }: Options) {
+function createHold({ batch, schedule, report, transaction = (run) => run() }: Options) {
   let held: (() => void)[] = [];
   let next = 0;
   let flushing = false;
@@ -75,7 +75,7 @@ export function createHold({ batch, schedule, report, transaction = (run) => run
   return { hold, flush, batch };
 }
 
-export function holdPageReports(bridge: Bridge, { hold, flush }: Hold) {
+function holdPageReports(bridge: Bridge, { hold, flush }: Hold) {
   const call = bridge.__callFunction.bind(bridge);
   const invoke = bridge.__invokeCallback.bind(bridge);
   bridge.__callFunction = (module, method, args) => {
@@ -92,7 +92,7 @@ export function holdPageReports(bridge: Bridge, { hold, flush }: Hold) {
   };
 }
 
-export function afterHeldReports(emitter: Emitter, { flush, batch }: Hold) {
+function afterHeldReports(emitter: Emitter, { flush, batch }: Hold) {
   const add = emitter.addListener;
   const remove = emitter.removeListener;
   const wrapped = new WeakMap<object, Map<string, (...args: unknown[]) => unknown>>();

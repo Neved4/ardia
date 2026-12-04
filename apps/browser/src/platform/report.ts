@@ -22,7 +22,6 @@ const postWithFetch: ReportPost = async (url, body, headers, timeoutMs) => {
 
 let reportPlatform: ReportPlatform = { ...REPORT_SUPPORT, post: postWithFetch };
 
-export const setReportPlatform = (platform: Partial<ReportPlatform>) => void (reportPlatform = { ...reportPlatform, ...platform });
 export const recordsReports = () => reportPlatform.recording;
 export const sendsReportFiles = () => reportPlatform.files;
 export const postReportJson: ReportPost = (url, body, headers, timeoutMs) => reportPlatform.post(url, body, headers, timeoutMs);
@@ -46,7 +45,7 @@ export const stopWindowRecording = () => Report().stopRecording();
 export const cancelWindowRecording = () => Report().cancelRecording();
 export const recordingThumbnail = (path: string, out: string) => Report().recordingThumbnail(path, out);
 export const gzipFile = (source: string, destination: string, removeSource: boolean) => Report().gzipFile(source, destination, removeSource);
-export const gzipText = (text: string, destination: string) => Report().gzipText(text, destination);
+const gzipText = (text: string, destination: string) => Report().gzipText(text, destination);
 export const NO_UPLOADER = "no uploader";
 
 export async function uploadFile(id: string, url: string, method: string, headers: Record<string, string>, path: string): Promise<UploadReply> {

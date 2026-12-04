@@ -12,7 +12,7 @@ const DOC_MIGRATIONS: Migrations = {
 };
 
 export type LiveProjection = Record<string, unknown>;
-export type LiveCompletionInvalidation = { folderId: string; fence: unknown };
+type LiveCompletionInvalidation = { folderId: string; fence: unknown };
 export type LivePersistenceIntent = { kind: "placement"; placed: { id: string; after: string | null }[] } | { kind: "refresh" | "completion"; folderId: string; fence?: unknown; completionIds?: string[] };
 export type LivePersistenceBinding = {
   load(): LiveProjection;

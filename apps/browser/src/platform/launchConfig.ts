@@ -4,7 +4,7 @@ let config: LaunchConfig | null = null;
 
 const current = (): LaunchConfig => (config ??= nativeModule("ArdiaApp").launchConfig());
 
-export const configDirectory = (): string => current().configDirectory;
+const configDirectory = (): string => current().configDirectory;
 
 export const isTestInstance = (): boolean => current().testInstance;
 
@@ -20,8 +20,6 @@ export const introStartDelayMs = (): number => {
 };
 
 export const devTestValue = (key: string): string | null => (typeof __DEV__ !== "undefined" && __DEV__ ? testValue(key) : null);
-
-export const reloadLaunchConfigForTests = () => void (config = null);
 
 export const httpPagesPort = (): string | null => {
   const port = testValue("httpPages");

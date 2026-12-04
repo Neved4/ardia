@@ -18,9 +18,9 @@ type FreezeWatch = {
   annotate(freezeId: number, activity: string): boolean;
 };
 
-export type FreezeFrame = { image: string; offset: number };
+type FreezeFrame = { image: string; offset: number };
 type FreezeSample = { state: number; frames: FreezeFrame[] };
-export type FreezeRecord = {
+type FreezeRecord = {
   id: number;
   thread: "main" | "js";
   startedAt: number;
@@ -37,7 +37,3 @@ export type FreezeRecord = {
 
 export const freezeWatch = () => (NativeModules.ACFreezeWatch as FreezeWatch | undefined) ?? null;
 
-export function onFreeze(listener: (record: FreezeRecord) => void): () => void {
-  const subscription = DeviceEventEmitter.addListener("ardiaFreeze", listener);
-  return () => subscription.remove();
-}
