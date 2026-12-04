@@ -42,8 +42,6 @@ type KeyClose = { consent: ConsentToken | null; accepted: boolean; finished: boo
 const closesStarted = new Set<string>();
 const keyClosesWithFind = new Map<string, KeyClose>();
 
-export const trackedPeekCloses = () => closesStarted.size + keyClosesWithFind.size;
-
 function forgetClose(tabId: string) {
   closesStarted.delete(tabId);
   keyClosesWithFind.delete(tabId);
