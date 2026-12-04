@@ -114,8 +114,6 @@ function fitRecipe(spec, target) {
   return { spec: sp, ...(coarse.exact < fine.exact ? coarse : fine) };
 }
 
-export const REFERENCE_WEIGHTS = WEIGHTS;
-
 export async function fitSymbols(names) {
   renderNative(names.flatMap((name) => WEIGHTS.map((weight) => ({ name, weight, pt: PT, box: BOX, file: `ref/${weight}/${name}.png` }))), "reference");
   const results = {};

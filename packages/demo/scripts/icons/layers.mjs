@@ -1,7 +1,7 @@
 import { loadLibrary } from "./lib.mjs";
 import { ORIGINALS } from "./originals.mjs";
 
-export function sourceBody(src, x) {
+function sourceBody(src, x) {
   if (src.startsWith("orig:")) {
     const original = ORIGINALS[src.slice(5)];
     return { body: original.make(x), viewBox: 32, paint: original.paint };
