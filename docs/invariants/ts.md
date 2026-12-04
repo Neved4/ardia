@@ -86,3 +86,14 @@ These rows are existing repo tests, not new proofs. I have not run mutation chec
 | Every TypeScript ImportKind is a string the Rust importer knows (crates/ardia-app/src) | packages/import/src/index.ts `ImportKind` | source-reading check (all 11 kinds found) + mutation-checked (adding an unknown kind fails the test) | packages/import/src/importKinds.invariants.test.mjs "every TypeScript ImportKind is a string the Rust importer knows" |
 
 Note: this checks the kind names exist on the Rust side as string literals. It does not check that each kind is handled correctly, and it does not cover the Swift side.
+
+## packages/plugin-broker (host line buffer)
+
+The broker's host crate builds on macOS; its `jail` crate is Linux-only (`#![cfg(target_os = "linux")]`, x86-64 only) and was not run here.
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| A complete line comes back intact | packages/plugin-broker/crates/host/src/channel.rs `LineBuffer::next_line` | unit | packages/plugin-broker/crates/host/tests/invariants_line_buffer.rs `a_complete_line_comes_back_intact` |
+| A line split across pushes reassembles | src/channel.rs `LineBuffer::push_and_take` | unit | `a_line_split_across_pushes_reassembles` |
+| A line over MAX_INCOMING_LINE is refused as LineTooLong | src/channel.rs `LineBuffer::next_line` | unit + mutation-checked (removing the cap fails 2 tests) | `a_line_over_the_cap_is_refused_as_line_too_long` |
+| Buffered bytes stay within the cap while waiting for a newline | src/channel.rs `LineBuffer::next_line` | unit + mutation-checked (same mutation) | `buffered_bytes_stay_near_the_cap_while_waiting_for_a_newline` |
