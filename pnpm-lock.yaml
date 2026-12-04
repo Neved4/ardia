@@ -235,6 +235,9 @@ importers:
       '@types/react':
         specifier: ~19.1.10
         version: 19.1.17
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       react-dom:
         specifier: 19.1.4
         version: 19.1.4(react@19.1.4)
