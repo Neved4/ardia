@@ -165,3 +165,9 @@ Status: unverified on this machine (platform). Needs a Linux x86-64 run of `carg
 | Two equal keys still get strictly increasing positions | src/order.ts `assignPositions` | unit | "two equal keys are still given strictly increasing positions" |
 
 Note: the test does not cover positionBetween's inverted-range throw directly, and key length is bounded to 3 characters in the seeded generator.
+
+## packages/sync (records, type-level)
+
+`records.ts` holds only type declarations (DeviceTabs, SendRecord, BookmarkValue, HistoryValue). It has no runtime logic, so there is no runtime invariant to test. Its shape is covered by the typechecker. `tsc --noEmit -p packages/sync` exits 0 after this work.
+
+A typecheck run found one error in this work's own `compaction.invariants.test.ts` (reading `s` on a union). The runtime test had passed, because `node --test` strips types without checking them. The test was corrected to read a typed view of the entry. This is recorded so the typecheck result is not overstated: the runtime tests and the typecheck are separate checks.

@@ -35,7 +35,7 @@ test("a retired log is always covered by the version vector", () => {
     const vv = { a: r.int(20), b: r.int(20), c: r.int(20) };
     const ids = retiredBy(entries, "none", vv, NOW, GRACE, "logs");
     for (const id of ids) {
-      const f = entries.find(([fid]) => fid === id)![1];
+      const f = entries.find(([fid]) => fid === id)![1] as { d: string; k: string; s?: number };
       assert.equal(f.k, "log");
       assert.ok(covered(vv, [f.d, f.s ?? Infinity]), `seed ${seed}: retired ${id} not covered`);
     }
