@@ -261,7 +261,7 @@ const OLD: &[Old] = &[
     ),
     old(
         "settings/ThemeEditor.tsx",
-        "\"Theme color\"",
+        "{accessibilityLabel}",
         S::Profiles,
         Role::RadioGroup,
         Exactly("Theme color"),
@@ -555,17 +555,10 @@ const OLD: &[Old] = &[
     ),
     old(
         "ui/ButtonKinds.tsx",
-        "{title}",
+        "{accessibilityLabel ?? title}",
         S::General,
         Role::Button,
         Exactly("Turn On"),
-    ),
-    old(
-        "ui/ButtonKinds.tsx",
-        "{title}",
-        S::General,
-        Role::Button,
-        Exactly("Redo Setup…"),
     ),
     old(
         "ui/Switch.tsx",
@@ -911,6 +904,7 @@ const LINUX_AND_WINDOWS_ONLY: &[(&str, &str, &str)] = &[(
 )];
 
 const EXTRA: &[(Scene, Role, &str)] = &[
+    (S::General, Role::Button, "Redo Setup…"),
     (S::TelemetryAsk, Role::Link, "What's Sent"),
     (S::TelemetryAsk, Role::Button, "Dismiss"),
     (S::PluginSurfaces, Role::Heading, "Release plan"),
@@ -921,6 +915,14 @@ const WEB_DEMO_ONLY: &[(&str, &str, &str)] = &[(
     "onboarding/SetupCodeOutro.tsx",
     "{`Setup code ${code}`}",
     "the outro that hands out a setup code shows only in the web demo (OnboardingFlow.tsx: isWebDemo ? <SetupCodeOutro /> : <OutroStep />); the Mac app ends on OutroStep, as the port does",
+), (
+    "settings/panes/TabContainersPage.tsx",
+    "\"Tab indicator\"",
+    "tab container settings are only available in the WebKit browser, not the GPUI app",
+), (
+    "settings/panes/TabContainersPage.tsx",
+    "\"Container color\"",
+    "tab container settings are only available in the WebKit browser, not the GPUI app",
 )];
 
 fn render(scene: Scene, cx: &mut TestAppContext) -> Vec<Node> {
