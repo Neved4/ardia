@@ -1460,7 +1460,14 @@ fn note_drop_aim(window: &str) {
     }
 }
 
-fn set_spot(window: &str, spot: Option<DropSpot>, over_tiles: bool, win: &mut Window) {
+fn set_spot(
+    window: &str,
+    spot: Option<DropSpot>,
+    over_tiles: bool,
+    redraw: crate::window::panes::Redraw,
+    win: &mut Window,
+    cx: &mut App,
+) {
     let changed = with_drag(window, |s| {
         let changed = s.spot != spot || s.over_tiles != over_tiles;
         s.spot = spot;
@@ -1469,7 +1476,7 @@ fn set_spot(window: &str, spot: Option<DropSpot>, over_tiles: bool, win: &mut Wi
     });
     note_drop_aim(window);
     if changed {
-        win.refresh();
+        redraw.run(win, cx);
     }
 }
 
@@ -3126,6 +3133,7 @@ pub struct GridTarget {
     pub can_folder: Rc<HashSet<TabId>>,
     pub current: bool,
     pub floor: f32,
+    pub redraw: crate::window::panes::Redraw,
 }
 
 fn index_head(heads: &[(TabId, bool)], gap: Option<usize>, slot: usize) -> Option<TabId> {
@@ -3199,14 +3207,19 @@ impl GridTarget {
         let over = inside_x && over_pins(f32::from(pointer.y), floor, was_over);
         if !over {
             if was_over {
-                with_drag(&self.window, |s| {
+                let changed = with_drag(&self.window, |s| {
+                    let changed = s.over_tiles
+                        || matches!(s.spot, Some(DropSpot::Tile(_) | DropSpot::Folder(..)));
                     s.over_tiles = false;
                     s.hold = None;
                     if matches!(s.spot, Some(DropSpot::Tile(_) | DropSpot::Folder(..))) {
                         s.spot = None;
                     }
+                    changed
                 });
-                win.refresh();
+                if changed {
+                    self.redraw.run(win, cx);
+                }
             }
             return;
         }
@@ -3275,7 +3288,7 @@ impl GridTarget {
                 DropSpot::Tile(gap)
             }
         };
-        set_spot(&self.window, Some(spot), true, win);
+        set_spot(&self.window, Some(spot), true, self.redraw, win, cx);
     }
 }
 
