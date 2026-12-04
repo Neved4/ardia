@@ -32,3 +32,12 @@ Verification: proptest and unit tests (not proofs). Mutation checks are reported
 | sanitize leaves in-range values unchanged | src/scale.rs `sanitize` | proptest (4000 cases) | `sanitize_leaves_in_range_values_alone` |
 | snap_to_device returns a finite value within one device pixel of the input | src/scale.rs `snap_to_device` | proptest (4000 cases) | `snap_returns_a_finite_value_near_the_input` |
 | snap_to_device returns the input unchanged for a non-finite or non-positive device scale | src/scale.rs `snap_to_device` | unit | `a_non_finite_or_non_positive_device_leaves_points_unchanged` |
+
+## ardia-engine (types)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| Zero is refused for every engine id and view token | crates/ardia-engine/src/types.rs `engine_id!`, `ViewToken::from_raw` | unit | tests/invariants_types.rs `zero_is_refused_for_every_engine_id_and_view_token` |
+| Every non-zero engine id round-trips and displays with its prefix | src/types.rs `engine_id!` | unit over sample values (not all u64) | `every_nonzero_engine_id_round_trips_and_displays_with_its_prefix` |
+| raw_or_zero is zero only for None | src/types.rs `raw_or_zero` | unit | `raw_or_zero_is_zero_only_for_none` |
+| Adoption maps 1 to Adopted, 2 to Busy, all other values in -1000..=1000 to Refused | src/types.rs `Adoption::from_raw` | exhaustive over -1000..=1000 | `adoption_maps_1_to_adopted_2_to_busy_and_everything_else_to_refused` |
