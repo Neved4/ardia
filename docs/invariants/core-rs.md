@@ -164,3 +164,14 @@ Note: these are sampled checks, not proofs over all i64. The offset constant is 
 | Links under folders cut by the depth limit are still kept (not lost) | src/netscape_bookmarks.rs `folder_heading`, `open_list` (Dropped/flattened) | unit (10 levels, limit 3, at least 5 links kept) | `links_under_cut_folders_are_still_kept` |
 
 Note: the depth bound is checked against the folder levels in the output tree. A first version of the depth helper counted link leaves and was wrong; it was corrected in the test, not in the parser. Checks use small limits, not the production default of 64.
+
+## ardia-shell-migration: Chromium stages and exit codes
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| Every stage name round-trips through as_str and parse, and other names do not parse | packages/core-rs/crates/ardia-shell-migration/src/chromium.rs `ChromiumStage::as_str`, `parse` | exhaustive over the 12 stages + 7 rejected strings | tests/invariants_chromium_stages.rs `every_stage_name_round_trips_and_no_other_name_parses` |
+| Stage names are distinct | same | exhaustive over 12 stages | `stage_names_are_distinct` |
+| Only the four success outcomes exit 0; Failed, Refused and Busy give 1, 2, 3 | src/chromium.rs `ChromiumReport::exit_code` | exhaustive over all 7 Outcome variants + mutation-checked (treating Refused as 0 fails 2 tests) | `only_the_four_success_outcomes_exit_zero` |
+| A failure, refusal or busy run never exits 0 | same | unit | `a_failure_never_exits_zero` |
+
+Note: these check the stage names and the exit-code mapping. They do not exercise the migration itself (`migrate_chromium`), which needs a file layout and a sealer.
