@@ -38,3 +38,16 @@ Note: these are crate-level checks on the RustCrypto backend only. The BoringSSL
 | Replacing any one word with a different word is refused | src/phrase.rs `entropy` (checksum) | exhaustive over all 24 positions for one phrase + mutation-checked (disabling the checksum fails 1 test) | `replacing_any_one_word_with_a_different_word_is_refused` |
 
 Note: the single-word check is for one phrase. The 8-bit checksum means a random multi-word change is caught with probability about 255/256, not always, so the "always" claim is only for single-word changes on the phrase tested.
+
+## ardia-sync-core: sync file format (SyncKeys seal / open)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| A payload round-trips under its scope and file id, for lengths 0..5000 | packages/core-rs/crates/ardia-sync-core/src/keys.rs `seal`, `open` | seeded (7 lengths) | tests/invariants_seal.rs `a_payload_round_trips_under_its_scope_and_file_id` |
+| A sealed file's body is padded to a multiple of PADDING (1024) | src/keys.rs `seal` | seeded (6 lengths) | `a_sealed_file_is_padded_to_the_padding_boundary` |
+| Opening under a different scope or file id is refused with Authentication | src/keys.rs `open`, `associated_data` | unit + mutation-checked (dropping the scope from the AAD fails 1 test) | `opening_under_a_different_scope_or_file_id_is_refused` |
+| A flipped byte anywhere after the magic is refused | src/keys.rs `open` | exhaustive over every byte of one file | `a_flipped_byte_anywhere_in_the_sealed_file_is_refused` |
+| A file with the wrong magic is refused as a format error | src/keys.rs `open` | unit | `a_file_with_the_wrong_magic_is_refused_as_a_format_error` |
+| Local seal round-trips under the local scope | src/keys.rs `seal_local`, `open_local` | unit | `local_seal_round_trips_under_the_local_scope` |
+
+Note: one fixed entropy is used. The tests do not vary the key.
