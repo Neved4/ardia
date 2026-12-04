@@ -328,6 +328,7 @@ dependencies = [
  "oo7",
  "parking_lot",
  "pbkdf2",
+ "proptest",
  "raw-window-handle",
  "regex",
  "reqwest_client",
