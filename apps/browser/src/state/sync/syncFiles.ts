@@ -1,5 +1,5 @@
 import { documentSaved, readDocument, removeDocument, saveDocument, writeDocument } from "../../platform/documents";
-import { Clock, emptyScope, restoreJournal, SyncNative, trackTouchedKeys, writtenSeq, type ApplyBatch, type LogFile, type ScopeState } from "../../platform/sync";
+import { Clock, compactFailedBatches, emptyScope, restoreJournal, SyncNative, trackTouchedKeys, writtenSeq, type ApplyBatch, type LogFile, type ScopeState } from "../../platform/sync";
 import { parseSaved, versionedJson } from "../../lib/savedDocument";
 import { profileScope } from "./records";
 import { APP_SCOPE, DOC, DOC_MIGRATIONS, DOC_VERSION, JOURNAL, STATE, defaultTypes, emptyDoc, type SyncDoc } from "./syncDoc";
@@ -300,8 +300,22 @@ export function syncFiles(current: () => SyncDoc, marks: SessionMarkHooks = NO_M
     try {
       json = JSON.stringify(doc.scopes);
     } catch (error) {
-      warnFor(consent, "[sync] couldn't save the sync state", error);
-      return;
+      let compacted = 0;
+      if (error instanceof RangeError && /string length exceeds limit/i.test(error.message)) {
+        for (const scoped of Object.values(doc.scopes)) compacted += compactFailedBatches(scoped);
+      }
+      if (!compacted) {
+        state.wanted = true;
+        warnFor(consent, "[sync] couldn't save the sync state", error);
+        return;
+      }
+      try {
+        json = JSON.stringify(doc.scopes);
+      } catch (retryError) {
+        state.wanted = true;
+        warnFor(consent, "[sync] couldn't save the sync state after compacting failed applies", retryError);
+        return;
+      }
     }
     const rebaseIds = Object.fromEntries(Object.entries(doc.scopes).map(([name, scoped]) => [name, scoped.rebaseId]));
     const seen = new Clock("", doc.clock);
