@@ -78,3 +78,11 @@ These rows are existing repo tests, not new proofs. I have not run mutation chec
 | A successful journal write records exactly one batch and returns it | src/applyBatches.ts `writeAhead` | unit | "a successful journal write records one batch and returns it" |
 | Batch ids strictly increase across successive journal writes | src/applyBatches.ts `noteBatch` | unit | "batch ids strictly increase across successive journal writes" |
 | The validator refuses non-finite ids, non-string prefixes and non-object key maps | src/applyBatches.ts `isApplyBatch` | unit | "the validator refuses a batch with a non-finite id or a non-string prefix" |
+
+## packages/import (cross-language contract)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| Every TypeScript ImportKind is a string the Rust importer knows (crates/ardia-app/src) | packages/import/src/index.ts `ImportKind` | source-reading check (all 11 kinds found) + mutation-checked (adding an unknown kind fails the test) | packages/import/src/importKinds.invariants.test.mjs "every TypeScript ImportKind is a string the Rust importer knows" |
+
+Note: this checks the kind names exist on the Rust side as string literals. It does not check that each kind is handled correctly, and it does not cover the Swift side.
