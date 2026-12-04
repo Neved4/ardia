@@ -28,7 +28,7 @@ const SYMBOLS: Record<Listed, string> = {
 
 const listed = (command: Listed): MenuItem => ({ id: command, title: COMMANDS[command].title, symbol: SYMBOLS[command], ...menuShortcut(command) });
 
-export const appMenuItems = (s: BrowserState, windowId: string): MenuItem[] =>
+const appMenuItems = (s: BrowserState, windowId: string): MenuItem[] =>
   menuSections(
     [listed("newTab"), listed("newWindow"), listed("newIncognitoWindow")],
     [listed("showHistory"), listed("downloads")],

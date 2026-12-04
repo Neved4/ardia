@@ -9,7 +9,7 @@ const probeOptions = perfProbeOptions;
 
 export const perfProbeEnabled = probeOptions !== null;
 
-export const PERF_PROBE_REVISION = 2;
+const PERF_PROBE_REVISION = 2;
 const rendersProbe = !!probeOptions?.includes("renders");
 const listenersProbe = !!probeOptions?.includes("listeners");
 const layoutProbe = !!probeOptions?.includes("layout");
@@ -314,24 +314,6 @@ function probedListener<S>(name: string, listener: Listener<S>, stack: string | 
       }
     }
   };
-}
-
-export function probeStore<S>(name: string, store: ProbedStore<S>) {
-  if (!perfProbeEnabled) return;
-  const subscribe = store.subscribe;
-  store.subscribe = Object.assign((listener: Listener<S>) => countedUnsubscribe(name, subscribe(probedListener(name, listener, listenersProbe ? new Error().stack : undefined))), { unprobed: subscribe });
-  const subscribeTo = store.subscribeTo;
-  if (subscribeTo) store.subscribeTo = (keys, listener) => countedUnsubscribe(name, subscribeTo(keys, probedListener(name, listener, listenersProbe ? new Error().stack : undefined)));
-  subscribe((s, prev) => {
-    bump(stats.storeUpdates, name);
-    const a = s as Record<string, unknown>;
-    const b = prev as Record<string, unknown>;
-    for (const key in a) if (a[key] !== b[key]) bump(stats.storeKeys, `${name}.${key}`);
-  });
-}
-
-export function perfMark(name: string) {
-  if (perfProbeEnabled && !marks[name]) marks[name] = Date.now();
 }
 
 if (perfProbeEnabled) {

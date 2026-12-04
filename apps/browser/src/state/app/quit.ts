@@ -22,7 +22,7 @@ export function saveBeforeQuit(save: () => Promise<void>): () => void {
   return () => void quitSaves.delete(save);
 }
 
-export async function finishQuitSaves(deadlineMs: number) {
+async function finishQuitSaves(deadlineMs: number) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<void>((resolve) => (timer = setTimeout(resolve, deadlineMs)));
   const saves = [...quitSaves].map((save) => Promise.resolve().then(save).catch(reportFailure));

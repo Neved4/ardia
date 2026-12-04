@@ -13,7 +13,7 @@ import { peekShown } from "../windows/dockMotion";
 import { useToolbarAutoHide } from "../windows/toolbarAutoHide";
 import { focusedWindowOf } from "../windows/ui";
 
-export type Surface = "menu" | "rename" | "iconPicker" | "hoverCard" | "resize" | "downloads" | "popover" | "panel" | "find" | "historyMenu" | "extensionPopup";
+type Surface = "menu" | "rename" | "iconPicker" | "hoverCard" | "resize" | "downloads" | "popover" | "panel" | "find" | "historyMenu" | "extensionPopup";
 export type Held = "peek" | "topStrip" | "toolbar" | "hover";
 type Chrome = "sidebar" | "toolbar";
 type Where = { windowId: string; chrome: Chrome | null; tab: (tabId: string) => boolean };
@@ -98,7 +98,7 @@ export const topStripPeekHeld = (windowId: string) => holds("topStrip", windowId
 
 export const hoverHeld = (windowId: string) => holds("hover", windowId, (id) => browser().tabs[id]?.windowId === windowId);
 
-export const toolbarHeld = (windowId: string, tabId: string) => holds("toolbar", windowId, (id) => id === tabId);
+const toolbarHeld = (windowId: string, tabId: string) => holds("toolbar", windowId, (id) => id === tabId);
 
 const watchToolbarHolds: Watch = (changed) => watchHolds("toolbar", changed);
 const idle = Object.assign((_: () => void) => () => {}, { inert: true });
