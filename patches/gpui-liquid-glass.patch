@@ -74928,10 +74928,11 @@ index 3a9cb4514583ba15dbd8fbb0e5fe48e220441b86..3b9e19313e457f062e61277b277f4d1e
      pub fn native_view_corner_radius(&self, id: NativeViewId) -> Option<Corners<Pixels>> {
          self.0
              .lock()
-@@ -678,6 +684,10 @@ impl PlatformWindow for TestWindow {
+@@ -678,6 +684,11 @@ impl PlatformWindow for TestWindow {
          self.0.lock().backdrop_layer = spec;
      }
  
++    #[cfg(target_os = "macos")]
 +    fn set_native_titlebar_visibility(&self, visible: bool) {
 +        self.0.lock().native_titlebar_visible = visible;
 +    }
