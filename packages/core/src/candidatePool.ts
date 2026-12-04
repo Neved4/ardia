@@ -1,4 +1,4 @@
-import { logVisits, pageText, pageTexts, tabPageText, type PageText, withRootSlash } from "./pageText.ts";
+import { logVisits, pageText, pageTexts, tabPageText, type PageText } from "./pageText.ts";
 import type { SuggestionSource } from "./suggestion.ts";
 
 type HistoryRow = SuggestionSource["history"][number];
@@ -27,13 +27,17 @@ export type Candidate = {
 type Lookup = { get(key: string): Candidate | undefined; has(key: string): boolean };
 export type Pool = { list: Candidate[]; byKey: Lookup; byDocument: Pick<Lookup, "get"> };
 
-type BookmarkBase = { list: Candidate[]; byKey: Map<string, Candidate>; byDocument: Map<string, Candidate>; cursor: number; done: boolean };
+// Rows are treated as immutable (pageText caches per row). Arrays are checked by length, so appending or
+// removing rows rebuilds the index on the next call instead of serving a stale pool.
+type BookmarkBase = { list: Candidate[]; byKey: Map<string, Candidate>; byDocument: Map<string, Candidate>; cursor: number; done: boolean; length: number };
 type Builder = {
   base: BookmarkBase;
   history: readonly HistoryRow[];
   list: Candidate[];
   byKey: Map<string, Candidate>;
   byDocument: Map<string, Candidate>;
+  historyLength: number;
+  bookmarksLength: number;
   historyCursor: number;
   bookmarkCursor: number;
   pool: Pool | null;
@@ -45,9 +49,28 @@ export const NO_BOOKMARKS: readonly BookmarkRow[] = [];
 const historyCandidates = new WeakMap<HistoryRow, Candidate>();
 const SLICE_CHECK = 64;
 
+// Same result as withRootSlash in pageText.ts (add "/" after a bare http(s) host), without a regex.
+function schemeEnd(url: string): number {
+  if (url.length < 7) return 0;
+  if ((url.charCodeAt(0) | 32) !== 104 || (url.charCodeAt(1) | 32) !== 116 || (url.charCodeAt(2) | 32) !== 116 || (url.charCodeAt(3) | 32) !== 112) return 0;
+  const s = (url.charCodeAt(4) | 32) === 115 ? 5 : 4;
+  return url.startsWith("://", s) ? s + 3 : 0;
+}
+
+function rootSlashed(url: string): string {
+  const start = schemeEnd(url);
+  if (start === 0) return url;
+  for (let i = start; i < url.length; i++) {
+    const c = url.charCodeAt(i);
+    if (c === 47) return url;
+    if (c === 63 || c === 35) return url.slice(0, i) + "/" + url.slice(i);
+  }
+  return url + "/";
+}
+
 function baseFor(bookmarks: readonly BookmarkRow[]): BookmarkBase {
   let base = bases.get(bookmarks);
-  if (!base) bases.set(bookmarks, (base = { list: [], byKey: new Map(), byDocument: new Map(), cursor: 0, done: false }));
+  if (!base || base.length !== bookmarks.length) bases.set(bookmarks, (base = { list: [], byKey: new Map(), byDocument: new Map(), cursor: 0, done: false, length: bookmarks.length }));
   return base;
 }
 
@@ -77,7 +100,7 @@ function advance(b: Builder, bookmarks: readonly BookmarkRow[], deadline: number
     const text = pageText(h);
     if (!b.byKey.has(text.key)) {
       const mark = base.byKey.get(text.key);
-      const named = mark?.title && mark.text.titleLower !== text.titleLower && withRootSlash(mark.url) === withRootSlash(h.url) ? mark.text : undefined;
+      const named = mark?.title && mark.text.titleLower !== text.titleLower && rootSlashed(mark.url) === rootSlashed(h.url) ? mark.text : undefined;
       let c = historyCandidates.get(h);
       if (!c || c.bookmarked !== !!mark || c.named !== named) {
         c = { url: h.url, title: named ? mark!.title : h.title, pageTitle: named ? h.title : undefined, favicon: h.favicon, visits: h.visits, lastVisit: h.lastVisit, logVisits: logVisits(h.visits), bookmarked: !!mark, text, named };
@@ -107,7 +130,9 @@ function builderFor(history: readonly HistoryRow[], bookmarks: readonly Bookmark
   let byBookmarks = builders.get(history);
   if (!byBookmarks) builders.set(history, (byBookmarks = new WeakMap()));
   let b = byBookmarks.get(bookmarks);
-  if (!b) byBookmarks.set(bookmarks, (b = { base: baseFor(bookmarks), history, list: [], byKey: new Map(), byDocument: new Map(), historyCursor: 0, bookmarkCursor: 0, pool: null }));
+  if (!b || b.historyLength !== history.length || b.bookmarksLength !== bookmarks.length) {
+    byBookmarks.set(bookmarks, (b = { base: baseFor(bookmarks), history, historyLength: history.length, bookmarksLength: bookmarks.length, list: [], byKey: new Map(), byDocument: new Map(), historyCursor: 0, bookmarkCursor: 0, pool: null }));
+  }
   return b;
 }
 
@@ -132,23 +157,24 @@ export function prepareSuggestions(source: SuggestionSource, deadline: number): 
   return advance(b, bookmarks, deadline);
 }
 
-const exactIndexes = new WeakMap<readonly { url: string }[], Map<string, { url: string }>>();
+const exactIndexes = new WeakMap<readonly { url: string }[], { length: number; index: Map<string, { url: string }> }>();
 
 function exactRows<Row extends { url: string }>(rows: readonly Row[]): Map<string, Row> {
-  let index = exactIndexes.get(rows) as Map<string, Row> | undefined;
-  if (!index) {
-    index = new Map();
+  let entry = exactIndexes.get(rows);
+  if (!entry || entry.length !== rows.length) {
+    const index = new Map<string, Row>();
     for (const row of rows) {
-      const key = withRootSlash(row.url);
+      const key = rootSlashed(row.url);
       if (!index.has(key)) index.set(key, row);
     }
-    exactIndexes.set(rows, index);
+    entry = { length: rows.length, index };
+    exactIndexes.set(rows, entry);
   }
-  return index;
+  return entry.index as Map<string, Row>;
 }
 
-export const savedVisit = (history: readonly HistoryRow[], url: string): HistoryRow | undefined => exactRows(history).get(withRootSlash(url));
-export const savedBookmark = (bookmarks: readonly BookmarkRow[], url: string): BookmarkRow | undefined => exactRows(bookmarks).get(withRootSlash(url));
+export const savedVisit = (history: readonly HistoryRow[], url: string): HistoryRow | undefined => exactRows(history).get(rootSlashed(url));
+export const savedBookmark = (bookmarks: readonly BookmarkRow[], url: string): BookmarkRow | undefined => exactRows(bookmarks).get(rootSlashed(url));
 
 export type OpenMark = Record<string, never>;
 export type TabsOver = { pool: Pool; currentTabId: string | undefined; rows: TabRow[]; tabIds: Map<string, string>; extra: Candidate[]; renamed: Set<string>; mark: OpenMark };
