@@ -292,10 +292,11 @@ std::string Signature(const std::string& data_directory) {
 }
 
 WatchStart StartWatch(const std::string& data_directory, const Hook& arm, const Hook& between) {
-  WatchStart start{Signature(data_directory), false};
+  const std::string before = Signature(data_directory);
   if (between) between();
   if (arm) arm();
-  start.moved = Signature(data_directory) != start.signature;
+  WatchStart start{Signature(data_directory), false};
+  start.moved = start.signature != before;
   return start;
 }
 
