@@ -3,7 +3,8 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "typecheck": "tsrs -p ."
+    "typecheck": "tsrs -p .",
+    "test": "node --experimental-strip-types --no-warnings --test src/state/telemetry/countFor.test.mjs"
   },
   "dependencies": {
     "@ardia/core": "workspace:*",
