@@ -288,11 +288,11 @@ impl Held {
 #[cfg(unix)]
 impl Drop for Held {
     fn drop(&mut self) {
-        if self.locked {
-            if let Some(lock) = &self.lock {
-                unsafe {
-                    libc::flock(lock.as_raw_fd(), libc::LOCK_UN);
-                }
+        if self.locked
+            && let Some(lock) = &self.lock
+        {
+            unsafe {
+                libc::flock(lock.as_raw_fd(), libc::LOCK_UN);
             }
         }
     }
