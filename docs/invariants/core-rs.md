@@ -144,3 +144,14 @@ Cause: the account file's error is discarded with `.and_then(Result::ok)`. When 
 | A link inside an HTML comment is never imported | src/html.rs `Scanner::next_tag` (comment skip) | unit + mutation-checked (removing the comment rule imports the hidden link, fails 1 test) | `a_link_inside_a_comment_is_never_imported` |
 
 Note: termination is checked on 400 seeded inputs, not proven for all inputs. A test generator bug (an index past the byte set) was found and fixed during this work; it was in the test, not the parser.
+
+## ardia-import-core: WebKit timestamps (from_webkit)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| A timestamp at or before the Unix epoch is refused (None) | packages/core-rs/crates/ardia-import-core/src/chromium_bookmarks.rs `from_webkit` | unit over 0, 1, epoch-1, epoch | tests/invariants_webkit_time.rs `a_timestamp_at_or_before_the_unix_epoch_is_refused` |
+| A known instant converts to the exact Unix milliseconds (1 s -> 1000 ms, 1 day -> 86400000 ms) | same | unit + mutation-checked (dropping the epoch offset fails 3 tests) | `a_known_instant_converts_to_the_exact_unix_milliseconds` |
+| A timestamp after the epoch is never negative | same | seeded (500 values) | `a_timestamp_after_the_epoch_is_never_negative` |
+| A non-numeric timestamp is refused | same | unit over 6 strings | `a_non_numeric_timestamp_is_refused` |
+
+Note: these are sampled checks, not proofs over all i64. The offset constant is the WebKit-to-Unix difference, checked against the known instant, not against an external reference.
