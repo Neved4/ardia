@@ -134,7 +134,7 @@ test("a scroll report does not use a scrollTop the page forged on the scrolling 
   );
   await page.evaluate(() => window.scrollTo(0, 1000));
   await page.waitForFunction(() => window.scrollY > 0);
-  await new Promise((resolve) => setTimeout(resolve, 500));
+  assert.ok(await waitFor(() => page.evaluate(() => window.scrollY > 0)), "the page did not scroll");
   const tops = sent.filter(([kind, data]) => kind === "scroll" && data.state === "top");
   assert.deepEqual(tops, [], "the report said the page was at the top while it was scrolled down");
 });
