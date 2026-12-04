@@ -3,13 +3,24 @@
 // bundled with esbuild and those modules are stubbed. Missing named exports are
 // discovered from the bundler's errors and added to the stubs until it builds.
 import { spawnSync } from "node:child_process";
+import { cpSync, existsSync } from "node:fs";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
+// The test-native expo module maps native module names to the test implementations, so the
+// bundle uses it for expo-modules-core and routes @ardia/shell through it.
+const TEST_EXPO = fileURLToPath(new URL("../src/test-native/expo.ts", import.meta.url));
 const STUB = /^@ardia\/(shell|ardiacore)(\/.*)?$|^(expo|expo-.*|react-native|react-native-macos)(\/.*)?$/;
 const MISSING = /No matching export in "stub:([^"]+)" for import "([^"]+)"/;
 const dir = mkdtempSync(join(tmpdir(), "ardia-bundled-"));
+
+// Tests may read fixture files relative to their own URL; copy each entry's sibling fixtures/ next to the bundle.
+function copyFixtures(entry) {
+  const src = join(resolve(entry), "..", "fixtures");
+  if (existsSync(src)) cpSync(src, join(dir, "fixtures"), { recursive: true });
+}
 
 async function bundle(entry) {
   const { build } = await import("esbuild");
@@ -18,12 +29,14 @@ async function bundle(entry) {
     const plugin = {
       name: "native-stubs",
       setup(b) {
-        b.onResolve({ filter: STUB }, (a) => ({ path: a.path, namespace: "stub" }));
+        b.onResolve({ filter: /.*/ }, (a) => (a.path === TEST_EXPO ? { path: TEST_EXPO } : undefined));
+      b.onResolve({ filter: /^expo-modules-core$/ }, () => ({ path: TEST_EXPO }));
+      b.onResolve({ filter: STUB }, (a) => ({ path: a.path, namespace: "stub" }));
         b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => {
           const exports = [...(names.get(a.path) ?? [])].map((n) => `export const ${n} = P;`).join("\n");
           if (a.path === "@ardia/shell") {
             const extra = [...(names.get(a.path) ?? [])].filter((n) => n !== "nativeModule").map((n) => `export const ${n} = () => undefined;`).join("\n");
-            return { contents: `export const nativeModule = (name) => globalThis.acTestNativeModules?.[name] ?? new Proxy(function () {}, { get: () => () => undefined, apply: () => undefined });\nexport default {};\n${extra}`, loader: "js" };
+            return { contents: `import { requireNativeModule } from ${JSON.stringify(TEST_EXPO)};\nexport const nativeModule = (name) => requireNativeModule(name);\nexport default {};\n${extra}`, loader: "js" };
           }
           const contents = `const P = new Proxy(function () {}, { get: () => P, apply: () => P, construct: () => P });\nexport default P;\n${exports}`;
           return { contents, loader: "js" };
@@ -66,6 +79,7 @@ async function bundle(entry) {
 const entries = process.argv.slice(2).map((f) => resolve(f));
 let failed = false;
 for (const entry of entries) {
+  copyFixtures(entry);
   const out = await bundle(entry);
   const run = spawnSync(process.execPath, ["--no-warnings", "--test", "--test-timeout=1800000", out], { stdio: "inherit" });
   if (run.status !== 0) failed = true;
