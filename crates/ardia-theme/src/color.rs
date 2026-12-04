@@ -675,4 +675,21 @@ mod tests {
             prop_assert_eq!(RgbaColor::parse(&c.to_hex()).map(RgbaColor::to_u32), Some(v));
         }
     }
+    #[test]
+    fn every_byte_of_every_channel_round_trips_through_rgba8_and_css() {
+        for value in 0..=255u8 {
+            for position in 0..4 {
+                let mut bytes = [0x37u8, 0x9B, 0xE0, 0x80];
+                bytes[position] = value;
+                let color = RgbaColor::from(bytes);
+                assert_eq!(color.to_u8(), bytes, "{bytes:?}");
+                let css = color.to_css();
+                assert_eq!(
+                    RgbaColor::parse(&css).map(RgbaColor::to_u8),
+                    Some(bytes),
+                    "{css}"
+                );
+            }
+        }
+    }
 }

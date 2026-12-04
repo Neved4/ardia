@@ -582,4 +582,39 @@ mod tests {
         assert_eq!(themed, (16.8, 14.4, 21.0));
         assert_eq!(TypeSize::Body.points(), 13.0);
     }
+    #[test]
+    #[ignore = "counterexample; repro: CARGO_TARGET_DIR=/tmp/ardia-inv.lAiZxo/target/profile-theme scripts/agent/run --as profile-theme -- cargo test -p ardia-theme theme_look::tests::counterexample_a_scaled_size_can_leave_its_declared_range -- --ignored --exact"]
+    fn counterexample_a_scaled_size_can_leave_its_declared_range() {
+        let (look, problems) = parsed(json!({"type": {"scale": 1.3, "sizes": {"body": 19}}}));
+        assert!(problems.is_empty(), "{problems:?}");
+        let look = look.expect("a look");
+        assert!(
+            look.sizes[4] <= 21.0,
+            "body resolves to {} but its declared range is 10 to 21",
+            look.sizes[4]
+        );
+    }
+
+    #[test]
+    #[ignore = "counterexample; repro: CARGO_TARGET_DIR=/tmp/ardia-inv.lAiZxo/target/profile-theme scripts/agent/run --as profile-theme -- cargo test -p ardia-theme theme_look::tests::counterexample_metric_rules_are_checked_after_f32_rounding -- --ignored --exact"]
+    fn counterexample_metric_rules_are_checked_after_f32_rounding() {
+        let (_, problems) = parsed(json!({"metrics": {"rowGap": 12.00000001}}));
+        assert!(
+            !problems.is_empty(),
+            "rowGap 12.00000001 is above its maximum of 12 but was accepted"
+        );
+    }
+
+    #[test]
+    #[ignore = "counterexample; repro: CARGO_TARGET_DIR=/tmp/ardia-inv.lAiZxo/target/profile-theme scripts/agent/run --as profile-theme -- cargo test -p ardia-theme theme_look::tests::counterexample_a_thread_look_is_seen_by_every_reader -- --ignored --exact"]
+    fn counterexample_a_thread_look_is_seen_by_every_reader() {
+        let (look, _) = parsed(json!({
+            "type": {"sizes": {"body": 20}},
+            "metrics": {"radius": {"row": 6}}
+        }));
+        set_thread_look(Some(look));
+        assert_eq!(themed_points(TypeSize::Body), Some(20.0));
+        assert_eq!(themed_radius("row"), Some(6.0));
+        set_thread_look(None);
+    }
 }
