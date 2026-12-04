@@ -110,3 +110,15 @@ The broker's host crate builds on macOS; its `jail` crate is Linux-only (`#![cfg
 | Each exit keeps its documented number (a supervisor reads these) | src/exit.rs `code` | pinned + mutation-checked (changing Stack from 73 to 79 fails 1 test; a round-trip-only check did not catch it) | `each_exit_keeps_its_documented_number` |
 
 Note: a round-trip check alone cannot detect a renumbering that stays self-consistent. The pinned-number test is what catches that. A first mutation (duplicate discriminant) did not compile and was not a valid test.
+
+## packages/plugin-broker (host governor, timing-free)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| A fresh governor reports no reason | packages/plugin-broker/crates/host/src/governor.rs `reason` | unit (serialized: TERMINATE is process-wide) | packages/plugin-broker/crates/host/tests/invariants_governor.rs `a_fresh_governor_reports_no_reason` |
+| An exhausted heap reports OutOfMemory | src/governor.rs `reason` | unit | `an_exhausted_heap_reports_out_of_memory` |
+| A stop request reports Normal | src/governor.rs `reason` | unit | `a_stop_request_reports_normal` |
+| Arming the stop deadline twice does not extend the grace | src/governor.rs `arm_stop_deadline`, `stop_deadline_in` | unit | `arming_the_stop_deadline_twice_does_not_extend_the_grace` |
+| The first reason sticks even if a later one applies | src/governor.rs `reason` | unit. NOT mutation-checked: removing the first-reason guard still passes, because the test never triggers a later stop on the same governor in a way that changes the outcome | `the_first_reason_sticks_even_if_a_later_one_applies` |
+
+Gap: the sticky-reason row is the weakest. Its test does not distinguish the guarded and unguarded code, so it should not be read as proving the first reason wins. The CPU-budget behaviour in governor.rs is covered by the module's own timing tests, which were not rerun or mutation-checked here.
