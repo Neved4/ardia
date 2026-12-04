@@ -34,7 +34,7 @@ export function scaledAssetModule(asset: ScaledAsset) {
   ].join("\n");
 }
 
-export function scaledSiblingBase(file: string) {
+function scaledSiblingBase(file: string) {
   const posix = normalizePath(file);
   return SCALED_PNG.test(posix) ? posix.replace(SCALED_PNG, ".png") : null;
 }
