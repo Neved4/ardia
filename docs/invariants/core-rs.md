@@ -122,3 +122,15 @@ Note: as with the Linux manifest, the key pair is generated from a fixed seed. T
 | A missing or oversized file is refused without parsing | same | unit | `a_missing_or_oversized_file_is_refused_without_parsing` |
 
 Note: the limits used are small custom values (5 nodes, 4096 bytes) so the checks run fast. The default production limits are not exercised by these tests. Folder-depth enforcement is not covered by this file.
+
+## ardia-import-core: Chromium bookmark parser (local and account JSON)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| An oversized local file is refused as TooLarge | packages/core-rs/crates/ardia-import-core/src/chromium_bookmarks.rs `ProfileFile::readable`, `chromium_bookmarks_with` | unit + mutation-checked (treating an oversized local file as empty fails 1 test) | tests/invariants_chromium_limits.rs `an_oversized_local_or_account_file_is_refused_as_too_large` (local-file half) |
+| Two missing files are NotFound | src/chromium_bookmarks.rs `chromium_bookmarks_with` | unit | `two_missing_files_are_not_found` |
+| Links kept across both files never exceed max_nodes (shared count) | src/chromium_bookmarks.rs `node` | seeded (counts 1, 4, 5, 6, 30 per file) | `links_kept_across_both_files_never_exceed_the_node_limit` |
+| Nesting deeper than max_folder_depth is cut without an error | src/chromium_bookmarks.rs `node` | unit (20 levels, limit 3) | `nesting_deeper_than_the_folder_limit_is_cut_without_an_error` |
+| COUNTEREXAMPLE: an oversized account file alone, with no local file, is refused as TooLarge | src/chromium_bookmarks.rs `chromium_bookmarks_with` (`.and_then(Result::ok)` drops the account error) | counterexample (ignored). `chromium_bookmarks_with(Missing, Oversized)` returns Ok with no bookmarks. Repro: `cargo test -p ardia-import-core --test invariants_chromium_limits -- --ignored` | `an_oversized_account_file_alone_is_refused_as_too_large` (#[ignore]) |
+
+Cause: the account file's error is discarded with `.and_then(Result::ok)`. When the local file is missing, the function returns success with no bookmarks rather than reporting the oversized account file. The impact is that a too-large account file is silently skipped. Not fixed, per scope.
