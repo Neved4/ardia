@@ -30,6 +30,7 @@ gpui_macos = { workspace = true, features = ["font-kit"] }
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFCGTypes"] }
 
 [dev-dependencies]
+proptest = "1"
 ardia-theme = { workspace = true, features = ["test-hooks"] }
 gpui = { workspace = true, features = ["test-support"] }
 

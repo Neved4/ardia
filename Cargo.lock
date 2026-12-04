@@ -514,6 +514,7 @@ dependencies = [
  "log",
  "objc2-core-foundation",
  "parking_lot",
+ "proptest",
  "serde",
  "serde_json",
  "smallvec",

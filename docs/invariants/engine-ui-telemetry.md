@@ -1,6 +1,8 @@
 # Invariants: ardia-engine, ardia-ui, ardia-telemetry
 
-Status: partial. ardia-telemetry and the pending-reply part of ardia-engine are covered. The FFI boundary in ardia-engine (abi.rs, events.rs, bridge_event.rs) and all of ardia-ui are not yet mined.
+Status: partial. ardia-telemetry, the pending-reply part of ardia-engine, and ardia-ui scale helpers are covered. The FFI boundary in ardia-engine (abi.rs, events.rs, bridge_event.rs) and the rest of ardia-ui are not yet mined.
+
+Engine: the published prebuilt for key 95193fbdf9dc (release engine-95193fbdf9dc on ardia-browser/ardia) was downloaded and its SHA-256 verified against the published .sha256. Its Chromium Framework.framework is extracted under engine-cache/ and is available for `scripts/build-gpui-macos.sh --framework`. The scale tests do not need it.
 
 Verification: proptest and unit tests (not proofs). Mutation checks are reported per row.
 
@@ -21,3 +23,12 @@ Verification: proptest and unit tests (not proofs). Mutation checks are reported
 | Raw completion status maps 0 to Ok, 2 to Cancelled, every other value to Error | crates/ardia-engine/src/reply.rs `CompletionStatus::from_raw` | proved-exhaustive over -1000..=1000 (not all i32) | tests/invariants_reply.rs `every_raw_status_maps_to_a_known_status_and_only_0_and_2_are_special` |
 | A completion is delivered once; a second completion or cancel is refused | src/reply.rs `complete_with` | unit + proptest (500 cases). Mutation check inconclusive: the mutation that re-delivers was not observable, so this is not mutation-checked | `a_completion_is_delivered_once_and_a_second_is_refused`, `ids_are_unique_and_each_completes_exactly_once` |
 | A withdrawn id is never delivered | src/reply.rs `withdraw` | unit | `withdrawn_ids_are_never_delivered` |
+
+## ardia-ui (scale)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| sanitize always returns a finite value inside the settings range (0.8..=1.5) and maps non-finite input to 1.0 | crates/ardia-ui/src/scale.rs `sanitize` | proptest (4000 cases) + unit | tests/invariants_scale.rs `sanitized_scale_is_always_finite_and_in_range`, `a_non_finite_scale_falls_back_to_one` |
+| sanitize leaves in-range values unchanged | src/scale.rs `sanitize` | proptest (4000 cases) | `sanitize_leaves_in_range_values_alone` |
+| snap_to_device returns a finite value within one device pixel of the input | src/scale.rs `snap_to_device` | proptest (4000 cases) | `snap_returns_a_finite_value_near_the_input` |
+| snap_to_device returns the input unchanged for a non-finite or non-positive device scale | src/scale.rs `snap_to_device` | unit | `a_non_finite_or_non_positive_device_leaves_points_unchanged` |
