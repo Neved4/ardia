@@ -21,6 +21,7 @@ async function bundle(entry) {
         b.onResolve({ filter: STUB }, (a) => ({ path: a.path, namespace: "stub" }));
         b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => {
           const exports = [...(names.get(a.path) ?? [])].map((n) => `export const ${n} = P;`).join("\n");
+          if (a.path === "@ardia/shell") return { contents: `export const nativeModule = (name) => globalThis.acTestNativeModules?.[name] ?? new Proxy(function () {}, { get: () => () => undefined, apply: () => undefined });\nexport default {};`, loader: "js" };
           const contents = `const P = new Proxy(function () {}, { get: () => P, apply: () => P, construct: () => P });\nexport default P;\n${exports}`;
           return { contents, loader: "js" };
         });
