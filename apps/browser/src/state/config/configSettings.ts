@@ -137,18 +137,3 @@ export function checkedSettings(label: string, given: Record<string, unknown>, s
   return { values, problems };
 }
 
-export function readConfig(text: string, settings: Settings, profileOrder: readonly string[] = []): ConfigRead {
-  const parsed = parsedConfig(text);
-  if ("problem" in parsed) return { patch: {}, theme: undefined, problems: [parsed.problem] };
-  const { values, theme, problems } = requested(parsed.doc, settings, profileOrder);
-  const patch: Partial<Record<SettingKey, unknown>> = {};
-  for (const [key, value] of Object.entries(values) as [SettingKey, unknown][]) if (!sameValue(value, settings[key])) patch[key] = value;
-  return { patch: patch as Partial<Settings>, theme, problems };
-}
-
-export function launchRestoreSession(text: string, settings: Settings): boolean | undefined {
-  const parsed = parsedConfig(text);
-  if ("problem" in parsed) return undefined;
-  const value = requested(parsed.doc, settings).values.restoreSession;
-  return typeof value === "boolean" ? value : undefined;
-}

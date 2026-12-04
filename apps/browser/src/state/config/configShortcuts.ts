@@ -31,11 +31,6 @@ const MODIFIER_GLYPHS = new Set(Object.values(MODIFIER_WORDS));
 const FUNCTION_KEY = /^F([1-9]|1\d|20)$/;
 const WORD_FORM = /^((?:[a-z]+\+)*)(.+)$/i;
 
-export const SHORTCUT_FORMAT =
-  "One shortcut: modifiers cmd, opt (option, alt), ctrl (control), shift or fn joined by +, then one key " +
-  "(a character, f1–f20, space, tab, return, escape, delete, up, down, left, right, home, end, pageup, pagedown), " +
-  'as in "cmd+shift+t"; or in glyphs, as in "⇧⌘T". "" unbinds the command.';
-
 function wordGlyphs(text: string): string | null {
   const m = WORD_FORM.exec(text);
   if (!m || !m[1]) return null;
@@ -51,7 +46,7 @@ function keyGlyph(word: string): string | null {
   return /^f\d{1,2}$/.test(lower) ? lower.toUpperCase() : null;
 }
 
-export function parseConfigShortcut(text: string): Shortcut | null {
+function parseConfigShortcut(text: string): Shortcut | null {
   const trimmed = text.trim();
   if (!trimmed) return null;
   const glyphs = wordGlyphs(trimmed) ?? keyGlyph(trimmed) ?? trimmed;
@@ -75,12 +70,12 @@ function titleOf(id: string): string {
   return (variant ? spec?.variants?.[variant]?.title : spec?.title) ?? id;
 }
 
-export function shortcutCatalog(): ReadonlyMap<string, CommandEntry> {
+function shortcutCatalog(): ReadonlyMap<string, CommandEntry> {
   catalog ??= new Map(staticShortcutSources().map((source) => [source.id, { title: titleOf(source.id), defaults: source.keys }]));
   return catalog;
 }
 
-export const PER_PROFILE_SHORTCUT_PATTERN = "^(?:switchProfile|newLittleArdia):[A-Za-z0-9_-]{1,64}$";
+const PER_PROFILE_SHORTCUT_PATTERN = "^(?:switchProfile|newLittleArdia):[A-Za-z0-9_-]{1,64}$";
 const PER_PROFILE_SHORTCUT = new RegExp(PER_PROFILE_SHORTCUT_PATTERN);
 
 export type ShortcutProfiles = { order: readonly string[]; mustExist: boolean };
@@ -94,7 +89,7 @@ function perProfileEntry(id: string, profiles: ShortcutProfiles): CommandEntry |
   return { title: titleOf(command), defaults };
 }
 
-export const shortcutDescription = (entry: CommandEntry): string =>
+const shortcutDescription = (entry: CommandEntry): string =>
   entry.defaults.length ? `${entry.title} (default ${entry.defaults.map(formatShortcut).join(", ")})` : `${entry.title} (no default)`;
 
 type ShortcutsResult = { overrides: Record<string, string[]>; problems: string[] };
