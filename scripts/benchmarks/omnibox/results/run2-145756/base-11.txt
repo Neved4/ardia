@@ -1,0 +1,7 @@
+typing phrase (19 keystrokes)      5.6033 ms
+single query 'react' (5k hist)     0.0716 ms
+single query 'bm4' (bookmarks)     0.0266 ms
+matchActions 800 actions           0.1175 ms
+fuzzyScore x 5000                  2.5786 ms
+fixupUrl x 2000                    1.5848 ms
+resolveInput x 2000                0.6596 ms

@@ -1,0 +1,168 @@
+base|fixupUrl x 2000|1.6954
+base|fixupUrl x 2000|1.5878
+base|fixupUrl x 2000|1.5381
+base|fixupUrl x 2000|1.6120
+base|fixupUrl x 2000|1.5153
+base|fixupUrl x 2000|1.5453
+base|fixupUrl x 2000|1.5857
+base|fixupUrl x 2000|1.5138
+base|fixupUrl x 2000|1.6112
+base|fixupUrl x 2000|1.6150
+base|fixupUrl x 2000|1.5848
+base|fixupUrl x 2000|1.6106
+base|fuzzyScore x 5000|3.5166
+base|fuzzyScore x 5000|2.7496
+base|fuzzyScore x 5000|2.6126
+base|fuzzyScore x 5000|2.5455
+base|fuzzyScore x 5000|2.5332
+base|fuzzyScore x 5000|2.5395
+base|fuzzyScore x 5000|2.7775
+base|fuzzyScore x 5000|2.5239
+base|fuzzyScore x 5000|2.5649
+base|fuzzyScore x 5000|2.5649
+base|fuzzyScore x 5000|2.5786
+base|fuzzyScore x 5000|2.4882
+base|matchActions 800 actions|0.1401
+base|matchActions 800 actions|0.1342
+base|matchActions 800 actions|0.1288
+base|matchActions 800 actions|0.1163
+base|matchActions 800 actions|0.1164
+base|matchActions 800 actions|0.1400
+base|matchActions 800 actions|0.1077
+base|matchActions 800 actions|0.1030
+base|matchActions 800 actions|0.1323
+base|matchActions 800 actions|0.1133
+base|matchActions 800 actions|0.1175
+base|matchActions 800 actions|0.1056
+base|resolveInput x 2000|0.7286
+base|resolveInput x 2000|0.7078
+base|resolveInput x 2000|0.6817
+base|resolveInput x 2000|0.6957
+base|resolveInput x 2000|0.6761
+base|resolveInput x 2000|0.6559
+base|resolveInput x 2000|0.6869
+base|resolveInput x 2000|0.6764
+base|resolveInput x 2000|0.6863
+base|resolveInput x 2000|0.6943
+base|resolveInput x 2000|0.6596
+base|resolveInput x 2000|0.7007
+base|single query 'bm4' (bookmarks)|0.0368
+base|single query 'bm4' (bookmarks)|0.0711
+base|single query 'bm4' (bookmarks)|0.0439
+base|single query 'bm4' (bookmarks)|0.0443
+base|single query 'bm4' (bookmarks)|0.0368
+base|single query 'bm4' (bookmarks)|0.0319
+base|single query 'bm4' (bookmarks)|0.0340
+base|single query 'bm4' (bookmarks)|0.0336
+base|single query 'bm4' (bookmarks)|0.0314
+base|single query 'bm4' (bookmarks)|0.0374
+base|single query 'bm4' (bookmarks)|0.0266
+base|single query 'bm4' (bookmarks)|0.0299
+base|single query 'react' (5k hist)|0.0748
+base|single query 'react' (5k hist)|0.1656
+base|single query 'react' (5k hist)|0.0740
+base|single query 'react' (5k hist)|0.0765
+base|single query 'react' (5k hist)|0.0682
+base|single query 'react' (5k hist)|0.0722
+base|single query 'react' (5k hist)|0.0733
+base|single query 'react' (5k hist)|0.0706
+base|single query 'react' (5k hist)|0.0719
+base|single query 'react' (5k hist)|0.0757
+base|single query 'react' (5k hist)|0.0716
+base|single query 'react' (5k hist)|0.0678
+base|typing phrase (19 keystrokes)|5.5730
+base|typing phrase (19 keystrokes)|6.3394
+base|typing phrase (19 keystrokes)|5.8085
+base|typing phrase (19 keystrokes)|6.6627
+base|typing phrase (19 keystrokes)|5.6087
+base|typing phrase (19 keystrokes)|6.2230
+base|typing phrase (19 keystrokes)|6.0753
+base|typing phrase (19 keystrokes)|6.3876
+base|typing phrase (19 keystrokes)|5.7288
+base|typing phrase (19 keystrokes)|5.7332
+base|typing phrase (19 keystrokes)|5.6033
+base|typing phrase (19 keystrokes)|5.2429
+new|fixupUrl x 2000|1.7099
+new|fixupUrl x 2000|1.4666
+new|fixupUrl x 2000|1.4213
+new|fixupUrl x 2000|1.5826
+new|fixupUrl x 2000|1.5637
+new|fixupUrl x 2000|1.3939
+new|fixupUrl x 2000|1.3776
+new|fixupUrl x 2000|1.4320
+new|fixupUrl x 2000|1.9304
+new|fixupUrl x 2000|1.4123
+new|fixupUrl x 2000|1.3721
+new|fixupUrl x 2000|1.3523
+new|fuzzyScore x 5000|1.3405
+new|fuzzyScore x 5000|1.1548
+new|fuzzyScore x 5000|1.0930
+new|fuzzyScore x 5000|1.2401
+new|fuzzyScore x 5000|1.2280
+new|fuzzyScore x 5000|1.0468
+new|fuzzyScore x 5000|1.1322
+new|fuzzyScore x 5000|1.0371
+new|fuzzyScore x 5000|1.1298
+new|fuzzyScore x 5000|1.0310
+new|fuzzyScore x 5000|1.0619
+new|fuzzyScore x 5000|1.0233
+new|matchActions 800 actions|0.1680
+new|matchActions 800 actions|0.1496
+new|matchActions 800 actions|0.1728
+new|matchActions 800 actions|0.1363
+new|matchActions 800 actions|0.1469
+new|matchActions 800 actions|0.1251
+new|matchActions 800 actions|0.1921
+new|matchActions 800 actions|0.1259
+new|matchActions 800 actions|0.1417
+new|matchActions 800 actions|0.1245
+new|matchActions 800 actions|0.1239
+new|matchActions 800 actions|0.1229
+new|resolveInput x 2000|0.6709
+new|resolveInput x 2000|0.6272
+new|resolveInput x 2000|0.6329
+new|resolveInput x 2000|0.6285
+new|resolveInput x 2000|0.6257
+new|resolveInput x 2000|0.6560
+new|resolveInput x 2000|0.5790
+new|resolveInput x 2000|0.5837
+new|resolveInput x 2000|0.6105
+new|resolveInput x 2000|0.5814
+new|resolveInput x 2000|0.5800
+new|resolveInput x 2000|0.5763
+new|single query 'bm4' (bookmarks)|0.0454
+new|single query 'bm4' (bookmarks)|0.0332
+new|single query 'bm4' (bookmarks)|0.0522
+new|single query 'bm4' (bookmarks)|0.0364
+new|single query 'bm4' (bookmarks)|0.0327
+new|single query 'bm4' (bookmarks)|0.0372
+new|single query 'bm4' (bookmarks)|0.0333
+new|single query 'bm4' (bookmarks)|0.0345
+new|single query 'bm4' (bookmarks)|0.0348
+new|single query 'bm4' (bookmarks)|0.0347
+new|single query 'bm4' (bookmarks)|0.0325
+new|single query 'bm4' (bookmarks)|0.0359
+new|single query 'react' (5k hist)|0.0984
+new|single query 'react' (5k hist)|0.0746
+new|single query 'react' (5k hist)|0.0838
+new|single query 'react' (5k hist)|0.0763
+new|single query 'react' (5k hist)|0.0792
+new|single query 'react' (5k hist)|0.0774
+new|single query 'react' (5k hist)|0.0756
+new|single query 'react' (5k hist)|0.0707
+new|single query 'react' (5k hist)|0.0891
+new|single query 'react' (5k hist)|0.0807
+new|single query 'react' (5k hist)|0.0712
+new|single query 'react' (5k hist)|0.0827
+new|typing phrase (19 keystrokes)|6.1126
+new|typing phrase (19 keystrokes)|6.1878
+new|typing phrase (19 keystrokes)|5.9353
+new|typing phrase (19 keystrokes)|6.7683
+new|typing phrase (19 keystrokes)|6.0371
+new|typing phrase (19 keystrokes)|5.6983
+new|typing phrase (19 keystrokes)|5.7457
+new|typing phrase (19 keystrokes)|5.4403
+new|typing phrase (19 keystrokes)|6.1306
+new|typing phrase (19 keystrokes)|5.7163
+new|typing phrase (19 keystrokes)|5.3937
+new|typing phrase (19 keystrokes)|6.4216
