@@ -62,7 +62,7 @@ function unfilter(raw, width, height, channels) {
   return rows;
 }
 
-export function pngAlpha(file) {
+function pngAlpha(file) {
   const bytes = readFileSync(file);
   const { width, height } = pngSize(file);
   const [depth, color, , , interlace] = bytes.subarray(24, 29);
