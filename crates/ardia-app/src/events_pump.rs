@@ -822,6 +822,7 @@ impl AppCoordinator {
                 }
                 self.invalidate_resize_acks_after_overflow(resync);
                 self.hidden_reconcile();
+                self.reread_engine_state();
                 self.post(|coordinator| {
                     crate::control_ops::devtools::reconcile(coordinator);
                     coordinator.reconcile_control_status();
@@ -3103,6 +3104,12 @@ impl AppCoordinator {
                 }
             }
         }
+    }
+
+    pub(crate) fn reread_engine_state(&self) {
+        self.reread_engine_history();
+        self.reread_bookmarks_where(|_| true);
+        self.extensions_changed();
     }
 
     pub(crate) fn resync(&self) {
