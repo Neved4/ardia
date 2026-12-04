@@ -242,7 +242,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | PR #2942 (141790aba) | ? | feat(engines): carry a site's sign-in between Chromium and WebKit | no | unreviewed |
 | PR #2944 (f1f07177c) | ? | History: a page's title stays findable in the command bar after Sync brings in another Mac's visits | no | unreviewed |
 | PR #2954 (5c887aeb5) | ? | Tab strip: favicon tabs keep their titles when there's room, and a group keeps a tab | no | unreviewed |
-| PR #2970 (85da62788) | ? | React Native macOS: frames follow the window's own screen at its rate (100 Hz on a 100 Hz external display) | no | unreviewed |
+| PR #2970 (85da62788) | ? | React Native macOS: frames follow the window's own screen at its rate (100 Hz on a 100 Hz external display) | no | skipped-needs-probe (from results/patches_rows.md) |
 | PR #2991 (a8d4700bc) | ? | Sidebar: tab titles keep their descenders at Large and Larger text | no | unreviewed |
 | PR #3001 (77789bce3) | ? | Perf bench: the seed's other tabs load from [::1], so launch favicon counts stop racing | no | unreviewed |
 | PR #3004 (a66a0c9e0) | ? | Sidebar: a live folder's icon and title line up with a normal folder's | no | unreviewed |
@@ -336,7 +336,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | PR #3500 (7feacb7d8) | ? | Content blocker: clean up saved filter lines Hide Element could not have written | no | unreviewed |
 | PR #3502 (2a4c7278e) | ? | Search: rebuild custom search engines from their declared fields | no | unreviewed |
 | PR #3504 (0c19f1ce0) | ? | Plugins: every tab and group operation uses the plugin URL rules | no | unreviewed |
-| PR #3510 (1bd0e874e) | ? | Hover: the highlight follows a moving pointer while a list scrolls, and never lands on a part the list hides | no | unreviewed |
+| PR #3510 (1bd0e874e) | ? | Hover: the highlight follows a moving pointer while a list scrolls, and never lands on a part the list hides | no | skipped-needs-probe (from results/patches_rows.md) |
 | PR #3515 (36f0fa0df) | ? | Settings: show content faster and avoid blank window on open | no | unreviewed |
 | PR #3517 (48b84ee18) | ? | Hide Element: start and confirm picks only through the browser | no | unreviewed |
 | PR #3523 (58f6a81f4) | ? | Settings: check a settings write before anything is derived from it | no | unreviewed |
@@ -360,7 +360,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | PR #3651 (f57a7d732) | ? | main CI: engine-key ignores Python bytecode, one repo name, fresh meadow posters, test_cast reads copies.tsv | no | unreviewed |
 | PR #3668 (207150ada) | ? | Security policy: how to report a vulnerability privately, what's supported and in scope | no | unreviewed |
 | PR #3670 (d3b8f8ff9) | ? | Report a Problem: Windows reports send, and Try Again starts over when the files changed | no | unreviewed |
-| PR #3673 (65234fa4b) | ? | Command bar: ⌘Z after the bar closed no longer crashes (0.2.47) | no | unreviewed |
+| PR #3673 (65234fa4b) | ? | Command bar: ⌘Z after the bar closed no longer crashes (0.2.47) | no | skipped-needs-probe (from results/patches_rows.md) |
 | PR #3674 (fe5ba6cba) | ? | The ardia command fully controls the browser, and the engine stops deleting tabs under live CLI sessions | no | unreviewed |
 | PR #3675 (277bf39f2) | ? | Launch telemetry: cold_nth and version_age, so a two-day-old version stops reading 50% slower (#3650) | no | unreviewed |
 | PR #3687 (93fa7607e) | ? | Dashboard: Mac crash and freeze frames read as function names, not raw offsets | no | unreviewed |
@@ -407,7 +407,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | PR #3819 (2b7ca9638) | ? | Conventions: no comments, no bare sleeps and dated skips, checked across the repo | no | unreviewed |
 | PR #3820 (7311a2af6) | ? | Streamline context menus, the menu bar and Settings descriptions | no | unreviewed |
 | PR #3821 (ebf5eaa04) | ? | Session: a damaged session.json is kept aside and restored from a daily backup, never written over | no | unreviewed |
-| PR #3833 (992be52bd) | ? | Secrets stay branded in JS, and telemetry, logs, sync and the socket refuse them | no | unreviewed |
+| PR #3833 (992be52bd) | ? | Secrets stay branded in JS, and telemetry, logs, sync and the socket refuse them | no | skipped-needs-probe (from results/ts_logic_packages.md) |
 | PR #3836 (fa4edba7f) | ? | Settings: settings.set and config.json take the per-profile switchProfile shortcuts settings lists | no | unreviewed |
 | PR #3838 (4b1a3d091) | ? | Plugin sandbox denies by default; archive and import ZIP caps; plugin Swift tests on PRs | no | unreviewed |
 | PR #3844 (b527b5132) | ? | Windows: background tab renderers in efficiency mode, with calls and picture in picture kept at full speed | no | unreviewed |
@@ -476,11 +476,11 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | PR #4180 (b91d4c1d3) | ? | Settings: Manage Extensions opens Profiles at the Extensions section | no | unreviewed |
 | PR #4181 (0057e7724) | ? | Settings › Profiles: the profile picker is the first thing on the page | no | unreviewed |
 | PR #4187 (015beb4d6) | ? | Linux: start new installs in sidebar tabs | no | unreviewed |
-| PR #4188 (0510ab4b2) | ? | Split View: Esc on a new empty pane closes it | no | unreviewed |
+| PR #4188 (0510ab4b2) | ? | Split View: Esc on a new empty pane closes it | no | skipped-needs-probe (from results/patches_rows.md) |
 | PR #4189 (611122cf4) | ? | Main-thread freezes from 0.2.48: engine reply scans, file opens, WebKit cookie scans, intro music; name system freeze frames | no | unreviewed |
-| PR #4190 (929ff8403) | ? | Peek: the card's top-bar buttons take a press while the card is pinched | no | unreviewed |
-| PR #4191 (1522856c9) | ? | Pages keep hover and clicks under faded-out views; hover loss lasting until quit is reported | no | unreviewed |
-| PR #4192 (c9e6e183c) | ? | Light mode: a readable caret and inline completion in every field, and stronger quiet bar glyphs | no | unreviewed |
+| PR #4190 (929ff8403) | ? | Peek: the card's top-bar buttons take a press while the card is pinched | no | skipped-needs-probe (from results/patches_rows.md) |
+| PR #4191 (1522856c9) | ? | Pages keep hover and clicks under faded-out views; hover loss lasting until quit is reported | no | skipped-needs-probe (from results/patches_rows.md) |
+| PR #4192 (c9e6e183c) | ? | Light mode: a readable caret and inline completion in every field, and stronger quiet bar glyphs | no | skipped-needs-probe (from results/patches_rows.md) |
 | PR #4194 (691fc334b) | ? | Clear: a second click closes the tab it kept, as in Arc | no | unreviewed |
 | PR #4195 (2ea13b577) | ? | Peek: ⌘W closes the Peek even while its Find bar is open | no | unreviewed |
 | PR #4196 (9ed6e359d) | ? | Downloads button: its own right-click menu with Clear Downloads | no | unreviewed |
@@ -538,7 +538,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | PR #4357 (ed76c14a2) | ? | Mac WebUI Wave D: full native menu bar, Liquid Glass NSPanel popovers and glass surfaces (#4339) | no | unreviewed |
 | PR #4361 (4a4b7627e) | ? | Phone: hold a past search to delete it, after a Cancel/Delete confirm | no | unreviewed |
 | PR #4367 (fad6f3af2) | ? | Mac WebUI: native trackpad phases for profile swipes and page back/forward | no | unreviewed |
-| PR #4369 (deba4c14c) | ? | Omnibox: fix fast-typing main-thread freezes and search suggestion 429 storms | no | unreviewed |
+| PR #4369 (deba4c14c) | ? | Omnibox: fix fast-typing main-thread freezes and search suggestion 429 storms | no | skipped-needs-probe (from results/patches_rows.md) |
 | PR #4376 (0cfc0eea6) | ? | Picture in Picture: a video PiP stays where it is while a file picker is open | no | unreviewed |
 | PR #4377 (b0512d31a) | ? | Web Liquid Glass: Tahoe-style directional rim, no white slab, no stale backdrop after a swipe | no | unreviewed |
 | PR #4380 (dcfda60bb) | ? | Mac WebUI: Settings closes, Finder launch, native Liquid Glass with native backdrop, Live documents, grain and swipe polish | no | unreviewed |
@@ -570,7 +570,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | PR #4516 (6d1b30697) | ? | History, sidebar stalls and extension toolbars: stop the work that piles up while batches keep coming | no | unreviewed |
 | PR #4517 (3c8b3967d) | ? | Engine crashes: a failed check names its source line and where its task was posted | no | unreviewed |
 | PR #4518 (311a28c83) | ? | WebKit tabs: mouse Back and Forward buttons navigate instead of clicking the page | no | unreviewed |
-| PR #4519 (4a7d5884f) | ? | Command bar: one ↓ moves past held rows; New Tab follows an extension's page | no | unreviewed |
+| PR #4519 (4a7d5884f) | ? | Command bar: one ↓ moves past held rows; New Tab follows an extension's page | no | covered (from results/packages_engine_rest.md) |
 | PR #4520 (f3919fc83) | ? | Sidebar, tiling menu, Playing now card and pinned tabs: four fixes from the 4b batch | no | unreviewed |
 | PR #4521 (c6872fd9a) | ? | Peek and autoplay: Gmail-style links peek from pinned tabs; embedded players ignore the parent's navigating click | no | unreviewed |
 | PR #4524 (87df0a52c) | ? | Extensions survive a move to a new Mac; a missing report uploader is no longer "offline" | no | unreviewed |
@@ -658,21 +658,21 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | PR #5168 (5201a84e3) | ? | GPUI CI: race lab in its own test lane, one cache per Cargo.lock saved by main's pushes | no | unreviewed |
 | PR #5173 (5afa2670c) | ? | Engine seed (Mac): install the Metal toolchain, and save only a built chunk as finished | no | unreviewed |
 | PR #5174 (6f57b5dea) | ? | App icon: the Default icon gets a tinted fill, so macOS Tinted no longer shows a near-black plate | no | unreviewed |
-| PR #5175 (316073f6b) | ? | GPUI: fix profile-swipe lag on large profiles, add a deterministic scale gate | no | unreviewed |
+| PR #5175 (316073f6b) | ? | GPUI: fix profile-swipe lag on large profiles, add a deterministic scale gate | no | skipped-needs-probe (from results/rust_app_core.md) |
 | PR #5176 (70fc4f2b6) | ? | GPUI WebKit: certificate challenges answer on the main thread, trusts are released on every path, the pump closes at quit, extension reads walk by descriptor | no | unreviewed |
 | PR #5179 (9d698d041) | ? | Engine CI: keep the branch overlay at /home/runner/engine-overlay | no | unreviewed |
 | PR #5184 (62ab935a5) | ? | GPUI sync and launch queue: settings commit only themselves and answer when they land, Stop Sync reports what happened, honest queue counts, compaction measures first, old files hold only their owner's key | no | unreviewed |
-| PR #5185 (9667ce6e2) | ? | GPUI sidebar bug bash: page focus, rename typing, Top Apps drops, symbol icons, tab hold timing | no | unreviewed |
+| PR #5185 (9667ce6e2) | ? | GPUI sidebar bug bash: page focus, rename typing, Top Apps drops, symbol icons, tab hold timing | no | skipped-needs-probe (from results/rust_app_core.md) |
 | PR #5187 (bb415b176) | ? | Engine CI (Mac): install zstd before any cache step | no | unreviewed |
 | PR #5191 (7c3ffebbd) | ? | GPUI text fields: AppKit's standard editing keys in every TextInput | no | unreviewed |
 | PR #5195 (ba22daa9b) | ? | Engine CI (Mac): carry the Mac tree as Actions artifacts | no | unreviewed |
 | PR #5199 (efa00bcc2) | ? | GPUI: hourly update checks after an update, stale downloads replaced, and a glowing Update button | no | unreviewed |
-| PR #5205 (6dc168ebb) | ? | GPUI bug bash, settings-media: config.json no longer overrides Settings, Translate button, ⌃Tab note | no | unreviewed |
+| PR #5205 (6dc168ebb) | ? | GPUI bug bash, settings-media: config.json no longer overrides Settings, Translate button, ⌃Tab note | no | skipped-needs-probe (from results/rust_app_core.md) |
 | PR #5207 (71ea180e7) | ? | GPUI: page fullscreen and keyboard focus match the old app | no | unreviewed |
 | PR #5210 (a0c960281) | ? | GPUI: the Top Apps calendar countdown pill uses the old sidebar badge fill | no | unreviewed |
 | PR #5212 (68b653fc3) | ? | GPUI windows: closing a window that holds background pages no longer crashes | no | unreviewed |
 | PR #5213 (da0834656) | ? | GPUI tabs: a reopened tab keeps its Back history at the next launch and the next reopen | no | unreviewed |
-| PR #5214 (63061b5d0) | ? | Delete the React Native Mac app now that GPUI is the Mac app | no | unreviewed |
+| PR #5214 (63061b5d0) | ? | Delete the React Native Mac app now that GPUI is the Mac app | no | skipped-needs-probe (from results/patches_rows.md) |
 | PR #5217 (ac3ce6bb8) | ? | GPUI app icon: web notifications show the picked icon | no | unreviewed |
 | PR #5218 (7650088bf) | ? | GPUI downloads: downloads show in their profile's windows, and a private window's downloads keep running | no | unreviewed |
 | PR #5219 (c792872de) | ? | GPUI site data tests: each carry test works in a profile of its own | no | unreviewed |
@@ -710,7 +710,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | PR #5279 (3ca633eb1) | ? | GPUI Sleep Tab: record which protection kept a menu sleep awake | no | unreviewed |
 | PR #5283 (43eb74468) | ? | GPUI: a tab Chromium selects by itself is selected in the sidebar | no | unreviewed |
 | PR #5284 (5801a340e) | ? | GPUI: tear tabs off into a new window, hand parked pins on at close | no | unreviewed |
-| PR #5287 (20f877b1f) | ? | GPUI Settings › Shortcuts: search matches command-bar keywords | no | unreviewed |
+| PR #5287 (20f877b1f) | ? | GPUI Settings › Shortcuts: search matches command-bar keywords | no | skipped-needs-probe (from results/rust_app_core.md) |
 | PR #5288 (c08216e11) | ? | GPUI sidebar: hover held while the list scrolls; extensions in the sidebar field | no | unreviewed |
 | PR #5289 (4f37bb38d) | ? | GPUI Tab Switcher: page pictures, wheel scrolling, close-row key, release under a menu | no | unreviewed |
 | PR #5291 (c72624d6d) | ? | Linux CI: apt caches are saved only by pushes and dispatched runs | no | unreviewed |
@@ -805,7 +805,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | PR #5607 (9e78e4ee3) | ? | GPUI Peek and Little Ardia: a scaled page view shrinks once, through its container layer | no | unreviewed |
 | PR #5608 (ef733ef4b) | ? | GPUI Linux/Windows secrets: Secret Service and DPAPI stores, Chromium import keys | no | unreviewed |
 | PR #5609 (c1314ced9) | ? | Engine replica: newest cookie of a batch wins, sync writes share Chrome's quota, alarms keep persistence, hosts resolve in any case, clears stop carried storage writes | no | unreviewed |
-| PR #5611 (25554bf65) | ? | GPUI sheets: Tab and Shift-Tab reach a sheet's fields and buttons | no | unreviewed |
+| PR #5611 (25554bf65) | ? | GPUI sheets: Tab and Shift-Tab reach a sheet's fields and buttons | no | skipped-needs-probe (from results/patches_rows.md) |
 | PR #5616 (0f0e732db) | ? | Engine CI: main publishes the Windows arm64 engine and pins prebuilt.json | no | unreviewed |
 | PR #5625 (df95fbb12) | ? | GPUI screen share: sidebar rows and pinned tiles carry the share badge, and the share bar reads on one line | no | unreviewed |
 | PR #5626 (9316df5b6) | ? | GPUI hidden instances honour allowAudio and allowOcclusion | no | unreviewed |
@@ -870,7 +870,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | PR #5821 (71ba8d166) | ? | GitHub live folders renew their device sign-in instead of asking to reconnect | no | unreviewed |
 | PR #5824 (b1e724a47) | ? | #5586 follow-ups: notification icon files, test-build auto-accept, switches after --, sign-in interception out | no | unreviewed |
 | PR #5827 (46cb48cf8) | ? | ardia-profile: a period change and a start on the same clock reading no longer tie | no | unreviewed |
-| PR #5833 (78ce3b003) | ? | Engine replica: every site clear fences carried data; equal cookie times keep the first copy; hosts resolve in any spelling | no | unreviewed |
+| PR #5833 (78ce3b003) | ? | Engine replica: every site clear fences carried data; equal cookie times keep the first copy; hosts resolve in any spelling | no | skipped-needs-probe (from results/ts_logic_packages.md) |
 | PR #5838 (37f898dd8) | ? | Land: json-merge drops port-fields.json, so the repository tests pass on main again | no | unreviewed |
 | PR #5852 (ba19876fb) | ? | Android Talk to Me: the text an answer is read as, and the raise-to-ear rules | no | unreviewed |
 | PR #5857 (daa18fbe6) | ? | feat(bot): search Discord, current source, and GitHub | no | unreviewed |
@@ -879,14 +879,14 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | PR #5865 (2b1e2a977) | ? | Git, CI and tooling bundle: Linux/Windows GPUI CI, pattern lints, agent guards, nightly perf gate, pipefail release scripts and prebuilt engine row | no | unreviewed |
 | PR #5868 (6076107ca) | ? | Checks: the repository job starts on apps/docs, so the repository tests pass on main again | no | unreviewed |
 | PR #5869 (654edb8f2) | ? | GPUI Little Ardia: drop the address bar down from the header field | no | unreviewed |
-| PR #5875 (2fb73ed7f) | ? | Fix the sync store lock and parallel GPUI test flakes | no | unreviewed |
+| PR #5875 (2fb73ed7f) | ? | Fix the sync store lock and parallel GPUI test flakes | no | skipped-needs-probe (from results/rust_app_core.md) |
 | PR #5877 (f93fa9d4c) | ? | GPUI Little Ardia: autofocus search bar on blank open and close on Escape | no | unreviewed |
 | PR #5880 (c8006306d) | ? | GPUI CI: run portable checks in parallel with macOS verification | no | unreviewed |
 | PR #5883 (99f9bb893) | ? | GPUI extensions: fix Chrome Web Store install main-thread deadlock | no | unreviewed |
 | PR #5886 (eb3ac8471) | ? | GPUI extensions: refresh pinned toolbar list on registry events and Settings changes | no | unreviewed |
 | PR #5889 (a7bcf767f) | ? | Android: keep page audio playing in the background with a media playback service | no | unreviewed |
 | PR #5891 (ecce2fb1a) | ? | GPUI: register AdGuard's native messaging host | no | unreviewed |
-| PR #5892 (ddaf94b5e) | ? | Keep shared-data spaces bound to live engine profiles | no | unreviewed |
+| PR #5892 (ddaf94b5e) | ? | Keep shared-data spaces bound to live engine profiles | no | covered (from results/rust_state_theme.md) |
 | PR #5894 (0c7c679dc) | ? | Downloads: normalize raw Chromium profile paths in desktop slice, GPUI dedup, and control API | no | unreviewed |
 | PR #5895 (f3f2dd57d) | ? | GPUI plugins & omnibox: query scoped hooks on empty query/Tab and render SF Symbols on toolbar items | no | unreviewed |
 | PR #5896 (e31ec5692) | ? | GPUI DevTools: follow engine dock layout instead of hardcoded right split | no | unreviewed |
@@ -922,16 +922,16 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | PR #5975 (c74f29e4d) | ? | Android Talk to Me: the speech engine, Phonon through a JNI shim | no | unreviewed |
 | PR #5977 (0a2a37652) | ? | GPUI: show plugin toolbar items in the sidebar address field | no | unreviewed |
 | PR #5986 (c61d6fdad) | ? | Keep local tab drops in their source window | no | unreviewed |
-| PR #5994 (939fe9ce9) | ? | GPUI: fix mouse-wheel ⌘-scroll zoom, Air Traffic link wrappers, auto clean-up duplicates, and site search priority | no | unreviewed |
+| PR #5994 (939fe9ce9) | ? | GPUI: fix mouse-wheel ⌘-scroll zoom, Air Traffic link wrappers, auto clean-up duplicates, and site search priority | no | skipped-needs-probe (from results/rust_state_theme.md) |
 | PR #5997 (b2d4d0d89) | ? | Gate GPUI parity and real-app UX invariants in CI | no | unreviewed |
 | PR #5999 (02c4f805a) | ? | Remove loading flashes and unwanted motion in GPUI browser chrome | no | unreviewed |
-| PR #6002 (4a08b7c31) | ? | Mac: clear the media card on close and skip hidden New Tab cards in Ctrl+Tab | no | unreviewed |
+| PR #6002 (4a08b7c31) | ? | Mac: clear the media card on close and skip hidden New Tab cards in Ctrl+Tab | no | skipped-needs-probe (from results/rust_state_theme.md) |
 | PR #6006 (1121c2b89) | ? | Keep sidebar Split View drags aligned with the visible row | no | unreviewed |
 | PR #6010 (b73ea877d) | ? | Keep the visible page when dragging from the floating sidebar | no | unreviewed |
 | PR #6013 (612fbe511) | ? | Fix GPUI Escape in WebKit Little Ardia/Peek and ardia://extensions/shortcuts | no | unreviewed |
 | PR #6015 (843df450a) | ? | Keep shared Top Apps when a pinned sidebar group changes | no | unreviewed |
 | PR #6026 (68785d636) | ? | Android: the bar answers after Material You is turned off | no | unreviewed |
-| PR #6028 (efc0d711b) | ? | Fix Cmd+W pinned tab close loop and audible pinned tab unload | no | unreviewed |
+| PR #6028 (efc0d711b) | ? | Fix Cmd+W pinned tab close loop and audible pinned tab unload | no | covered (from results/rust_state_theme.md) |
 | PR #6030 (565345acb) | ? | Fix GPUI history swipes, sidebar media, and Tab Switcher settings | no | unreviewed |
 | PR #6032 (2062cedb6) | ? | Keep incoming and delayed page links in their intended profile | no | unreviewed |
 | PR #6035 (3a0909bd7) | ? | Android Liquid Glass: the search sheet arrives instead of cutting in | no | unreviewed |
@@ -939,19 +939,19 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | PR #6039 (ff605b649) | ? | Harden Arc full import across GPUI, shared browser state, and Swift core | no | unreviewed |
 | PR #6044 (89fdf3820) | ? | Android: hold system splash screen until first React UI frame | no | unreviewed |
 | PR #6046 (f9be1dd1d) | ? | Fail GPUI UX invariants on white transition frames | no | unreviewed |
-| PR #6054 (5f5451d95) | ? | Fix ardia-profile global test state leak and Linux ETXTBSY executable spawn flake | no | unreviewed |
+| PR #6054 (5f5451d95) | ? | Fix ardia-profile global test state leak and Linux ETXTBSY executable spawn flake | no | skipped-needs-probe (from results/rust_app_core.md) |
 | PR #6056 (b59b63c8e) | ? | Keep GPUI profile themes readable and fitted | no | unreviewed |
 | PR #6057 (6de035c7d) | ? | Show Chrome Web Store as the install source in GPUI Settings | no | unreviewed |
 | PR #6073 (18fe53281) | ? | GPUI macOS App Icon picker: fix switch crash, default icon preview, and hover lag | no | unreviewed |
-| PR #6074 (dae9288c3) | ? | Fix recurring CI test flakes in host_data sync folder probe and bench-sweep teardown | no | unreviewed |
-| PR #6076 (b2686f835) | ? | Sync: add multi-cycle O(1) growth-bound invariant suite for GPUI SyncEngine and SyncStore | no | unreviewed |
+| PR #6074 (dae9288c3) | ? | Fix recurring CI test flakes in host_data sync folder probe and bench-sweep teardown | no | skipped-needs-probe (from results/rust_app_core.md) |
+| PR #6076 (b2686f835) | ? | Sync: add multi-cycle O(1) growth-bound invariant suite for GPUI SyncEngine and SyncStore | no | skipped-needs-probe (from results/rust_app_core.md) |
 | PR #6081 (16aba2112) | ? | GPUI: add deterministic visual/layout/contrast/hover and adversarial importer invariant suites | no | unreviewed |
 | PR #6082 (a031a3075) | ? | Fix the shrunken toolbar clipping on hover | no | unreviewed |
-| PR #6084 (1f447e94d) | ? | Add deterministic GPUI lifecycle, window, and engine catchers | no | unreviewed |
+| PR #6084 (1f447e94d) | ? | Add deterministic GPUI lifecycle, window, and engine catchers | no | skipped-needs-probe (from results/rust_app_core.md) |
 | PR #6092 (a30809f41) | ? | Android scriptlets: a page start retires older request work, and the longest !#if condition holds again | no | unreviewed |
 | PR #6095 (116e8ad25) | ? | Fix recurring GPUI CI test flakes and --touched CI fallback empty --crates guard | no | unreviewed |
 | PR #6102 (261bb585c) | ? | GPUI bookmarks: fix non-quiescing Chromium sync loop and offload large tree work | no | unreviewed |
-| PR #6110 (da1a077e3) | ? | GPUI: open release notes after an app update and track real bundle version | no | unreviewed |
+| PR #6110 (da1a077e3) | ? | GPUI: open release notes after an app update and track real bundle version | no | skipped-needs-probe (from results/rust_app_core.md) |
 | PR #6111 (1a7878cdc) | ? | GPUI: recover unmaterialized tabs on reload and soften active glass tile ring | no | unreviewed |
 | PR #6112 (c28afdf1f) | ? | Retire legacy desktop build and release paths | no | unreviewed |
 | PR #6114 (5c13e65ac) | ? | GPUI: eliminate search-bar hover flicker on overlay dismissal and add global flicker catcher | no | unreviewed |
@@ -972,7 +972,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | PR #6188 (3e3329d20) | ? | Little Ardia: focus the main window after promotion | no | unreviewed |
 | PR #6189 (400197d02) | ? | Sidebar: page Spaces with unmodified mouse side buttons | no | unreviewed |
 | PR #6191 (166278c9e) | ? | GPUI release smoke: run on unlocked macOS 26 runner and harden AX probe | no | unreviewed |
-| PR #6192 (a5ff1d9c0) | ? | Fix the GPUI Quit shortcut on Linux and Windows | no | unreviewed |
+| PR #6192 (a5ff1d9c0) | ? | Fix the GPUI Quit shortcut on Linux and Windows | no | skipped-needs-probe (from results/rust_app_core.md) |
 | PR #6193 (dd58a54a4) | ? | GPUI macOS: install hidden menu aliases for secondary and custom shortcuts | no | unreviewed |
 | PR #6204 (3bcf3c437) | ? | GPUI: make window frame edges draggable in browser and Little Ardia windows | no | unreviewed |
 | PR #6205 (ebcbe0a8f) | ? | Linux engine: libardia_app.so loader, ArdiaEngineApi v2, and X11 child-window hosting | no | unreviewed |
@@ -992,7 +992,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | PR #6284 (bd7fdb9fd) | ? | Android: Picture in Picture for a full-screen web video | no | unreviewed |
 | PR #6285 (0c9a2d4eb) | ? | Land checks the closing issue itself, and a guard keeps privileged workflows on default-branch code | no | unreviewed |
 | PR #6317 (2d82da16c) | ? | iPhone: download Live Activity with progress and Cancel, and notifications that open a finished file or retry a failed one | no | unreviewed |
-| PR #6433 (17112c6a7) | ? | Top Apps: the selected tile's ring no longer flickers while the sidebar is resized | no | unreviewed |
+| PR #6433 (17112c6a7) | ? | Top Apps: the selected tile's ring no longer flickers while the sidebar is resized | no | skipped-needs-probe (from results/rust_app_core.md) |
 | PR #6437 (2629da874) | ? | Auto-hide toolbar: collapse right after a scroll down instead of on the next click | no | unreviewed |
 | PR #6481 (0b372a51d) | ? | Fix iPhone Talk to Me playback and download copy | no | unreviewed |
 | PR #6484 (c9293706b) | ? | Downloads panel arrow matches the panel, focused or not | no | unreviewed |
@@ -1017,7 +1017,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit bd7fdb9fd | ? | Android: Picture in Picture for a full-screen web video (#6284) | no | unreviewed |
 | commit 2ada0ce04 | ? | Android: keep video and music playing after leaving Ardia, with its setting (#6230) | no | unreviewed |
 | commit 6ea6073be | ? | Picture in Picture: a setting makes Close pause the video (#6449) | no | unreviewed |
-| commit 17112c6a7 | ? | Top Apps: the selected tile's ring no longer flickers while the sidebar is resized (#6433) | no | unreviewed |
+| commit 17112c6a7 | ? | Top Apps: the selected tile's ring no longer flickers while the sidebar is resized (#6433) | no | skipped-needs-probe (from results/rust_app_core.md) |
 | commit 0c9a2d4eb | ? | Land checks the closing issue itself, and a guard keeps privileged workflows on default-branch code (#6285) | no | unreviewed |
 | commit ebcbe0a8f | ? | Linux engine: libardia_app.so loader, ArdiaEngineApi v2, and X11 child-window hosting (#6205) | no | unreviewed |
 | commit 166da64eb | ? | Merge pull request #6279 from ardia-browser/fix/hover-wake-still-pointer | no | unreviewed |
@@ -1026,8 +1026,8 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit f16312a22 | ? | GPUI: a number key back to a top app under the command bar only switches to it | no | unreviewed |
 | commit 4bce425a1 | ? | GPUI sidebar: a sleeping tab wakes only when the pointer moves onto its row | no | unreviewed |
 | commit 157db421e | ? | Capture blocks: invalidate selection when a ready frame is replaced | no | unreviewed |
-| commit 7193c4035 | ? | Capture blocks: copy exactly the frame on screen, as an area drag does | no | unreviewed |
-| commit 6449435c2 | ? | Capture blocks: copy a fresh frame only while the chosen block still holds | no | unreviewed |
+| commit 7193c4035 | ? | Capture blocks: copy exactly the frame on screen, as an area drag does | no | skipped-needs-probe (from results/rust_app_core.md) |
+| commit 6449435c2 | ? | Capture blocks: copy a fresh frame only while the chosen block still holds | no | skipped-needs-probe (from results/rust_app_core.md) |
 | commit e3648c063 | ? | GPUI: deliver a resize that arrives while App is borrowed once the update ends | no | unreviewed |
 | commit afa7ca3f5 | ? | Capture blocks: supply present pointers in refresh regressions | no | unreviewed |
 | commit 1000c6a83 | ? | Capture: release the drag before the replacement frame is drawn | no | unreviewed |
@@ -1036,18 +1036,18 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 7ebbbc7b1 | ? | Capture blocks: one readiness, viewport and generation instead of separate flags | no | unreviewed |
 | commit 89fdf3820 | ? | Android: hold system splash screen until first React UI frame (#6044) | no | unreviewed |
 | commit a7bcf767f | ? | Android: keep page audio playing in the background with a media playback service (#5889) | no | unreviewed |
-| commit ed5975db4 | ? | Capture Full Page copies the whole page, past the window | no | unreviewed |
-| commit a5ff1d9c0 | ? | Fix the GPUI Quit shortcut on Linux and Windows (#6192) | no | unreviewed |
-| commit 9d98aedaa | ? | Capture…: hovering outlines the block under the pointer and a click copies it | no | unreviewed |
+| commit ed5975db4 | ? | Capture Full Page copies the whole page, past the window | no | skipped-needs-probe (from results/rust_app_core.md) |
+| commit a5ff1d9c0 | ? | Fix the GPUI Quit shortcut on Linux and Windows (#6192) | no | skipped-needs-probe (from results/rust_app_core.md) |
+| commit 9d98aedaa | ? | Capture…: hovering outlines the block under the pointer and a click copies it | no | skipped-needs-probe (from results/rust_app_core.md) |
 | commit 166278c9e | ? | GPUI release smoke: run on unlocked macOS 26 runner and harden AX probe (#6191) | no | unreviewed |
 | commit 19eb4d0b6 | ? | GPUI: preserve tab and folder order on restore, adopt, duplicate, import, and sync (#6147) | covered by test(ardia-state) fbaf473cb, fails on 19eb4d0b6^ |
 | commit 261bb585c | ? | GPUI bookmarks: fix non-quiescing Chromium sync loop and offload large tree work (#6102) | no | unreviewed |
-| commit 1f447e94d | ? | Add deterministic GPUI lifecycle, window, and engine catchers (#6084) | no | unreviewed |
+| commit 1f447e94d | ? | Add deterministic GPUI lifecycle, window, and engine catchers (#6084) | no | skipped-needs-probe (from results/rust_app_core.md) |
 | commit ae2e69505 | ? | GPUI theme editor: make sidebar grain visible on dark themes, preview, and live edits (#6145) | no | skipped: pre-fix parent has no composite_channel, so the test would fail to compile, not on the invariant; needs a shim decision |
-| commit da1a077e3 | ? | GPUI: open release notes after an app update and track real bundle version (#6110) | no | unreviewed |
+| commit da1a077e3 | ? | GPUI: open release notes after an app update and track real bundle version (#6110) | no | skipped-needs-probe (from results/rust_app_core.md) |
 | commit c894ed0bf | ? | GPUI sidebar: keep pinned folders pinned when reordered above collapsed pinned folders (#6141) | no | unreviewed |
 | commit 1a7878cdc | ? | GPUI: recover unmaterialized tabs on reload and soften active glass tile ring (#6111) | no | unreviewed |
-| commit 7d4a69bf9 | ? | Fix state_invariants test after Action::DuplicateTab background field (#5740) | no | unreviewed |
+| commit 7d4a69bf9 | ? | Fix state_invariants test after Action::DuplicateTab background field (#5740) | no | skipped-needs-probe (from results/rust_app_core.md) |
 | commit 68785d636 | ? | Android: the bar answers after Material You is turned off (#6018) (#6026) | no | unreviewed |
 | commit c74f29e4d | ? | Android Talk to Me: the speech engine, Phonon through a JNI shim (#5975) | no | unreviewed |
 | commit 5be16b229 | ? | Android: the mini player for media playing in another tab, and video that keeps playing there (#5966) | no | unreviewed |
@@ -1055,18 +1055,18 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 9fd128025 | ? | Phones: choose the app icon, the Mac's fourteen as Paint and Minimal (#5725) | no | unreviewed |
 | commit 116e8ad25 | ? | Fix recurring GPUI CI test flakes and --touched CI fallback empty --crates guard (#6095) | no | unreviewed |
 | commit 18fe53281 | ? | GPUI macOS App Icon picker: fix switch crash, default icon preview, and hover lag (#6073) | no | unreviewed |
-| commit ddaf94b5e | ? | Keep shared-data spaces bound to live engine profiles (#5892) | no | unreviewed |
+| commit ddaf94b5e | ? | Keep shared-data spaces bound to live engine profiles (#5892) | no | covered (from results/rust_state_theme.md) |
 | commit a30809f41 | ? | Android scriptlets: a page start retires older request work, and the longest !#if condition holds again (#6092) | no | unreviewed |
-| commit b2686f835 | ? | Sync: add multi-cycle O(1) growth-bound invariant suite for GPUI SyncEngine and SyncStore (#6076) | no | unreviewed |
+| commit b2686f835 | ? | Sync: add multi-cycle O(1) growth-bound invariant suite for GPUI SyncEngine and SyncStore (#6076) | no | skipped-needs-probe (from results/rust_app_core.md) |
 | commit 6104df5c4 | ? | GPUI systemic audit: adjacent Escape/routing/control/timer fixes and deterministic invariant suites (#6038) | no | unreviewed |
 | commit a031a3075 | ? | Fix the shrunken toolbar clipping on hover (#6082) | no | unreviewed |
-| commit dae9288c3 | ? | Fix recurring CI test flakes in host_data sync folder probe and bench-sweep teardown (#6074) | no | unreviewed |
+| commit dae9288c3 | ? | Fix recurring CI test flakes in host_data sync folder probe and bench-sweep teardown (#6074) | no | skipped-needs-probe (from results/rust_app_core.md) |
 | commit c2c87a549 | ? | GPUI onboarding: Reduce Motion lands a section turn at once (#5373) | no | unreviewed |
 | commit 3324050ec | ? | Android: the consent-race test waits on the write's lock, not for a time (#5004) | no | unreviewed |
-| commit 5f5451d95 | ? | Fix ardia-profile global test state leak and Linux ETXTBSY executable spawn flake (#6054) | no | unreviewed |
-| commit 4a08b7c31 | ? | Mac: clear the media card on close and skip hidden New Tab cards in Ctrl+Tab (#6002) | no | unreviewed |
+| commit 5f5451d95 | ? | Fix ardia-profile global test state leak and Linux ETXTBSY executable spawn flake (#6054) | no | skipped-needs-probe (from results/rust_app_core.md) |
+| commit 4a08b7c31 | ? | Mac: clear the media card on close and skip hidden New Tab cards in Ctrl+Tab (#6002) | no | skipped-needs-probe (from results/rust_state_theme.md) |
 | commit 8c40169a6 | ? | GPUI Linux/Windows: pages as native child views (web_slot, focus, hit-testing, reserved keys) (#5559) | no | unreviewed |
-| commit efc0d711b | ? | Fix Cmd+W pinned tab close loop and audible pinned tab unload (#6028) | no | unreviewed |
+| commit efc0d711b | ? | Fix Cmd+W pinned tab close loop and audible pinned tab unload (#6028) | no | covered (from results/rust_state_theme.md) |
 | commit 843df450a | ? | Keep shared Top Apps when a pinned sidebar group changes (#6015) | no | unreviewed |
 | commit 20ccf2891 | ? | GPUI WebKit: wire PiP return-to-tab, smooth return animation, and autoplay-next PiP (#5932) | no | unreviewed |
 | commit 0d02d2912 | ? | GPUI menu bar: checkmarks, greyed items, live titles, Bookmarks/Extensions/History lists (#5232) | no | unreviewed |
@@ -1076,8 +1076,8 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 612fbe511 | ? | Fix GPUI Escape in WebKit Little Ardia/Peek and ardia://extensions/shortcuts (#6013) | no | unreviewed |
 | commit c147a9099 | ? | Preserve deferred sync.json edits and migration recovery (#5409) | no | unreviewed |
 | commit b2d4d0d89 | ? | Gate GPUI parity and real-app UX invariants in CI (#5997) | no | unreviewed |
-| commit 939fe9ce9 | ? | GPUI: fix scroll zoom, Air Traffic wrappers, auto clean-up duplicates, and site search priority (#5994) | no | unreviewed |
-| commit 25554bf65 | ? | GPUI sheets: Tab and Shift-Tab reach a sheet's fields and buttons (#5611) | no | unreviewed |
+| commit 939fe9ce9 | ? | GPUI: fix scroll zoom, Air Traffic wrappers, auto clean-up duplicates, and site search priority (#5994) | no | skipped-needs-probe (from results/rust_state_theme.md) |
+| commit 25554bf65 | ? | GPUI sheets: Tab and Shift-Tab reach a sheet's fields and buttons (#5611) | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 98a36ac06 | ? | Android: run scriptlet filter rules, so sites that put blocked ads back stay blocked (#5788) | no | unreviewed |
 | commit 8b21a885f | ? | Remove fixed Codex review round cap in AGENTS.md | no | unreviewed |
 | commit b5b2be243 | ? | Sync: hold newly arrived extensions off and drop permission approvals (#5952) | no | unreviewed |
@@ -1086,7 +1086,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 3bec87238 | ? | GPUI WebKit: fix paused-video click swallowing, fullscreen shortcuts, and 1-click app return (#5914) | no | unreviewed |
 | commit a0ffe2669 | ? | Engine: a .crx dropped on web content goes through the app's staging path (#5480) | no | unreviewed |
 | commit ca083f301 | ? | DevTools token connections stay out of private profiles and end with their approval (#5922) | no | unreviewed |
-| commit 78ce3b003 | ? | Engine replica: every site clear fences carried data; equal cookie times keep the first copy; hosts resolve in any spelling (#5833) | no | unreviewed |
+| commit 78ce3b003 | ? | Engine replica: every site clear fences carried data; equal cookie times keep the first copy; hosts resolve in any spelling (#5833) | no | skipped-needs-probe (from results/ts_logic_packages.md) |
 | commit e49e2c704 | ? | Engine: Memory Saver rechecks vetoed tabs, favicon peeks never recover the DB, kept-frame counts, bounded touch map (#5587) | no | unreviewed |
 | commit 76c702003 | ? | Release notes: include latest main fixes for 0.2.50-nightly.3 | no | unreviewed |
 | commit 312057eb8 | ? | Horizontal tab strip: fix phantom scroll and add live drag reorder, group, and split (#5923) | no | unreviewed |
@@ -1099,11 +1099,11 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 9e78e4ee3 | ? | GPUI Peek and Little Ardia: a scaled page view shrinks once, through its container layer (#5607) | no | unreviewed |
 | commit b1e724a47 | ? | #5586 follow-ups: notification icon files, test-build auto-accept, switches after --, sign-in interception out (#5824) | no | unreviewed |
 | commit 9830f8beb | ? | Let Mac tab discards finish pagehide (#5902) | no | unreviewed |
-| commit 2fb73ed7f | ? | Fix the sync store lock and parallel GPUI test flakes (#5875) | no | unreviewed |
+| commit 2fb73ed7f | ? | Fix the sync store lock and parallel GPUI test flakes (#5875) | no | skipped-needs-probe (from results/rust_app_core.md) |
 | commit 2581b2166 | ? | Fix macOS test regressions left behind after #5214 (#5907) | no | unreviewed |
 | commit 230b889bc | ? | Control socket: DevTools closes, control statuses and finished downloads survive a full engine queue; socket tests get their own scope (#5523) | no | unreviewed |
 | commit daa18fbe6 | ? | feat(bot): search Discord, current source, and GitHub (#5857) | no | unreviewed |
-| commit 63061b5d0 | ? | Delete the React Native Mac app now that GPUI is the Mac app (#5214) | no | unreviewed |
+| commit 63061b5d0 | ? | Delete the React Native Mac app now that GPUI is the Mac app (#5214) | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 70fc4f2b6 | ? | GPUI WebKit: certificate challenges answer on the main thread, trusts are released on every path, the pump closes at quit, extension reads walk by descriptor (#5176) | no | unreviewed |
 | commit 23f8fc958 | ? | GPUI: the app icon follows macOS's Dark, Clear and Tinted icon styles (#5760) | no | unreviewed |
 | commit 6076107ca | ? | Checks: the repository job starts on apps/docs, so the repository tests pass on main again (#5868) | no | unreviewed |
@@ -1154,13 +1154,13 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit ddb3a26e6 | ? | Engine CI (Mac): fast parallel tree fetch, index by fixed name, and Mac builds from a branch dispatch (#5456) | no | unreviewed |
 | commit 5201a84e3 | ? | GPUI CI: race lab in its own test lane, one cache per Cargo.lock saved by main's pushes (#5168) | no | unreviewed |
 | commit cca131e0c | ? | GPUI profiles: the window colour follows the pager across every page it passes (#5221) | no | unreviewed |
-| commit 20f877b1f | ? | GPUI Settings › Shortcuts: search matches command-bar keywords (#5287) | no | unreviewed |
+| commit 20f877b1f | ? | GPUI Settings › Shortcuts: search matches command-bar keywords (#5287) | no | skipped-needs-probe (from results/rust_app_core.md) |
 | commit f8cd93945 | ? | GPUI media: the sidebar player's shadow isn't cut, and its close button sits in the card's corner (#5401) | no | unreviewed |
 | commit 3f720b1f8 | ? | GPUI Peek: the revealed auto-hide sidebar draws above an open Peek (#5426) | no | unreviewed |
 | commit fe14acb4f | ? | Lint: flex-text-without-min-width is an error (#5445) | no | unreviewed |
 | commit d6083287d | ? | Sidebar: the mouse's back and forward buttons switch profiles (#5009) | no | unreviewed |
 | commit 86d170eaf | ? | Agent brief: how to drive and capture a hidden GPUI build (#5408) | no | unreviewed |
-| commit 316073f6b | ? | GPUI: fix profile-swipe lag on large profiles, add a deterministic scale gate (#5175) | no | unreviewed |
+| commit 316073f6b | ? | GPUI: fix profile-swipe lag on large profiles, add a deterministic scale gate (#5175) | no | skipped-needs-probe (from results/rust_app_core.md) |
 | commit ac3ce6bb8 | ? | GPUI app icon: web notifications show the picked icon (#5217) | no | unreviewed |
 | commit 71ea180e7 | ? | GPUI: page fullscreen and keyboard focus match the old app (#5207) | no | unreviewed |
 | commit 89fa0a1c3 | ? | Android: + reveals the search sheet whole, laid out for the keyboard, with its waiting field parked (#5309) | no | unreviewed |
@@ -1175,9 +1175,9 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit b591b4919 | ? | site: fix frosted info-card backdrops, glass focus rings, and layout polish | no | unreviewed |
 | commit 7c3ffebbd | ? | GPUI text fields: AppKit's standard editing keys in every TextInput (#5191) | no | unreviewed |
 | commit 4f41a3092 | ? | AGENTS.md, release skill: owner's answers on mbp1 builds and trying fixes | no | unreviewed |
-| commit 9667ce6e2 | ? | GPUI sidebar bug bash: page focus, rename typing, Top Apps drops, symbol icons, tab hold timing (#5185) | no | unreviewed |
+| commit 9667ce6e2 | ? | GPUI sidebar bug bash: page focus, rename typing, Top Apps drops, symbol icons, tab hold timing (#5185) | no | skipped-needs-probe (from results/rust_app_core.md) |
 | commit 7f510be17 | ? | AGENTS.md and release skill: lessons from three days of owner prompts and worker steers | no | unreviewed |
-| commit 6dc168ebb | ? | GPUI bug bash, settings-media: config.json no longer overrides Settings, Translate button, ⌃Tab note (#5205) | no | unreviewed |
+| commit 6dc168ebb | ? | GPUI bug bash, settings-media: config.json no longer overrides Settings, Translate button, ⌃Tab note (#5205) | no | skipped-needs-probe (from results/rust_app_core.md) |
 | commit 03f74bb6f | ? | AGENTS.md: run gpui-checks (or clippy on touched crates) before pushing Rust | no | unreviewed |
 | commit 891bdd2fc | ? | AGENTS.md: every bug asks why it happened, why it wasn't caught, and where its siblings are | no | unreviewed |
 | commit 37417ff89 | ? | ControlPeerTests: strip access lists before removing the scratch folder | no | unreviewed |
@@ -1185,16 +1185,16 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 329be6dd7 | ? | GPUI WebKit: a page's waiting pop-up decision is answered when it closes, and a closed or private page never saves tab history | no | unreviewed |
 | commit fb1137aa2 | ? | Sync store: an archive records which legacy inputs were folded, so a stop's unfolded archive keeps its key | no | unreviewed |
 | commit 574b64db6 | ? | sync store: keep the old key while sealed legacy parts remain, keep unread legacy copies, forget a key only after its chain deletion | no | unreviewed |
-| commit 726f1096a | ? | GPUI downloads: Move to Trash moves only the file that was downloaded | no | unreviewed |
+| commit 726f1096a | ? | GPUI downloads: Move to Trash moves only the file that was downloaded | no | skipped-needs-probe (from results/rust_app_core.md) |
 | commit 4a06dd84c | ? | GPUI WebKit tabs: an event from a page that is no longer the tab's WebKit page is refused, window.close() included | no | unreviewed |
 | commit b0a7863f6 | ? | GPUI downloads page: its list's scroll memory goes when its window closes | no | unreviewed |
 | commit e1231d983 | ? | GPUI file icons: one worker draws from a short queue, a failed icon is tried again, a late icon can't refill a cleared cache, and every window that shows file icons redraws | no | unreviewed |
 | commit 60e21f53c | ? | GPUI downloads: Move to Trash moves only the row and file you chose, and menus and the panel look at files again | no | unreviewed |
 | commit 0e9a3d151 | ? | GPUI WebKit: a closed page ends at once, and its window lets go of its view even while the tab stays open | no | unreviewed |
 | commit 0ca316cb1 | ? | GPUI WebKit tabs: events queued by a replaced page are dropped, and a popup from another profile's store opens fresh | no | unreviewed |
-| commit 711f519c4 | ? | gpui: never let a search start a typed-redirect watch | no | unreviewed |
-| commit bc4e084e0 | ? | GPUI state: activating another profile's tab leaves the old profile's selection, popover and peek behind | no | unreviewed |
-| commit a813d72ec | ? | GPUI state: a profile switch focuses the remembered, awake or new tab, not the first parked pin | no | unreviewed |
+| commit 711f519c4 | ? | gpui: never let a search start a typed-redirect watch | no | covered (from results/rust_state_theme.md) |
+| commit bc4e084e0 | ? | GPUI state: activating another profile's tab leaves the old profile's selection, popover and peek behind | no | covered (from results/rust_state_theme.md) |
+| commit a813d72ec | ? | GPUI state: a profile switch focuses the remembered, awake or new tab, not the first parked pin | no | covered (from results/rust_state_theme.md) |
 | commit 69c3c35bb | ? | Phone: the Android lab APK builds on CI on dispatch, for when corex's build queue is starved | no | unreviewed |
 | commit 0f4852f96 | ? | perf-hillclimb: the video fixture is a silent clip under a new name, so no run plays a tone and no cached audible clip is reused | no | unreviewed |
 | commit 2248fd077 | ? | perf-hillclimb: evidence integrity from the second review round | no | unreviewed |
@@ -1203,7 +1203,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 9bc329aa6 | ? | Phone: perf-hillclimb, a fixed motion and speed harness for iPhone and Android with a rater brief | no | unreviewed |
 | commit 500adc561 | ? | Merge pull request #4980 from ardia-browser/t3/fix-typed-redirect-suggestions | no | unreviewed |
 | commit ecbc138f0 | ? | Merge pull request #4869 from ardia-browser/fix/onboarding-frame-traffic-lights | no | unreviewed |
-| commit 2abf33b37 | ? | Command bar: close the remaining ways a typed redirect could be misread | no | unreviewed |
+| commit 2abf33b37 | ? | Command bar: close the remaining ways a typed redirect could be misread | no | skipped-needs-probe (from results/apps_rows_two.md) |
 | commit 13108d913 | ? | Release smoke: the signed carry-over runs its copies in the runner's own home | no | unreviewed |
 | commit b7ad97200 | ? | GPUI telemetry: clippy fixes in the integrated field groups | no | unreviewed |
 | commit d3afd5fad | ? | Command bar: tie typed redirects to the navigation the bar started | no | unreviewed |
@@ -1211,12 +1211,12 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit c15ef08a7 | ? | GPUI CRX drops: launch clean-up removes only folders it marked when staging | no | unreviewed |
 | commit 2b37fc68a | ? | GPUI boundaries: read Rust adapter impls by tokens, not one-line regexes | no | unreviewed |
 | commit 06ba91b97 | ? | Release smoke: the signed carry-over's fake home has the test keychain as its own | no | unreviewed |
-| commit abbeb309c | ? | GPUI state: After Closing Tab › Previously Active skips frozen tabs like sleeping ones | no | unreviewed |
+| commit abbeb309c | ? | GPUI state: After Closing Tab › Previously Active skips frozen tabs like sleeping ones | no | covered (from results/rust_state_theme.md) |
 | commit 6cbc20541 | ? | GPUI downloads: no file checks on every progress tick, and icons and Move to Trash run off the main thread | no | unreviewed |
 | commit 0d8209777 | ? | GPUI app: closing a tab or window clears everything the bridge kept for it | no | unreviewed |
 | commit 64c678994 | ? | GPUI events pump: a coalesced page update keeps full screen and the requested address | no | unreviewed |
 | commit c35ba34b6 | ? | GPUI Live Folders: one feed for every window, and each window's clicks act in that window | no | unreviewed |
-| commit a21749561 | ? | GPUI state: a profile switch leaves the old profile's selection, popover and peek behind | no | unreviewed |
+| commit a21749561 | ? | GPUI state: a profile switch leaves the old profile's selection, popover and peek behind | no | covered (from results/rust_state_theme.md) |
 | commit 8d092feff | ? | GPUI WebKit tabs: a moved tab reopens in its new profile's store, and a tab put to sleep or frozen out of sight closes its page | no | unreviewed |
 | commit 44820d825 | ? | iPhone: Spaces is the deck's bottom-left button with sync on, and the Incognito switch moves to the header (#4607) | no | unreviewed |
 | commit b14c482c3 | ? | GPUI control socket: airTraffic.*: rules, addRule, updateRule, removeRule, moveRule, setFallback, test | no | unreviewed |
@@ -1224,11 +1224,11 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 3f6edd882 | ? | GPUI control socket: sharedFolders.list | no | unreviewed |
 | commit 5dc143339 | ? | GPUI control socket: spaces.list and tabGroups.list | no | unreviewed |
 | commit 1e33f9e49 | ? | iPhone glass: a slow pass while the page loads is no strike, but its time still counts toward the budget | no | unreviewed |
-| commit b66b74436 | ? | ardia-telemetry: list plugin_page_files_refused and dropped_crx_refused as port-only counts | no | unreviewed |
+| commit b66b74436 | ? | ardia-telemetry: list plugin_page_files_refused and dropped_crx_refused as port-only counts | no | skipped-needs-probe (from results/rust_app_core.md) |
 | commit 648e19824 | ? | GPUI control socket: the engine tab tools and every devtools.* method | no | unreviewed |
-| commit adc049378 | ? | GPUI shutdown: a watchdog armed first, a signal-only quit, the store saved even when sync stalls | no | unreviewed |
+| commit adc049378 | ? | GPUI shutdown: a watchdog armed first, a signal-only quit, the store saved even when sync stalls | no | skipped-needs-probe (from results/rust_app_core.md) |
 | commit b87e619bc | ? | GPUI boundaries: the Rust detector reads indented, generic and qualified forms | no | unreviewed |
-| commit ad8073fa1 | ? | ardia-telemetry: list the three new port-only counts | no | unreviewed |
+| commit ad8073fa1 | ? | ardia-telemetry: list the three new port-only counts | no | skipped-needs-probe (from results/rust_app_core.md) |
 | commit b7fd95e81 | ? | GPUI: links from other apps pass the old app's address allowlist, and Settings links open their pane | no | unreviewed |
 | commit 77cff5e53 | ? | ardia-app: last_window and local copy tests use real fixtures | no | unreviewed |
 | commit e1e433641 | ? | GPUI control socket: menus.bar, menus.runBar, menus.open, menus.dismiss and menus.choose | no | unreviewed |
@@ -1258,7 +1258,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 497e6a712 | ? | Release review round 5: feeds read as XML, keychain reads checked, the race covers ownership | no | unreviewed |
 | commit 6f950f5bc | ? | GPUI: own the profile first, then snapshot it, then open it | no | unreviewed |
 | commit d9a9fde1e | ? | Merge remote-tracking branch 'origin/main' into w114/port-fixes | no | unreviewed |
-| commit 5cadbb7c4 | ? | GPUI port: Codex round 3 fixes to the start's ownership, the backup and the switch, and the conventions | no | unreviewed |
+| commit 5cadbb7c4 | ? | GPUI port: Codex round 3 fixes to the start's ownership, the backup and the switch, and the conventions | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit abe86cf60 | ? | GPUI nightly: Codex round 3 fixes to the gate, the sign binding, the floor and the readers | no | unreviewed |
 | commit 8ddda58a9 | ? | GPUI port: Codex round 2 fixes to the engine lock, the backup and the channel switch | no | unreviewed |
 | commit f49d55a81 | ? | GPUI nightly: Codex round 2 fixes to the gate, engine table, floor and carry-over | no | unreviewed |
@@ -1289,10 +1289,10 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit b329a1bd8 | ? | Phone: the first search after launch opens without waiting for the keyboard (#4711) | no | unreviewed |
 | commit bfb4e39be | ? | Agent tools: scripts/agent/trackpad posts real-path trackpad scrolls to a hidden instance | no | unreviewed |
 | commit e4a9b8d76 | ? | Merge pull request #4696 from ardia-browser/fix/win-webui-chromium-profile-migration | no | unreviewed |
-| commit 3895f4f44 | ? | Windows migration: a new RNW key resets the plan, an empty plan is never trusted | no | unreviewed |
+| commit 3895f4f44 | ? | Windows migration: a new RNW key resets the plan, an empty plan is never trusted | no | skipped-needs-probe (from results/rust_app_core.md) |
 | commit 0d07c159e | ? | AGENTS.md: Codex reviews only risky logic, at most 2 rounds (3 for a high-severity finding), and native changes build the whole app before a push | no | unreviewed |
-| commit 6ddecb86e | ? | Windows migration: three more resume cases from the bot reviews | no | unreviewed |
-| commit ee80eb017 | ? | Windows migration: fresh staging on every try, and keys beside every backup | no | unreviewed |
+| commit 6ddecb86e | ? | Windows migration: three more resume cases from the bot reviews | no | skipped-needs-probe (from results/rust_app_core.md) |
+| commit ee80eb017 | ? | Windows migration: fresh staging on every try, and keys beside every backup | no | skipped-needs-probe (from results/rust_app_core.md) |
 | commit f411fecc9 | ? | iPhone: Settings panes slide in whole, theme picking works like the Mac, only long lists bounce (#4514) | no | unreviewed |
 | commit 957cee0d8 | ? | Phone: a page whose engine process ended reloads cleanly when it's shown again (#4510) | no | unreviewed |
 | commit 71a7c7820 | ? | Merge pull request #4687 from ardia-browser/fix/win-webui-shell-regressions | no | unreviewed |
@@ -1338,7 +1338,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit f3919fc83 | ? | Sidebar, tiling menu, Playing now card and pinned tabs: four fixes from the 4b batch (#4520) | no | unreviewed |
 | commit 664bb0029 | ? | WebKit: keep video in full screen when the player enters full screen (#4138) | no | unreviewed |
 | commit ca22611c2 | ? | Page full screen: the page's picture keeps its shape while the window grows (#4528) | no | unreviewed |
-| commit 4a7d5884f | ? | Command bar: one ↓ moves past held rows; New Tab follows an extension's page (#4519) | no | unreviewed |
+| commit 4a7d5884f | ? | Command bar: one ↓ moves past held rows; New Tab follows an extension's page (#4519) | no | covered (from results/packages_engine_rest.md) |
 | commit 5c6aa4c25 | ? | Linux: a tab closed by tab.close is released and left without error (#4479) | no | unreviewed |
 | commit f47cee370 | ? | Hidden sidebar: the edge peeks while the screen is shared in Slack (#4103) | no | unreviewed |
 | commit 6d1b30697 | ? | History, sidebar stalls and extension toolbars: stop the work that piles up while batches keep coming (#4516) | no | unreviewed |
@@ -1362,7 +1362,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit aa0504a0d | ? | Merge pull request #4401 from ardia-browser/fix/center-tab-close-icon | no | unreviewed |
 | commit dcfda60bb | ? | Mac WebUI: Settings closes, Finder launch, native Liquid Glass with native backdrop, Live documents, grain and swipe polish (#4380) | no | unreviewed |
 | commit e00f50b61 | ? | Web Liquid Glass: real WebGL2 glass for the demo, Linux, Windows and pre-Tahoe Macs (#4363) (#4371) | no | unreviewed |
-| commit deba4c14c | ? | Fix omnibox fast-typing freezes and search suggestion 429 storms (#4369) | no | unreviewed |
+| commit deba4c14c | ? | Fix omnibox fast-typing freezes and search suggestion 429 storms (#4369) | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit fad6f3af2 | ? | Mac WebUI: native trackpad phases for profile swipes and page back/forward (#4367) | no | unreviewed |
 | commit d48dbf9f6 | ? | Mac WebUI: single-border window, smooth profile tints, Show Onboarding, dictation and Retina assets (#4362) | no | unreviewed |
 | commit f4d53bb25 | ? | macOS WebUI Wave F: nightly folder icon, native Share and shared folders (#4365) | no | unreviewed |
@@ -1375,12 +1375,12 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 4becab774 | ? | Merge pull request #4314 from ardia-browser/t3/commandbar-splitpane-paste-fixes | no | unreviewed |
 | commit a964650a4 | ? | macOS WebUI dev engine: Liquid Glass (NSGlassEffectView), native menus, and non-activating NSPanel popovers (#4316) | no | unreviewed |
 | commit 35cead28e | ? | Fix demo theme rendering and web/Windows WebGL shader and reduced-motion bugs (#4327) | no | unreviewed |
-| commit e7994bf2b | ? | Command bar: a replacement range reaching into the suggestion commits it first, so Undo never strands it | no | unreviewed |
+| commit e7994bf2b | ? | Command bar: a replacement range reaching into the suggestion commits it first, so Undo never strands it | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit c115ecd8a | ? | Command bar: explicit replacement ranges keep their meaning; a failed shortcut recording can be retried | no | unreviewed |
 | commit ac515045e | ? | Command bar: word, line and IME edits keep the suggestion out of Undo; recording a fallback shortcut saves it | no | unreviewed |
 | commit 69e9c6208 | ? | Command bar suggestion stays out of Undo; Auto-hide tabs row records safely, shows conflicts and mouse buttons | no | unreviewed |
 | commit 2d5e824f6 | ? | Keyboard Shortcuts finds Auto-Hide Tabs by "sidebar", and its row shows the shortcut you can change | no | unreviewed |
-| commit a2c163f5c | ? | Text fields: ⌘Z and ⇧⌘Z undo and redo typing again (Settings search, command bar) | no | unreviewed |
+| commit a2c163f5c | ? | Text fields: ⌘Z and ⇧⌘Z undo and redo typing again (Settings search, command bar) | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit eaa90573a | ? | Merge pull request #4317 from ardia-browser/t3/fix-mac-crash-symbolication | no | unreviewed |
 | commit 55848a528 | ? | Merge pull request #4320 from ardia-browser/t3/batch-page-translation | no | unreviewed |
 | commit 412c64c62 | ? | Crash fields and the symbols gate: review fixes for #2371 | no | unreviewed |
@@ -1416,9 +1416,9 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit b423fb9fe | ? | WebUI: a New Tab never lingers over the incoming page on a tab or profile switch (#4286) | no | unreviewed |
 | commit de8bc6546 | ? | Nightly 0.2.49-nightly.1: notes cover what shipped, and nightlies lose the 1-3 bullet cap | no | unreviewed |
 | commit 7fafb1a56 | ? | AGENTS.md: say at once when an instruction caused what the owner asks to change | no | unreviewed |
-| commit c9e6e183c | ? | Light mode: a readable caret and inline completion in every field, and stronger quiet bar glyphs (#4192) | no | unreviewed |
-| commit 1522856c9 | ? | Pages keep hover and clicks under faded-out views; hover loss lasting until quit is reported (#4191) | no | unreviewed |
-| commit 929ff8403 | ? | Peek: the card's top-bar buttons take a press while the card is pinched (#4190) | no | unreviewed |
+| commit c9e6e183c | ? | Light mode: a readable caret and inline completion in every field, and stronger quiet bar glyphs (#4192) | no | skipped-needs-probe (from results/patches_rows.md) |
+| commit 1522856c9 | ? | Pages keep hover and clicks under faded-out views; hover loss lasting until quit is reported (#4191) | no | skipped-needs-probe (from results/patches_rows.md) |
+| commit 929ff8403 | ? | Peek: the card's top-bar buttons take a press while the card is pinched (#4190) | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit cf00130b6 | ? | Minimalism mode: letters stay the default; site logos and custom letters are choices (#4197) | no | unreviewed |
 | commit 473eeff7a | ? | Android: iPhone-parity tab switching, floating page menu and Material You Settings (#4244) | no | unreviewed |
 | commit 2c19cea1b | ? | Telemetry: close the non-Windows gaps from the problem report (#4203) | no | unreviewed |
@@ -1426,7 +1426,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 96e1861c7 | ? | Onboarding: eliminate web/desktop compositor flicker and scroll snap-back judder (#4231) | no | unreviewed |
 | commit 002d487df | ? | Engines: a tab a page opened onto a streaming site moves to WebKit (#2158) (#4178) | no | unreviewed |
 | commit 691fc334b | ? | Clear: a second click closes the tab it kept, as in Arc (#4194) | no | unreviewed |
-| commit 0510ab4b2 | ? | Split View: Esc on a new empty pane closes it (#4188) | no | unreviewed |
+| commit 0510ab4b2 | ? | Split View: Esc on a new empty pane closes it (#4188) | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 2ea13b577 | ? | Merge pull request #4195 from ardia-browser/fix/find-cmd-w-closes-tab | no | unreviewed |
 | commit db4bbc70f | ? | Merge pull request #4224 from luangjokaj/fix/pip-reopens-in-video-shape | no | unreviewed |
 | commit b7aa39dfb | ? | Picture in Picture: review fixes for the forgotten PiP size | no | unreviewed |
@@ -1452,7 +1452,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit d1cdcd53c | ? | CI: right-size the slow Linux jobs and cache Android's Gradle builds (#4137) | no | unreviewed |
 | commit c40cd3192 | ? | win: host the WebUI shell on Chromium's BrowserView with companion browsers and the remaining host calls (#4118) | no | unreviewed |
 | commit 8b88317ae | ? | win: package, install, upgrade and tour the WebUI shell beside the React Native default (#4116) | no | unreviewed |
-| commit 479e79f0c | ? | Onboarding: one scrolling column of questions beside a live preview, opened by a full-screen intro (#3567) | no | unreviewed |
+| commit 479e79f0c | ? | Onboarding: one scrolling column of questions beside a live preview, opened by a full-screen intro (#3567) | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 2a3251058 | ? | Merge pull request #4117 from luangjokaj/fix/60-pip-closes-on-first-press | no | unreviewed |
 | commit cb9ac11da | ? | Windows WebUI (5B-3a): take the platform-neutral Linux patches, UTF-16-safe paths, Windows crash dumps and report drafts (#4115) | no | unreviewed |
 | commit b433191ec | ? | Windows WebUI host: desktop documents, generated routes, startup migration, asset containment, and HTMAXBUTTON state (#4088) | no | unreviewed |
@@ -1499,7 +1499,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit caeaaa77b | ? | Control socket: trust a site in the built-in ad blocker (sites.allowAds, sites.blockAds, sites.adBlocker) (#3852) | no | unreviewed |
 | commit ebf5eaa04 | ? | Session: a damaged session.json is kept aside and restored from a daily backup, never written over (#3821) | no | unreviewed |
 | commit 51d905ec5 | ? | Copied and shared links can't skip tracker stripping (#3807) | no | unreviewed |
-| commit 992be52bd | ? | Secrets stay branded in JS, and telemetry, logs, sync and the socket refuse them (#3833) | no | unreviewed |
+| commit 992be52bd | ? | Secrets stay branded in JS, and telemetry, logs, sync and the socket refuse them (#3833) | no | skipped-needs-probe (from results/ts_logic_packages.md) |
 | commit 635ddbb8b | ? | CI: the PR bots spend a fraction of the shared GITHUB_TOKEN budget (#3882) | no | unreviewed |
 | commit b3ab782f9 | ? | Privacy: audited list of every host Ardia contacts, test-enforced, and notification icons that never fetch from the web (#3811) | no | unreviewed |
 | commit e6419d598 | ? | Plugins: a plugin that can reach the ardia command's full control says so first, on its consent sheet and in Settings › Plugins (#3847) | no | unreviewed |
@@ -1518,7 +1518,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 29eab9289 | ? | Tabs: projecting the store onto Chrome's strips costs the strip's tabs, not tabs × groups × members (#3753) | no | unreviewed |
 | commit 17c57c4a1 | ? | Sync: the Mac and iPhone apps use the Rust core for vault crypto and the recovery phrase (#3733) | no | unreviewed |
 | commit 0edeca085 | ? | CI: split browser tests from 3 to 6 shards, synced with Boat overflow (#3766) | no | unreviewed |
-| commit 1bd0e874e | ? | Hover: the highlight follows a moving pointer while a list scrolls, and never lands on a part the list hides (#3510) | no | unreviewed |
+| commit 1bd0e874e | ? | Hover: the highlight follows a moving pointer while a list scrolls, and never lands on a part the list hides (#3510) | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit a31578ac5 | ? | CI: move long Checks, Linux and Android jobs to Boat when GitHub runners are busy (#3749) | no | unreviewed |
 | commit d2fc2748f | ? | Command bar: late search suggestions add rows below instead of replacing them (#3700) | no | unreviewed |
 | commit 32869801a | ? | Rust core: build the sync core inside Chromium's Linux build with BoringSSL and pass the shared vectors (#3702) | no | unreviewed |
@@ -1534,7 +1534,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit fe5ba6cba | ? | The ardia command fully controls the browser, and the engine stops deleting tabs under live CLI sessions (#3674) | no | unreviewed |
 | commit 277bf39f2 | ? | Launch telemetry: cold_nth and version_age, so a two-day-old version stops reading 50% slower (#3650) (#3675) | no | unreviewed |
 | commit 653edcaf6 | ? | Mac: a hidden WebKit tab no longer blanks every tab opened before it (#3646) | no | unreviewed |
-| commit 65234fa4b | ? | Command bar: ⌘Z after the bar closed no longer crashes (0.2.47) (#3673) | no | unreviewed |
+| commit 65234fa4b | ? | Command bar: ⌘Z after the bar closed no longer crashes (0.2.47) (#3673) | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit c54eb6cb8 | ? | Windows: helper-process crashes are reported, from Crashpad's minidumps (#2442) | no | unreviewed |
 | commit 80384b50c | ? | Windows: report where an unhandled rejection comes from, and fix the one it found (#2522) (#2524) | no | unreviewed |
 | commit d3b8f8ff9 | ? | Report a Problem: Windows reports send, and Try Again starts over when the files changed (#3670) | no | unreviewed |
@@ -1612,7 +1612,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit d83f625cc | ? | Telemetry: nothing is counted while sharing is off, and nothing counted then is ever recorded or sent (#3164) | no | unreviewed |
 | commit 156f85726 | ? | Settings: opening it at a place drops a search left from before (#2855) | no | unreviewed |
 | commit f1f07177c | ? | Sync: another Mac's visits keep the title this Mac's history list has (#2944) | no | unreviewed |
-| commit 85da62788 | ? | React Native macOS: frames follow the window's own screen at its rate (100 Hz on a 100 Hz external display) (#2970) | no | unreviewed |
+| commit 85da62788 | ? | React Native macOS: frames follow the window's own screen at its rate (100 Hz on a 100 Hz external display) (#2970) | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 91d16ceb2 | ? | Sidebar: the page's scroll edges sit in the views it already has (#3135) | no | unreviewed |
 | commit 86d45924f | ? | Content blocker: the first call after a profile unloads loads it again instead of failing (#3115) | no | unreviewed |
 | commit f273400b9 | ? | Perf bench: every journey's measured window opens settled, and the harness's own sleeps are left out of timer counts (#3126) | no | unreviewed |
@@ -1646,7 +1646,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit e5332e0cd | ? | Official plugins: Apple Passwords 1.0.0 is pinned and built in (#2882) | no | unreviewed |
 | commit 917068cff | ? | Android scanner: a pairing code the single QR reader misses gets a second look with the multi-code reader (#2795) | no | unreviewed |
 | commit 06f5df2eb | ? | Tabs: titles centre their capitals on the row, as Dia's do | no | unreviewed |
-| commit 9ad2349f3 | ? | Text: the optical lift applies only to text that has lowercase | no | unreviewed |
+| commit 9ad2349f3 | ? | Text: the optical lift applies only to text that has lowercase | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 3218131e8 | ? | Android moves like the iPhone across the app | no | unreviewed |
 | commit b2a689d0b | ? | Plugins: a password-manager contribution, and Apple Passwords on both engines (#2841) | no | unreviewed |
 | commit ed5d28b02 | ? | Linux DevTools: switching back to a tab no longer leaves docked DevTools blank (#2846) | no | unreviewed |
@@ -1697,7 +1697,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit cf96a732b | ? | Merge the MacBook thread's head into the new-tab panel's closing fix | no | unreviewed |
 | commit 24a83e979 | ? | Linux: stop New Tab lingering over the selected page | no | unreviewed |
 | commit 40229febb | ? | Merge pull request #2007 from maciekzygmunt/fix-sidebar-scroll-jank | no | unreviewed |
-| commit 592beffcf | ? | Sidebar: a tab rename survives its row scrolling out of sight | no | unreviewed |
+| commit 592beffcf | ? | Sidebar: a tab rename survives its row scrolling out of sight | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 510187711 | ? | Merge pull request #2515 from ardia-browser/fix/occlusion-hold-bound | no | unreviewed |
 | commit d7c261c77 | ? | Merge origin/main into fix/occlusion-hold-bound | no | unreviewed |
 | commit 77449e595 | ? | iPhone: the owner's five fixes from build 16 start here | no | unreviewed |
@@ -1739,7 +1739,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit fd70c2864 | ? | Linux: count a page that stops drawing while its toolbar peeks | no | unreviewed |
 | commit 2e073346a | ? | Sidebar titles tell accessibility clients when their text changes | no | unreviewed |
 | commit 6ca1d6f3a | ? | Merge main into fix-sidebar-scroll-jank | no | unreviewed |
-| commit a47c7a515 | ? | Sidebar scroll: a wheel notch no longer blinks the row highlight, and Switch Control reaches every row | no | unreviewed |
+| commit a47c7a515 | ? | Sidebar scroll: a wheel notch no longer blinks the row highlight, and Switch Control reaches every row | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 03448ca64 | ? | Freezes: favicon writes keep no chain, and a slow forced collection stops every later one | no | unreviewed |
 | commit 6552b4ad2 | ? | Merge pull request #2450 from ardia-browser/fix/sync-removal-settles-once | no | unreviewed |
 | commit 0f660c4ca | ? | Dia import keeps the sidebar: folders, nesting, favourites and spaces come from Dia's own tabs.db | no | unreviewed |
@@ -2294,7 +2294,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit ea0704f77 | ? | ardia browse set viewport: back on over the token connection, held behind a gate that verifies the displayed frame | no | unreviewed |
 | commit 218957678 | ? | Merge pull request #1447 from ardia-browser/t3/windows-engine-unblocked-calls | no | unreviewed |
 | commit 945ec2c66 | ? | Telemetry: count WebKit media faults on streaming sites (key-system answers, media errors, play rejections) | no | unreviewed |
-| commit 8f4875e7c | ? | Command bar: its field editor records undo, so ⌘Z and Edit › Undo / Redo work while it has focus | no | unreviewed |
+| commit 8f4875e7c | ? | Command bar: its field editor records undo, so ⌘Z and Edit › Undo / Redo work while it has focus | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 4d2a5d2c0 | ? | Videos: the about:blank fix filmed, in fixes-0246-about-blank and release-0246 | no | unreviewed |
 | commit 071394417 | ? | ardia browse set viewport: gated over the token connection again for 0.2.46, as in 0.2.45 | no | unreviewed |
 | commit 301206889 | ? | menus-test: picks submenu choices by title, reads the clipboard through readText, and knows New Tab reuse | no | unreviewed |
@@ -2321,7 +2321,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 6464df8ee | ? | Telemetry: count the stuck page drags the engine ended | no | unreviewed |
 | commit 2ff079b97 | ? | Videos: release-0246, the 0.2.46 before and after film | no | unreviewed |
 | commit 4ec0204e1 | ? | Merge pull request #1414 from ardia-browser/t3/windows-launch-split-updater-fixes | no | unreviewed |
-| commit 6b08ba9b4 | ? | iPhone sync: Pin to Mac pins a page once, a corrected phrase joins again, and Macs show no stale time | no | unreviewed |
+| commit 6b08ba9b4 | ? | iPhone sync: Pin to Mac pins a page once, a corrected phrase joins again, and Macs show no stale time | no | covered (from results/ts_sync_rows.md) |
 | commit 4a2419e63 | ? | Merge pull request #1409 from ardia-browser/t3/fix-windows-engine-bugs | no | unreviewed |
 | commit ae828a274 | ? | Windows import: close Greptile's review of #1357 | no | unreviewed |
 | commit c0cfe89bc | ? | Video upscaling test: a real tab share closes the gate and opens it again | no | unreviewed |
@@ -2371,7 +2371,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit a433c29b0 | ? | PiP: measure the window's framing from WindowServer captures (pip-framing) | no | unreviewed |
 | commit 89906fef8 | ? | Page popovers open beside their button when the sidebar is on the right | no | unreviewed |
 | commit 7c854a066 | ? | Search suggestions go through the browser, not React Native's fetch | no | unreviewed |
-| commit e569b033f | ? | Sidebar: the New Tab row stops looking highlighted once the pointer leaves | no | unreviewed |
+| commit e569b033f | ? | Sidebar: the New Tab row stops looking highlighted once the pointer leaves | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit c0725465e | ? | Onboarding: Helium is found on this Mac and imports from there | no | unreviewed |
 | commit 9c752dc5c | ? | Onboarding: Glass or classic? previews each choice with the app's own glass | no | unreviewed |
 | commit 6984a4ca8 | ? | Omnibox: a click on the address edits it in place; ⌘L follows it | no | unreviewed |
@@ -2415,14 +2415,14 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 76f9b3015 | ? | Translate: no passage dropped, no stale answer applied, a new document ends it at once | no | unreviewed |
 | commit ee8d96219 | ? | Translate: each passage shows as the model answers it, on-screen text first | no | unreviewed |
 | commit 0d4d273c5 | ? | Window resize: the window's views stop re-rendering on every resize step, so a tiled divider drag keeps up | no | unreviewed |
-| commit c487cee46 | ? | TextInput: a selection-only update sends no text, so it can't replace marked text | no | unreviewed |
+| commit c487cee46 | ? | TextInput: a selection-only update sends no text, so it can't replace marked text | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 34822fc2e | ? | Hide toolbar while scrolling: a scroll move against the wheel's direction is the page's, so a chat no longer bounces the bar | no | unreviewed |
 | commit 246e5e778 | ? | Web Store: an install goes on with the default icon when the listing's icon can't be fetched | no | unreviewed |
 | commit d16ec1bf1 | ? | Auto-hide tabs: the saved copies and the launch window follow the setting too | no | unreviewed |
 | commit df9b9c0e6 | ? | Extensions: a private window shows every extension allowed in incognito, not only split-mode ones | no | unreviewed |
 | commit 742608a92 | ? | Screen sharing: screens and windows ask for Screen Recording, and Ardia's own windows can be shared | no | unreviewed |
 | commit b756cf321 | ? | Calendar: Connect opens the Calendars privacy pane when macOS won't ask, and says why | no | unreviewed |
-| commit dadeca169 | ? | Command bar: Korean keeps composing after a syllable commits | no | unreviewed |
+| commit dadeca169 | ? | Command bar: Korean keeps composing after a syllable commits | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit dda2c51cc | ? | Split view: ⌘W closes the focused pane only; closing a window never loses another profile's shared tabs | no | unreviewed |
 | commit 6231ca098 | ? | Arc import: split views come over as splits, and no pinned tab is dropped | no | unreviewed |
 | commit fd945bc7a | ? | Sync: a cycle that writes no snapshot never removes one, so concurrent idle pruning can't empty the folder | no | unreviewed |
@@ -2501,9 +2501,9 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit f4ea0d265 | ? | CLI read/script: temp tabs owned in the registry, no nested batch, cap and redaction fixes | no | unreviewed |
 | commit 0e150f7a8 | ? | Dashboard: Agent feedback panel on Errors | no | unreviewed |
 | commit 38c49fd91 | ? | Sidebar: thousands of tabs no longer crash the app out of memory at launch | no | unreviewed |
-| commit 7c066f805 | ? | Images: a network task is retained and running before its handler can finish it | no | unreviewed |
+| commit 7c066f805 | ? | Images: a network task is retained and running before its handler can finish it | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 3e4317c52 | ? | ArdiaCore: a window's closing Browser takes no more tabs | no | unreviewed |
-| commit c7ba7d729 | ? | Images: a cancelled image load no longer frees the network callback it is running | no | unreviewed |
+| commit c7ba7d729 | ? | Images: a cancelled image load no longer frees the network callback it is running | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit cbbcb3d5c | ? | Window close: two windows sharing tabs both close when closed back to back | no | unreviewed |
 | commit 352bcfd44 | ? | Control pill: name the app running the ardia command | no | unreviewed |
 | commit fcdb61d90 | ? | Engine: Widevine answers as supported, so Apple's store checkout works | no | unreviewed |
@@ -2718,7 +2718,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit d94f62e34 | ? | Site: a page per nav item and per release, for search | no | unreviewed |
 | commit 7233baf1b | ? | Scripts: a Debug build's code is in Ardia.debug.dylib, so look there for ArdiaLaunchConfig | no | unreviewed |
 | commit b973a51e1 | ? | State: sidebar menus, close controls and tile-folder actions move to state/sidebar | no | unreviewed |
-| commit ea19c0b11 | ? | Launch environment: the app reads its settings once, through ArdiaLaunchConfig | no | unreviewed |
+| commit ea19c0b11 | ? | Launch environment: the app reads its settings once, through ArdiaLaunchConfig | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 057c82e5a | ? | Conventions check: a closing JSX tag no longer starts a regex, and a layer's own folder maps to its layer | no | unreviewed |
 | commit e997be052 | ? | Agent tools: ui-snapshots captures 62 UI states and diffs them pixel by pixel | no | unreviewed |
 | commit 1bfa89b49 | ? | Shell: typed calls into ArdiaCore, no compatibility probes | no | unreviewed |
@@ -2773,7 +2773,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 8918ebe4a | ? | Private windows: an Incognito heading, a private search field and a sidebar badge | no | unreviewed |
 | commit 39ea4e7e7 | ? | Videos: fixes-0243, before and after for 0.2.41-nightly.3's fixes | no | unreviewed |
 | commit 3ee247e41 | ? | Telemetry: every copy sends one anonymous "opened today" count a day, sharing on or off | no | unreviewed |
-| commit 15a329ff8 | ? | Text fields: a placeholder update during an edit keeps the text in the field's own colour | no | unreviewed |
+| commit 15a329ff8 | ? | Text fields: a placeholder update during an edit keeps the text in the field's own colour | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit c7a96ffe7 | ? | Import: an Arc favorite also in a pinned folder or row comes in as a tile, and onboarding doesn't pin imported sites twice | no | unreviewed |
 | commit 69c5405d8 | ? | Videos: fixes-0242, before and after for 0.2.41-nightly.2's fixes | no | unreviewed |
 | commit e718293d3 | ? | Engines: WebKit fixes from the second review of a00d2cc4 | no | unreviewed |
@@ -2788,7 +2788,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit a58eaa382 | ? | Perf: the 0.2.39 to 0.2.40 gate, fast-tracked | no | unreviewed |
 | commit 124d4e89e | ? | Ratchet: 0.2.40's ceilings, 35 raised by reason and 6 lowered | no | unreviewed |
 | commit 17ca55fee | ? | Window drag: follow the pointer when the window server doesn't take the move | no | unreviewed |
-| commit 765130d3c | ? | Text fields: ⌘Z after the command bar closed no longer crashes the app | no | unreviewed |
+| commit 765130d3c | ? | Text fields: ⌘Z after the command bar closed no longer crashes the app | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 06829f56f | ? | Shortcuts: a ⌘ or ⇧⌘ arrow binding yields to text fields, not only ⌘← and ⌘→ | no | unreviewed |
 | commit b104fda9b | ? | Little Ardia: pick its profile, from the bar or the menus, as in Little Arc | no | unreviewed |
 | commit 68590468d | ? | Little Ardia: choose the profile from the File and Dock menus | no | unreviewed |
@@ -2803,10 +2803,10 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 9e44a9be4 | ? | Floating sidebar: it stays out while its menus, hover card, rename or icon picker are in use | no | unreviewed |
 | commit 07645475e | ? | Revert "Pinned tiles stay in balanced rows, as in Arc" | no | unreviewed |
 | commit 63cb2e2b5 | ? | Live folders: the PR hover card's footer wraps instead of overflowing | no | unreviewed |
-| commit 0c7325cfb | ? | Dead keys no longer crash the app (renaming a tab with á or à) | no | unreviewed |
+| commit 0c7325cfb | ? | Dead keys no longer crash the app (renaming a tab with á or à) | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 75522a0aa | ? | Pinned tiles stay in balanced rows, as in Arc | no | unreviewed |
-| commit 2e5ad702f | ? | Zoom: views track the window during the animation too, mounts in one ordered queue | no | unreviewed |
-| commit 2f4aa603b | ? | Zoom: a double-clicked or Window › Zoom window lays out fully again | no | unreviewed |
+| commit 2e5ad702f | ? | Zoom: views track the window during the animation too, mounts in one ordered queue | no | skipped-needs-probe (from results/patches_rows.md) |
+| commit 2f4aa603b | ? | Zoom: a double-clicked or Window › Zoom window lays out fully again | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 4daf335ca | ? | Sync: back to per-adapter publish-then-apply; order drops the departure rule | no | unreviewed |
 | commit a016ec135 | ? | Engine: auto PiP calls a page's handler only where Chrome would; PiP reports its real result; page messages are capped in the renderer and the launch buffer | no | unreviewed |
 | commit 267c89036 | ? | Folder tiles: a folder's name is its own record, newest write wins | no | unreviewed |
@@ -2828,14 +2828,14 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 9c4d87c1f | ? | Acceptance: startup-accept-language and site-data-clear expect Helium's defaults | no | unreviewed |
 | commit 77fd50c0b | ? | Dead code: four leftovers nothing reaches | no | unreviewed |
 | commit 66e84399c | ? | New tabs no longer flash white before the page paints (GitHub issue #23) | no | unreviewed |
-| commit 8bd086c85 | ? | react-native-macos: a mouse touch matches its own down, so JS never gets a null touch | no | unreviewed |
+| commit 8bd086c85 | ? | react-native-macos: a mouse touch matches its own down, so JS never gets a null touch | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 21dd2af7a | ? | Content blocker: Helium's list mirror stays off until Codex round 3 clears 5697274d | no | unreviewed |
 | commit 5697274d2 | ? | Content blocker: Helium's list mirror back on, hardened after Codex round 2 | no | unreviewed |
 | commit e85852f99 | ? | Content blocker: Helium's list mirror off for now; every list updates from its own hosts as in stock uBO | no | unreviewed |
 | commit 80698ef38 | ? | Content blocker: only third-party lists go through Helium's mirror, chosen at fetch time, nothing of it stored | no | unreviewed |
 | commit bc0dade8a | ? | Content blocker: uBlock Origin's lists update through Helium's list mirror first, their own hosts second | no | unreviewed |
 | commit 0d81128f9 | ? | Bangs: the query can't pick the host, ? always wins, Enter waits for the list, a native fetch for the refresh | no | unreviewed |
-| commit 0cb7eebc6 | ? | Command bar: !bangs, from Helium's list (Kagi's bangs plus imput's) | no | unreviewed |
+| commit 0cb7eebc6 | ? | Command bar: !bangs, from Helium's list (Kagi's bangs plus imput's) | no | covered (from results/packages_engine_rest.md) |
 | commit 01d0bf2c4 | ? | Content blocker: Helium's uBlock Origin when the engine has it, with each profile's settings moved over first | no | unreviewed |
 | commit b79178f57 | ? | shortcuts-test: focus "page" and "devtools" pick the right view; DevTools' own keys | no | unreviewed |
 | commit b833d76c1 | ? | Early window: the picture keeps the active tile's shadow, and a JS reload during the handoff keeps the picture | no | unreviewed |
@@ -2851,13 +2851,13 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit f29f2badf | ? | Engine: CRLSet, PKI Metadata and the SSL error assistant update again | no | unreviewed |
 | commit 4e4822421 | ? | docs: how to block a compromised certificate in the engine | no | unreviewed |
 | commit 16656398a | ? | Engine: distrust the compromised eMudhra intermediates and their root | no | unreviewed |
-| commit 6d7277fda | ? | react-native-macos: a container whose children change leaves the ones already in place alone | no | unreviewed |
+| commit 6d7277fda | ? | react-native-macos: a container whose children change leaves the ones already in place alone | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit c74eafc2f | ? | Profile themes: adoption survives re-enabling and bad files, presets adopt, an applied theme ends it | no | unreviewed |
 | commit b78159b77 | ? | Top tab strip: a tab let go just past the last pinned tile pins there instead of landing nowhere; tab-drag and windowing tests fit today's app | no | unreviewed |
 | commit 53babf376 | ? | Profile themes: a profile paired on joining takes the synced theme, pth: beats a legacy th, bounded Arc import | no | unreviewed |
-| commit 1aa62f361 | ? | Sync shared data: share: waits out damaged files too, and a sharing profile's prof: goes out with its share: | no | unreviewed |
+| commit 1aa62f361 | ? | Sync shared data: share: waits out damaged files too, and a sharing profile's prof: goes out with its share: | no | covered (from results/ts_sync_rows.md) |
 | commit 36b290dad | ? | Pinned tabs: one live page per pin across windows, as in Dia | no | unreviewed |
-| commit b6cff9ce5 | ? | Sync shared data: share: is written only when the scope has no record of it, after this session's first pull | no | unreviewed |
+| commit b6cff9ce5 | ? | Sync shared data: share: is written only when the scope has no record of it, after this session's first pull | no | covered (from results/ts_sync_rows.md) |
 | commit 8d71040cf | ? | Profile themes: their own sync record, both of an Arc theme's looks, capped import, tiled noise | no | unreviewed |
 | commit 73830768d | ? | New tab can open the command bar (Arc's), and a Move to Pinned shortcut that toggles | no | unreviewed |
 | commit e7c77c781 | ? | Sync shared data: a share: record is written once, and a profile whose owner hasn't synced yet waits | no | unreviewed |
@@ -2866,7 +2866,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit f5156fb49 | ? | Sync: a profile added from another Mac shares the same profile's data there, so Settings › Profiles shows its Shared data row | no | unreviewed |
 | commit c7d50186c | ? | Videos: nightly4-fixes, a demo of 0.2.39-nightly.4's fixes | no | unreviewed |
 | commit d0730bc4b | ? | New Tab box: site search keeps the text to restore across a tab switch | no | unreviewed |
-| commit a3ebfee99 | ? | Command bar: leaving site search no longer closes it | no | unreviewed |
+| commit a3ebfee99 | ? | Command bar: leaving site search no longer closes it | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit a6875ce10 | ? | Page script: the scroll listener reads no layout, theme-color media are watched, and its timers are its own | no | unreviewed |
 | commit 690e026ee | ? | Scrolling: Battery Saver stays lifted for the whole of an input, and cc's input tail counts from the right frame | no | unreviewed |
 | commit 1d892411c | ? | Perf: scroll-frames.mjs measures whether scroll-following content keeps up with the compositor | no | unreviewed |
@@ -2892,8 +2892,8 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 51610adc3 | ? | Engine: Ardia Scripts resolves each prefix of a load path before collapsing .. | no | unreviewed |
 | commit 0e18c7eea | ? | Picture in Picture: the mini player moves itself under the pointer | no | unreviewed |
 | commit fd7093318 | ? | ardia scripts: TypeScript userscripts; exec gets pinned() and history() | no | unreviewed |
-| commit 90fbc4047 | ? | Command bar: Backspace leaves site search only from an empty field | no | unreviewed |
-| commit c4058202e | ? | Command bar: Tab enters site search during inline completion, Backspace leaves it | no | unreviewed |
+| commit 90fbc4047 | ? | Command bar: Backspace leaves site search only from an empty field | no | skipped-needs-probe (from results/patches_rows.md) |
+| commit c4058202e | ? | Command bar: Tab enters site search during inline completion, Backspace leaves it | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 9b9171e6a | ? | Ratchet: 0.2.38's ceilings for the features it added | no | unreviewed |
 | commit 3c344091c | ? | Dashboard: label every metric by source, and fix the review findings | no | unreviewed |
 | commit 899d66a81 | ? | Feature lists: a later entry for a feature replaces the earlier one, and switches stay before -- | no | unreviewed |
@@ -2946,9 +2946,9 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 7884dcd67 | ? | Release 0.2.37: perf gate against 0.2.36, and the notes' Faster section | no | unreviewed |
 | commit e223dadf2 | ? | Sidebar motion: closing a tab costs no extra commit | no | unreviewed |
 | commit 60334ff27 | ? | Release 0.2.37: notes cover the full-screen Space swipe fix | no | unreviewed |
-| commit db65a30f3 | ? | Hover check: no previews under the sidebar omnibox, overrides in Debug only, leaves inner-first | no | unreviewed |
-| commit c9914fecb | ? | Hover check: leaves before enters, scrolls through the check, enters wait for mouse-up | no | unreviewed |
-| commit 21fb480e2 | ? | Sidebar: hover follows the layout, and tabs animate inside groups | no | unreviewed |
+| commit db65a30f3 | ? | Hover check: no previews under the sidebar omnibox, overrides in Debug only, leaves inner-first | no | skipped-needs-probe (from results/patches_rows.md) |
+| commit c9914fecb | ? | Hover check: leaves before enters, scrolls through the check, enters wait for mouse-up | no | skipped-needs-probe (from results/patches_rows.md) |
+| commit 21fb480e2 | ? | Sidebar: hover follows the layout, and tabs animate inside groups | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 074242902 | ? | CONTRIBUTING.md: the owner's standing asks, for outside contributors | no | unreviewed |
 | commit fa2b70baa | ? | AppleScript: javascript: URLs need the same consent as execute | no | unreviewed |
 | commit b4f65aad2 | ? | Security: the profile gate also covers SSLKEYLOGFILE and chrome://flags | no | unreviewed |
@@ -2976,10 +2976,10 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 34e7df745 | ? | Docs: the spike host is gone | no | unreviewed |
 | commit e360995aa | ? | Delete the ArdiaCore spike host: it no longer compiles and nothing runs it | no | unreviewed |
 | commit 883932c67 | ? | Cleanup: drop unused locals, props and imports | no | unreviewed |
-| commit 6a625209e | ? | Rename Arcadia to Ardia: app, engine and packages | no | unreviewed |
+| commit 6a625209e | ? | Rename Arcadia to Ardia: app, engine and packages | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 9a7fe99d3 | ? | Videos: the film's lines in Arcadia's voice | no | unreviewed |
 | commit 52194ad4e | ? | DMG: review fixes for the window's scripts | no | unreviewed |
-| commit 7f80918a8 | ? | Rename Netnyahoo to Arcadia across the code | no | unreviewed |
+| commit 7f80918a8 | ? | Rename Netnyahoo to Arcadia across the code | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 520605bba | ? | Engine: launch no longer waits on macOS's policy check (ChromeMain → BrowserMain 92 → 114 ms on 0.2.31, back to CEF's) | no | unreviewed |
 | commit 8c1085a40 | ? | Acceptance: pip-window and fullscreen-transition-picture pass on a Mac with a second display, and every run | no | unreviewed |
 | commit e37fa5969 | ? | Engine: closing pinned tabs and clearing history in chrome://settings no longer abort the app | no | unreviewed |
@@ -2991,7 +2991,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 0411d8ff1 | ? | Typed text: host:port, IDN hosts and Chrome's registry list decide what is a URL | no | unreviewed |
 | commit 3d51e4261 | ? | Release notes 0.2.29: the 0.2.17 table, fixes first | no | unreviewed |
 | commit 5d2bb9029 | ? | Peek: the panel holds still at the window's edge, and goes away however the pointer leaves | no | unreviewed |
-| commit fdc4b463b | ? | Peek: the panel slides away when the pointer leaves; the traffic lights ride in it | no | unreviewed |
+| commit fdc4b463b | ? | Peek: the panel slides away when the pointer leaves; the traffic lights ride in it | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit b5264634e | ? | Frame rig: the sidebar slide in Arc's layout; bench switches reach a Release app's JS | no | unreviewed |
 | commit b65f55a2a | ? | New Tab prewarm: hidden, and never in Chrome's closed-tab list; the bar's preconnect and prerender removed | no | unreviewed |
 | commit e172113b5 | ? | Launch: the focused window's page starts loading before the app's window is up | no | unreviewed |
@@ -3013,7 +3013,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit b45e19e2b | ? | Merge PR #4: Secure text fields no longer crash the app when focused or drawn | no | unreviewed |
 | commit 17302bd2d | ? | Launch film, round 10: the land frame closes every swipe, the 16:9 peek hides behind the window, a real hop | no | unreviewed |
 | commit bed51a969 | ? | Launch film, round 9: every swipe on the same eased curve, a clean 9:16 peek, a fuller end card | no | unreviewed |
-| commit c6f220355 | ? | Profile switches no longer slow down with every switch | no | unreviewed |
+| commit c6f220355 | ? | Profile switches no longer slow down with every switch | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 1e47fa21d | ? | Launch film, round 2: the swipe is the film, Big Yahu moves, the score is sampled | no | unreviewed |
 | commit 3597b88fc | ? | Acceptance: the New Tab launch checks run without a page first; chrome-data-test's cases move in | no | unreviewed |
 | commit eabbeeb81 | ? | Builds: one quiet command, in parallel; the xcodebuild lock is per derived data | no | unreviewed |
@@ -3040,7 +3040,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 53ed19ca1 | ? | A page without a background shows the app's card once, as on 0.2.21 | no | unreviewed |
 | commit 33732afde | ? | NNCore: a tab moved to another window keeps its theme colour | no | unreviewed |
 | commit f79984cd2 | ? | NNCore: a deleted profile's folder goes, and nothing loads the profile back | no | unreviewed |
-| commit c7ebd6004 | ? | React Native's timers run on the display link in a visible app: requestAnimationFrame at the display rate, not ~1000 a second | no | unreviewed |
+| commit c7ebd6004 | ? | React Native's timers run on the display link in a visible app: requestAnimationFrame at the display rate, not ~1000 a second | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit ebde61875 | ? | A tab moved to a new window never loses its page: the window's React content keeps its size, and a view that goes parks its live tab | no | unreviewed |
 | commit 568193480 | ? | Windows: a window closed when its last tab moves out leaves the screen before its page does | no | unreviewed |
 | commit 3d6240228 | ? | Toolbar re-renders only for what it shows, not on every progress report | no | unreviewed |
@@ -3050,7 +3050,7 @@ Status values: covered by a test, already covered, or skipped with a reason. Eve
 | commit 90ff630c0 | ? | NNCore: a window never gets a dead profile; the host's own pages stay out of history; acceptance for the release blockers | no | unreviewed |
 | commit 4b0d06971 | ? | NNCore: NNNativeMessaging as real files, and the docs' last paths into packages/cef | no | unreviewed |
 | commit 0f4a95be9 | ? | Test instances keep their defaults, keychain items and update checks in their data dir | no | unreviewed |
-| commit 364f5f7ef | ? | expo-modules-core: prepare the JS runtime on the JS thread only | no | unreviewed |
+| commit 364f5f7ef | ? | expo-modules-core: prepare the JS runtime on the JS thread only | no | skipped-needs-probe (from results/patches_rows.md) |
 | commit 8f1074f16 | ? | The fold: apps/browser/macos builds the app on NNCore | no | unreviewed |
 | commit 09fe90cc6 | ? | NNCore: Chrome's strings say Netnyahoo, the full password prompt, session cookies kept, test Cast and Bluetooth | no | unreviewed |
 | commit 9f09fbf3c | ? | NNCore acceptance: extension-configure proves what the app's settings pass to configure | no | unreviewed |
