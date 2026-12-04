@@ -276,7 +276,7 @@ const TRUSTED_INSTALL = edited(INSTALL, [
   ["      });\n    },\n  });\n}\n", "      });\n    },\n  };\n  Object.defineProperty(window, KEY, { value: p, configurable: false, enumerable: false, writable: false });\n}\n"],
 ]);
 
-export const REFUSED_PICKER = { refused: true } as const;
+const REFUSED_PICKER = { refused: true } as const;
 
 export function trustedPickerCall(op: "start" | "cancel" | "apply" | "unhide", ...args: unknown[]): string {
   return `try {\n${TRUSTED_INSTALL}\n} catch (e) {}

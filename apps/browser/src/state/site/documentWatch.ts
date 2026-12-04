@@ -13,10 +13,6 @@ export function stopDocumentWatch(tabId: string) {
   watching.delete(tabId);
 }
 
-export function watchedDocuments(): number {
-  return watching.size;
-}
-
 export async function watchDocument(tabId: string, port: DocumentWatchPort, pollMs: number): Promise<void> {
   const generation = ++generations;
   watching.set(tabId, generation);

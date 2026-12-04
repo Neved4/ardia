@@ -39,7 +39,7 @@ function noteReceived(n: WebNotification) {
 
 export const showWebNotification = (tabId: string, n: WebNotification) => showStampedWebNotification(tabId, n, consentToken());
 
-export function showStampedWebNotification(tabId: string, n: WebNotification, consent: ConsentToken | null) {
+function showStampedWebNotification(tabId: string, n: WebNotification, consent: ConsentToken | null) {
   if (__DEV__) noteReceived(n);
   noteWebNotificationFromShim();
   const s = useBrowser.getState();
@@ -96,23 +96,6 @@ export function closeWebNotification(engineId: string) {
     shown.delete(id);
     void removeNotifications([id]);
   }
-}
-
-export function handleWebNotificationResponse({ id, action, tabId, data }: NotificationResponse): boolean {
-  if (!id.startsWith("web:")) return false;
-  const engineId = (data as { engineId?: string } | null)?.engineId;
-  if (engineId && shown.get(id) === engineId) shown.delete(id);
-  const tab = tabId ? useBrowser.getState().tabs[tabId] : undefined;
-  if (tab && action === "click") {
-    noteWebNotificationClicked();
-    switchToTab(tab.id);
-    focus(tab.windowId);
-  }
-  if (!engineId) return true;
-  const inTab = () => (tab ? webviews.get(tab.id)?.notificationAction(engineId, action) : undefined);
-  if (engineId.startsWith("wk-")) void webKitNotificationAction(engineId, action).catch(inTab);
-  else void inTab();
-  return true;
 }
 
 let asked = false;

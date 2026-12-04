@@ -14,20 +14,20 @@ type DeveloperModeSites = Settings["developerModeSites"];
 const WEB_HOST = /^https?:\/\/(?:[^@/?#]*@)?(\[[0-9a-f:.]+\]|[^:/?#]+)/i;
 const LOOPBACK_HOST = /^(?:localhost|[^/?#:@\s]+\.localhost|127(?:\.\d{1,3}){1,3}|0\.0\.0\.0|\[::1\])$/i;
 
-export function developerModeHost(url: string): string | null {
+function developerModeHost(url: string): string | null {
   const host = WEB_HOST.exec(url)?.[1];
   return host ? host.toLowerCase().replace(/\.$/, "") : null;
 }
 
-export const isLoopbackHost = (host: string): boolean => LOOPBACK_HOST.test(host);
+const isLoopbackHost = (host: string): boolean => LOOPBACK_HOST.test(host);
 
-export function developerModeOn(sites: DeveloperModeSites | undefined, url: string): boolean {
+function developerModeOn(sites: DeveloperModeSites | undefined, url: string): boolean {
   const host = developerModeHost(url);
   if (!host) return false;
   return sites && Object.hasOwn(sites, host) ? sites[host]! : false;
 }
 
-export function developerModeSitesWith(sites: DeveloperModeSites, host: string, on: boolean): DeveloperModeSites {
+function developerModeSitesWith(sites: DeveloperModeSites, host: string, on: boolean): DeveloperModeSites {
   const next: DeveloperModeSites = { ...sites, [host]: on };
   if (!on) delete next[host];
   return next;

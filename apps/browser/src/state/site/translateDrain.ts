@@ -2,13 +2,13 @@ export type Passage = [number, [number, string][], number?];
 export type Translated = [number, string | null];
 export type PageBatch = { passages: unknown[]; more: boolean; gone: boolean; done: number; total: number };
 
-export const PACK_CHARS = 600;
-export const FIRST_PACK_CHARS = 60;
+const PACK_CHARS = 600;
+const FIRST_PACK_CHARS = 60;
 export const PACK_PASSAGES = 24;
-export const FAILED_PACKS_IN_A_ROW = 3;
-export const LONG_PASSAGE = 200;
+const FAILED_PACKS_IN_A_ROW = 3;
+const LONG_PASSAGE = 200;
 export const PASSAGE_RETRIES = 2;
-export const PACK_SEPARATOR = " · ";
+const PACK_SEPARATOR = " · ";
 
 type DrainPort = {
   inFlight: number;
@@ -34,7 +34,7 @@ const cleanPassages = (passages: unknown[]): Passage[] =>
 
 const sizeOf = ([, pieces]: Passage) => pieces.reduce((n, [, text]) => n + text.length, 0);
 
-export function packsOf(passages: Passage[]): Passage[][] {
+function packsOf(passages: Passage[]): Passage[][] {
   const packs: Passage[][] = [];
   let short: Passage[] = [];
   let shortChars = 0;

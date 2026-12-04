@@ -8,13 +8,13 @@ import { getPassword, savePassword, unlockPasswords, type PasswordSecret } from 
 
 const UNLOCK_MS = 5 * 60_000;
 
-export const usePasswordUnlocks = create<{ unlocked: Record<string, true> }>()(() => ({ unlocked: {} }));
+const usePasswordUnlocks = create<{ unlocked: Record<string, true> }>()(() => ({ unlocked: {} }));
 
 const relocks = new Map<string, ReturnType<typeof setTimeout>>();
 let watchingForLock = false;
 let revocations = 0;
 
-export function lockPasswords() {
+function lockPasswords() {
   revocations++;
   for (const timer of relocks.values()) clearTimeout(timer);
   relocks.clear();

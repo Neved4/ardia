@@ -114,7 +114,7 @@ const recordHeldOff = (profile: string, held: boolean) =>
 
 const markGivenBack = (profile: string) => rewriteRecord((profiles, restored) => void (profiles.has(profile) && restored.add(profile)));
 
-export const OFFER_TO_SAVE_RETRY = { firstMs: 30_000, maxMs: 300_000 };
+const OFFER_TO_SAVE_RETRY = { firstMs: 30_000, maxMs: 300_000 };
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 let retryDelay = 0;
 

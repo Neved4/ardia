@@ -5,7 +5,7 @@ import { currentTab } from "../browser/current";
 import { siteKey } from "../groups/groupNames";
 import { notePanelHint } from "../telemetry/passwordManagerCounts";
 
-export const PANEL_HINTS_DOCUMENT = "password-panel-hints.json";
+const PANEL_HINTS_DOCUMENT = "password-panel-hints.json";
 const PANEL_HINT_DISMISSALS = 3;
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
@@ -22,7 +22,7 @@ function dismissalsByProfile(): Record<string, number> {
   return dismissals;
 }
 
-export function panelHintLabel(url: string | undefined): string | null {
+function panelHintLabel(url: string | undefined): string | null {
   if (!url || !/^https?:/i.test(url)) return null;
   const label = siteKey(url);
   return LABEL.test(label) ? label : null;
@@ -49,4 +49,3 @@ export function panelHintReported(tabId: string, hint: FieldProviderHint) {
   saveDocument(PANEL_HINTS_DOCUMENT, JSON.stringify({ version: 1, dismissals: counts }));
 }
 
-export const forgetPanelHintsForTests = () => void (dismissals = null);

@@ -52,7 +52,7 @@ export async function clearSiteDataAfterConfirm(tab: Pick<Tab, "id" | "windowId"
 
 type ReloadMenuState = { blocker: "on" | "off" | "offInSettings" | "unavailable" };
 
-export function reloadMenuItems({ blocker }: ReloadMenuState): MenuItem[] {
+function reloadMenuItems({ blocker }: ReloadMenuState): MenuItem[] {
   return menuSections(
     [
       { id: "reload", title: "Reload", symbol: "arrow.clockwise", ...menuShortcut("reload") },

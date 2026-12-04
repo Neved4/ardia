@@ -31,7 +31,7 @@ const MAX_FILTER = 1024;
 export type HiddenElement = { filter: string; host: string; selector: string; session: boolean };
 type PickResult = { selector?: string; cancelled?: boolean; refused?: boolean } | null;
 
-export function hidingHost(url: string | null | undefined): string | null {
+function hidingHost(url: string | null | undefined): string | null {
   if (!url) return null;
   try {
     const parsed = new URL(url);
@@ -48,7 +48,7 @@ const PICKER_SELECTOR = /^(?:[-\w.#>\s\u0080-\uffff]|\[[-\w]+="[^"\\]*"\]|:nth-o
 
 const inPickerGrammar = (selector: string) => PICKER_SELECTOR.test(selector.replace(CSS_ESCAPE, "a"));
 
-export function hidingFilter(host: string, selector: string): string | null {
+function hidingFilter(host: string, selector: string): string | null {
   const filter = `${host}##${selector.trim()}`;
   return filter.length <= MAX_FILTER && HIDING_RULE.test(filter) && inPickerGrammar(selector.trim()) ? filter : null;
 }
@@ -58,18 +58,18 @@ const CSS_LINE_BREAK = /[\r\n\f]/;
 const ESCAPED_IN_ATTRIBUTE = /[\x01-\x1f\x7f\x85\u2028\u2029{}]|(?<=\/)\*/g;
 const cssEscape = (c: string) => `\\${c.charCodeAt(0).toString(16)} `;
 
-export function savablePickedSelector(selector: string): string | null {
+function savablePickedSelector(selector: string): string | null {
   if (CSS_LINE_BREAK.test(selector)) return null;
   return selector.replace(PICKED_ATTRIBUTE, (_, name: string, value: string) => `[${name}="${value.replace(ESCAPED_IN_ATTRIBUTE, cssEscape)}"]`);
 }
 
-export function parseHidingFilter(filter: string, session = false): HiddenElement | null {
+function parseHidingFilter(filter: string, session = false): HiddenElement | null {
   if (!HIDING_RULE.test(filter)) return null;
   const at = filter.indexOf("##");
   return { filter, host: filter.slice(0, at), selector: filter.slice(at + 2), session };
 }
 
-export const coversHost = (ruleHost: string, host: string) => host === ruleHost || host.endsWith(`.${ruleHost}`);
+const coversHost = (ruleHost: string, host: string) => host === ruleHost || host.endsWith(`.${ruleHost}`);
 
 export function hiddenElementTitle(selector: string): string {
   const last = selector.split(/\s*>\s*|\s+/).pop() ?? selector;
@@ -81,18 +81,6 @@ export const useHiddenElements = create<{ session: Record<string, string[]>; cha
 const changed = () => useHiddenElements.setState((s) => ({ changes: s.changes + 1 }));
 
 const privateWindowOf = (profile: string) => (isIncognitoProfile(profile) ? profile.slice("incognito:".length, profile.indexOf("@")) : null);
-
-export function startHiddenElements() {
-  return useBrowser.subscribeTo(["windows"], (s, prev) => {
-    if (s.windows === prev.windows) return;
-    const session = useHiddenElements.getState().session;
-    const kept = Object.entries(session).filter(([profile]) => {
-      const windowId = privateWindowOf(profile);
-      return !windowId || !!s.windows[windowId];
-    });
-    if (kept.length !== Object.keys(session).length) useHiddenElements.setState({ session: Object.fromEntries(kept) });
-  });
-}
 
 const store = () => useBrowser.getState();
 
@@ -129,7 +117,7 @@ export function runHidingCommand(command: string, tabId: string): boolean {
 
 const pickerCall = NATIVE_PICK_CONFIRMATION ? trustedPickerCall : sharedPickerCall;
 
-export function acceptedPick(result: PickResult, confirmed: boolean, samePage: boolean): string | null {
+function acceptedPick(result: PickResult, confirmed: boolean, samePage: boolean): string | null {
   if (!result || result.refused || !confirmed || !samePage) return null;
   return typeof result.selector === "string" ? result.selector : null;
 }

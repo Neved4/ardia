@@ -37,7 +37,7 @@ const pluginsView = () => usePlugins.getState();
 
 const currentManagerPlugins = () => managerPlugins(pluginsView());
 
-export const currentPasswordManager = (profileId: string): PasswordManagerChoice => profilePasswordManager(browser(), currentManagerPlugins(), profileId);
+const currentPasswordManager = (profileId: string): PasswordManagerChoice => profilePasswordManager(browser(), currentManagerPlugins(), profileId);
 
 export function currentManagerPlugin(profileId: string): ManagerPlugin | null {
   const plugins = currentManagerPlugins();
@@ -79,7 +79,7 @@ export function useNeverChosenCount(): number {
   return useBrowser((s) => neverChosenProfiles(s).length);
 }
 
-export const neverChosenCount = () => neverChosenProfiles(browser()).length;
+const neverChosenCount = () => neverChosenProfiles(browser()).length;
 
 let engage = () => {};
 
@@ -225,8 +225,6 @@ function pushProviders(plugins: readonly ManagerPlugin[], consent: ConsentToken 
   );
   return target.confirmed;
 }
-
-export const providerGeneration = () => generation;
 
 function newlyTurnedOn(next: PluginsCommit, before: PluginsCommit): string[] {
   return Object.keys(next.records).filter((name) => {

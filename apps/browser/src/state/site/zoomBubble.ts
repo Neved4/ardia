@@ -13,7 +13,7 @@ const hovered = new Set<string>();
 
 export const useIsZoomBubble = (tabId: string) => useZoomBubbles((s) => !!s.shown[tabId]);
 
-export const isZoomBubble = (tabId: string) => !!useZoomBubbles.getState().shown[tabId];
+const isZoomBubble = (tabId: string) => !!useZoomBubbles.getState().shown[tabId];
 
 function markShown(tabId: string, shown: boolean) {
   useZoomBubbles.setState((s) => {

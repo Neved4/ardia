@@ -129,7 +129,7 @@ const nothing = ([, pieces]: Passage): Translated[] => pieces.map(([id]): Transl
 
 const onLastTry = (passages: Passage[]) => passages.filter(([, , attempt = 0]) => attempt >= PASSAGE_RETRIES).length;
 
-export async function translatePack(model: BlockTranslator, source: string, target: string, pack: Passage[], token: string, progress: { unlinked: number; failed: number }, live: () => boolean): Promise<Translated[]> {
+async function translatePack(model: BlockTranslator, source: string, target: string, pack: Passage[], token: string, progress: { unlinked: number; failed: number }, live: () => boolean): Promise<Translated[]> {
   const answers = await model.translateBlocks(source, target, pack.map(textsOf), token).catch((error: unknown) => {
     if (live()) progress.failed += onLastTry(pack);
     throw error;
@@ -362,7 +362,7 @@ const newToken = () => `${Date.now().toString(36)}-${++tokens}`;
 
 const tokenOf = (state: TranslateState | undefined) => (state && state.status !== "idle" ? state.token : null);
 
-export function cancelEndedTranslations(cancel: (token: string) => void) {
+function cancelEndedTranslations(cancel: (token: string) => void) {
   return useTranslate.subscribe((s, prev) => {
     for (const id in prev) {
       const ended = tokenOf(prev[id]);
@@ -371,28 +371,3 @@ export function cancelEndedTranslations(cancel: (token: string) => void) {
   });
 }
 
-export function startTranslate() {
-  if (!translation) return () => {};
-  const model = translation;
-  const stopCancelling = cancelEndedTranslations((token) => void model.cancel(token).catch(() => {}));
-  const stopLoadWatch = onLiveChange((id, live, prev) => {
-    if (live.isLoading === prev.isLoading || !useBrowser.getState().tabs[id]) return;
-    if (live.isLoading) return watchTabDocument(id);
-    stopDocumentWatch(id);
-    void detect(id).catch(() => {});
-  });
-  const stopWatching = useBrowser.subscribeTo(["tabs"], (s, prev) => {
-    if (s.tabs === prev.tabs) return;
-    const gone = Object.keys(useTranslate.getState()).filter((id) => !s.tabs[id]);
-    for (const id of gone) {
-      delete stages[id];
-      stopDocumentWatch(id);
-    }
-    if (gone.length) useTranslate.setState(Object.fromEntries(gone.map((id) => [id, undefined])));
-  });
-  return () => {
-    stopCancelling();
-    stopLoadWatch();
-    stopWatching();
-  };
-}
