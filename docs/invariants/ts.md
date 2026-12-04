@@ -148,3 +148,10 @@ Status: unverified on this machine (platform). Needs a Linux x86-64 run of `carg
 | canonical keeps array order and ignores object key order | src/canon.ts `canonical` | unit | "canonical keeps array order (it is meaningful), unlike object key order" |
 | folderChildren never leaves a parent cycle: every folder reaches a root | src/folders.ts `folderChildren` | seeded (200 random parent maps) + mutation-checked (removing the re-root fails 2 tests) | "folderChildren never leaves a folder whose parent chain loops" |
 | A folder that points at itself is re-rooted to the fallback | src/folders.ts `folderChildren` | unit | "a folder that points at itself is re-rooted to the fallback" |
+
+## packages/sync (scope keys, cached prefix index)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| The cached prefix index (baseKeysWith) always equals a fresh scan of the base store after any sequence of putBase and dropBase | packages/sync/src/scopeKeys.ts `baseKeysWith`, `putBase`, `dropBase` | seeded (300 sequences x 40 steps) + mutation-checked (skipping the cache update on insert fails 1 test) | packages/sync/src/scopeKeys.invariants.test.ts "the cached prefix index always matches a fresh scan of the base store" |
+| visible() hides a record whose value is null and shows the rest under the prefix | packages/sync/src/scopeKeys.ts `visible` | unit | "visible() hides a record whose value is null and shows the others under the prefix" |
