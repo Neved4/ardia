@@ -188,3 +188,14 @@ Note: these check the stage names and the exit-code mapping. They do not exercis
 | Explicit folders give a Migrate or MigrateChromium command | src/cli.rs `parse` | unit | `explicit_folders_parse_to_a_migrate_command` |
 
 Note: hand-picked cases, one per rule, not an exhaustive search of the argument space.
+
+## ardia-sync-core: key derivation and file ids
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| The same entropy gives the same chain tag and scope tag | packages/core-rs/crates/ardia-sync-core/src/keys.rs `SyncKeys::new`, `scope_tag` | seeded (20 entropies) | tests/invariants_keys_derive.rs `the_same_entropy_gives_the_same_chain_and_scope_tags` |
+| Different entropy gives different chain tags | src/keys.rs `SyncKeys::new` | seeded (60 entropies, no collision) + mutation-checked (ignoring the entropy makes seed 2 collide, fails 1 test) | `different_entropy_gives_different_chain_tags` |
+| Different scopes get different tags under one key | src/keys.rs `scope_tag` | unit over 5 names | `different_scopes_get_different_tags_under_one_key` |
+| New file ids are distinct tags of TAG_LENGTH | src/keys.rs `new_file_id` | seeded (200 draws; collisions are unlikely, not impossible) | `new_file_ids_are_distinct_tags_of_the_fixed_length` |
+
+Note: the file-id row is a sampled check of randomness, not a proof of uniqueness.
