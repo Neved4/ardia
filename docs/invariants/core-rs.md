@@ -81,3 +81,11 @@ Note: determinism is a property of the chosen design (synthetic nonce), so an eq
 | A two-character tail followed by trailing text is refused (QQ=A) | src/foundation_base64.rs `decode`, the `[first, second]` branch | COUNTEREXAMPLE (ignored). decode("QQ=A") returns Some([65, 0]). Repro: `cargo test -p ardia-sync-core --test invariants_base64 -- --ignored` | `two_character_tail_with_trailing_text_is_refused` (#[ignore]) |
 
 Cause: the two-character branch checks `only_padding(&tail[2..])` for the trailing text, but accepts tail `=A` when the trailing byte is not padding. QUI=A is refused, so the defect is limited to the two-character tail. Not fixed, per scope.
+
+## ardia-update-core: version ordering and offers
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| Version ordering is total, antisymmetric and transitive over 80 seeded versions | packages/core-rs/crates/ardia-update-core/src/version.rs `Version::cmp` | seeded, all pairs and triples of 80 versions (not all versions) | tests/invariants_version.rs `version_order_is_total_antisymmetric_and_transitive` |
+| An offer is never at or below the installed version | src/version.rs `check_offer` | seeded, all pairs of 80 versions x 2 channels + mutation-checked (allowing downgrades fails 1 test) | `an_offer_is_never_at_or_below_the_installed_version` |
+| A nightly is never offered on the stable channel | src/version.rs `check_offer` | seeded | `a_nightly_is_never_offered_on_the_stable_channel` |
