@@ -79,7 +79,8 @@ export function narrowing(pool: Pool, q: string, tokens: readonly string[]): Mat
     if (!q.startsWith(last.q)) continue;
     const i = last.tokens.length - 1;
     const word = last.tokens[i]!;
-    if (i === 0 || word === tokens[i] || word.length >= 3) return last;
+    const next = tokens[i];
+    if (i === 0 || word === next || word.length >= 3 || (next !== undefined && next.length < 3)) return last;
   }
   return null;
 }
