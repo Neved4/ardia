@@ -111,3 +111,14 @@ Note: the key pair is generated from fixed seeds in the test. The shipped LINUX_
 | An update whose build is not newer than the installed build is refused with NotNewer | src/windows.rs `verify_windows_update` | unit over installed builds 4800, 4801, 9000 + mutation-checked (dropping the build check fails 1 test) | `an_update_whose_build_is_not_newer_is_refused` |
 
 Note: as with the Linux manifest, the key pair is generated from a fixed seed. The shipped Windows update key is not exercised here.
+
+## ardia-import-core: Netscape bookmark parser on untrusted input
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| An input over max_input_bytes is refused as TooLarge before parsing | packages/core-rs/crates/ardia-import-core/src/netscape_bookmarks.rs `netscape_bookmarks_with` | unit | tests/invariants_netscape_limits.rs `an_input_over_the_byte_limit_is_refused_before_parsing` |
+| The links kept never exceed max_nodes, for 1, 4, 5, 6, 20 and 100 links | src/netscape_bookmarks.rs `Tree::reserve` | seeded over 6 counts + mutation-checked (disabling the node cap keeps 6 links against a limit of 5, fails 1 test) | `the_links_kept_never_exceed_the_node_limit` |
+| A file with no links is refused as Unreadable | src/netscape_bookmarks.rs `netscape_bookmarks_with` | unit | `a_file_with_no_links_is_refused_as_unreadable` |
+| A missing or oversized file is refused without parsing | same | unit | `a_missing_or_oversized_file_is_refused_without_parsing` |
+
+Note: the limits used are small custom values (5 nodes, 4096 bytes) so the checks run fast. The default production limits are not exercised by these tests. Folder-depth enforcement is not covered by this file.
