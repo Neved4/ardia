@@ -899,6 +899,53 @@ fn a_focused_toast_button_keeps_a_two_button_toast_open(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
+fn tab_reaches_the_buttons_of_every_two_button_toast_on_screen(cx: &mut TestAppContext) {
+    let browser = Browser::open(cx);
+    let now = ardia_state::store::now_ms();
+    let busy = |id: u64, name: &str| ardia_state::windows::Toast {
+        id,
+        kind: ardia_state::windows::ToastKind::Info,
+        message: format!("“{name}” is using a lot of power"),
+        action: Some(format!("busyTab:{id}")),
+        icon: Some("bolt.fill".into()),
+        created_at: now,
+        expires_at: Some(now + 20_000),
+    };
+    let window = browser.window.clone();
+    browser
+        .handle
+        .update(cx, |view, window_ref, cx| {
+            window_ref.focus(&view.focus, cx);
+            for toast in [busy(4242, "Spinner"), busy(4243, "Render")] {
+                view.handle(
+                    crate::msg::Msg::Store(ardia_state::actions::Action::PushToast {
+                        window: window.clone(),
+                        toast,
+                    }),
+                    window_ref,
+                    cx,
+                );
+            }
+        })
+        .expect("open");
+    cx.run_until_parked();
+    assert_eq!(window_toasts(&browser).len(), 2);
+    let mut reached = Vec::new();
+    for _ in 0..4 {
+        browser.keys(cx, "tab");
+        reached.push(browser.view(cx, |view| view.ui().toast_hold.focused));
+    }
+    assert!(
+        reached.contains(&Some(4242)),
+        "the older toast's buttons are in the Tab order: {reached:?}"
+    );
+    assert!(
+        reached.contains(&Some(4243)),
+        "the newer toast's buttons are in the Tab order: {reached:?}"
+    );
+}
+
+#[gpui::test]
 fn pins_groups_and_splits_reshape_the_sidebar(cx: &mut TestAppContext) {
     let browser = Browser::open(cx);
     let first = browser.active();
