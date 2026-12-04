@@ -2724,6 +2724,25 @@ mod tests {
     }
 
     #[test]
+    fn sync_journal_parts_are_neither_counted_nor_copied() {
+        let dir = react_native_folder();
+        for n in 1..=(MAX_ENTRIES + 10) {
+            fs::write(dir.join(format!("sync-journal-{n}.nns")), "journal").unwrap();
+        }
+        let Adopted { backup, files, .. } = adopt_now(&dir).unwrap();
+        assert_eq!(files, 7);
+        assert!(backup.join("sync-state.nns").is_file());
+        assert!(!backup.join("sync-journal-1.nns").exists());
+        let copied = read_json(&backup.join(MANIFEST_FILE));
+        let paths = copied["files"].as_array().unwrap();
+        assert!(paths.iter().all(|file| {
+            file["path"]
+                .as_str()
+                .is_some_and(|path| !path.starts_with("sync-journal"))
+        }));
+    }
+
+    #[test]
     fn backup_manifest_scan_and_partial_limits_are_enforced() {
         let (d, Adopted { backup, .. }) = adopted_dir();
         let manifest = backup.join(MANIFEST_FILE);
