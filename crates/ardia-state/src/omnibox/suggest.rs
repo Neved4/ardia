@@ -1576,4 +1576,32 @@ mod tests {
             started.elapsed()
         );
     }
+
+    #[test]
+    fn a_pasted_address_opens_as_pasted_not_as_the_saved_page_it_matches() {
+        let share = "https://excalidraw.com/#json=id,key";
+        let engines = built_in_engines();
+        for saved in [
+            "https://excalidraw.com/",
+            "https://excalidraw.com/#json=old,key",
+        ] {
+            let history = [PageRow {
+                url: saved,
+                title: "Excalidraw",
+                favicon: None,
+                visits: 4,
+                last_visit: NOW - 1000,
+            }];
+            let index = SuggestionIndex::build(history, Vec::new());
+            let result =
+                build_suggestions(share, &index, &[], &SuggestOptions::new(&engines[0], NOW));
+            match &result.items[0] {
+                Suggestion::Page { url, title, .. } => {
+                    assert_eq!(url, share, "saved {saved}");
+                    assert_eq!(title, "Excalidraw", "saved {saved}");
+                }
+                other => panic!("saved {saved}: expected a page row, got {other:?}"),
+            }
+        }
+    }
 }
