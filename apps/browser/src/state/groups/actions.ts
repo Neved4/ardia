@@ -1,7 +1,7 @@
 import { storeAction } from "../browser/store";
 
 export const updateGroup = storeAction("updateGroup");
-export const removeTabsFromGroup = storeAction("removeTabsFromGroup");
-export const ungroup = storeAction("ungroup");
-export const newNestedGroup = storeAction("newNestedGroup");
-export const deleteGroup = storeAction("deleteGroup");
+const removeTabsFromGroup = storeAction("removeTabsFromGroup");
+const ungroup = storeAction("ungroup");
+const newNestedGroup = storeAction("newNestedGroup");
+const deleteGroup = storeAction("deleteGroup");

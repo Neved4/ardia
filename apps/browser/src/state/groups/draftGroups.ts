@@ -23,7 +23,7 @@ export type DraftGroups = { made: string[]; carried: Set<string>; skipped: numbe
 
 export const MAX_DRAFT_LINKS = 5000;
 
-export const opens = (url: string | undefined): url is string => !!url && isWebPageUrl(url);
+const opens = (url: string | undefined): url is string => !!url && isWebPageUrl(url);
 export const hasLinks = (d: GroupDraft): boolean => !!d.children?.some((c) => (c.url ? opens(c.url) : hasLinks(c)));
 
 export function bookmarkDraft(b: Bookmarks, folderId: string): GroupDraft | null {
