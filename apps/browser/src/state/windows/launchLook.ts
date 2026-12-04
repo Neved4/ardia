@@ -16,7 +16,7 @@ const DOCUMENT_LIMIT = 1100 * 1024;
 const THEME_LIMIT = 200;
 const COLOR_LENGTH_LIMIT = 64;
 const RESTORED_THEME_GRACE_MS = 1500;
-export const COMMIT_THEME_HOLD_MS = 32;
+const COMMIT_THEME_HOLD_MS = 32;
 
 type RestoredTheme = { tab: string; page: string; color: string };
 type LaunchLook = { themes: RestoredTheme[]; favicons: LaunchFavicons };
@@ -123,12 +123,8 @@ export function endThemeHold(tabId: string) {
   if (useBrowser.getState().tabs[tabId] && liveOf(tabId).themeColor === hold.color) useBrowser.getState().updateLive(tabId, { themeColor: null });
 }
 
-export function hostThemeColor(tabId: string, url: string, reported: string | null | undefined, isLoading: boolean): string | null {
+function hostThemeColor(tabId: string, url: string, reported: string | null | undefined, isLoading: boolean): string | null {
   if (holds.get(tabId)?.page) releaseHeldTheme(tabId);
   return heldThemeColor(tabId, url, reported, isLoading);
 }
 
-export function holdThemeColor(tabId: string) {
-  const shown = hostThemeColor(tabId, "", null, true);
-  if (liveOf(tabId).themeColor !== shown) useBrowser.getState().updateLive(tabId, { themeColor: shown });
-}

@@ -8,7 +8,7 @@ import { WINDOW_CHROME } from "../../lib/windowChrome";
 
 const sent = new Map<string, string>();
 
-export function syncCaptionRegions(s: BrowserState, onboardingWindow: string | null, send: (windowId: string, regions: CaptionRegion[]) => void = windowControls.setCaptionRegions) {
+function syncCaptionRegions(s: BrowserState, onboardingWindow: string | null, send: (windowId: string, regions: CaptionRegion[]) => void = windowControls.setCaptionRegions) {
   for (const id of Object.keys(s.windows)) {
     const regions = captionRegions(s, id, id === onboardingWindow);
     const key = JSON.stringify(regions);
@@ -23,7 +23,7 @@ const useMaximizedWindows = create<Record<string, true>>()(() => ({}));
 
 export const useWindowMaximized = (windowId: string): boolean => useMaximizedWindows((m) => !!m[windowId]);
 
-export function noteMaximized(windowId: string, on: boolean) {
+function noteMaximized(windowId: string, on: boolean) {
   useMaximizedWindows.setState((m) => {
     if (!!m[windowId] === on) return m;
     const { [windowId]: _, ...rest } = m;

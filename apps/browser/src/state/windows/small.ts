@@ -6,7 +6,7 @@ import { WINDOW_CHROME } from "../../lib/windowChrome";
 
 export const SMALL_BAR_HEIGHT = 38;
 export const SMALL_LIGHTS_CENTER: [number, number] = [20, SMALL_BAR_HEIGHT / 2];
-export const SMALL_WINDOW_BAR_HEIGHT = Math.max(SMALL_BAR_HEIGHT, WINDOW_CHROME.titleBarHeight);
+const SMALL_WINDOW_BAR_HEIGHT = Math.max(SMALL_BAR_HEIGHT, WINDOW_CHROME.titleBarHeight);
 
 export const isSmallWindow = (w: BrowserWindow | undefined): boolean => w?.kind === "small";
 

@@ -11,7 +11,7 @@ const frontOf = (s: Fronts, windowId: string) => {
   return id && s.tabs[id]?.windowId === windowId ? id : undefined;
 };
 
-export function frontTabChanges(prev: Fronts, next: Fronts): FrontTabChange[] {
+function frontTabChanges(prev: Fronts, next: Fronts): FrontTabChange[] {
   if (prev.windows === next.windows) return [];
   const changes: FrontTabChange[] = [];
   for (const windowId of Object.keys(next.windows)) {

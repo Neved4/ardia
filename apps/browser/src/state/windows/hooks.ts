@@ -9,7 +9,7 @@ export const useWindowUiOf = <T>(windowId: string, select: (ui: BrowserState["wi
   useBrowser((s) => select(s.windowUi[windowId]));
 
 
-export function nativeWindowProfile(s: BrowserState, windowId: string, warm: readonly PagerPage[] | null): [profile: string, neighbours: string, selection: string] {
+function nativeWindowProfile(s: BrowserState, windowId: string, warm: readonly PagerPage[] | null): [profile: string, neighbours: string, selection: string] {
   const w = s.windows[windowId];
   if (!w) return ["", "[]", ""];
   const at = w.kind === "private" ? -1 : s.profileOrder.indexOf(w.profileId);

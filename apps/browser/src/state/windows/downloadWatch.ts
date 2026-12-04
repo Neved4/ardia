@@ -7,17 +7,6 @@ const openWhenDone = new Set<string>();
 
 let openingWhenDone = false;
 
-export function startOpenWhenDone() {
-  if (openingWhenDone) return;
-  openingWhenDone = true;
-  useBrowser.subscribeTo(["downloads"], (s, prev) => {
-    if (s.downloads === prev.downloads || !openWhenDone.size) return;
-    for (const d of s.downloads) {
-      if (d.state !== "downloading" && openWhenDone.delete(d.id) && d.state === "finished") void openDownload(d.path);
-    }
-  });
-}
-
 export const opensWhenDone = (id: string) => openWhenDone.has(id);
 
 export function toggleOpenWhenDone(id: string) {

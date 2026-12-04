@@ -52,7 +52,7 @@ const movable = (s: BrowserState, ids: string[]) =>
 
 const arriving = (s: BrowserState, t: Tab, profileId: string) => t.profileId !== profileId && !sharedTopAppCopy(s, t, profileId) && !parkedTopAppCopy(s, t, profileId);
 
-export const placedCopies = (s: BrowserState, tabIds: string[], profileId: string): Record<string, string> =>
+const placedCopies = (s: BrowserState, tabIds: string[], profileId: string): Record<string, string> =>
   Object.fromEntries(movable(s, tabIds).map((t) => [t.id, t.profileId === profileId ? t.id : (sharedTopAppCopy(s, t, profileId) ?? t.id)]));
 
 export const movesAcrossProfiles = (s: BrowserState, tabIds: string[], profileId: string) => movable(s, tabIds).some((t) => arriving(s, t, profileId));

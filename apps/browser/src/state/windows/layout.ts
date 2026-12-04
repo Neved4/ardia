@@ -84,7 +84,7 @@ export function usePageFrameInset(): number {
   );
 }
 
-export const pageFrameIn = (s: BrowserState, windowId: string): number =>
+const pageFrameIn = (s: BrowserState, windowId: string): number =>
   pageFrameInsetOf(s.settings.pageFrame, {
     borderlessMode: s.settings.borderlessMode || minimalismIn(s, windowId),
     zeroInFullScreen: s.settings.pageFrameZeroInFullScreen,
@@ -107,19 +107,19 @@ function cardReachesCaption(s: BrowserState, windowId: string, chrome: WindowChr
   return tabLayoutOf(s, windowId) === "top" || sidebarSideOf(s, windowId) !== "right" || !tabsShownIn(s, windowId);
 }
 
-export function cardCaptionRoom(s: BrowserState, windowId: string, frame: number, chrome: WindowChrome = WINDOW_CHROME): number {
+function cardCaptionRoom(s: BrowserState, windowId: string, frame: number, chrome: WindowChrome = WINDOW_CHROME): number {
   if (!cardReachesCaption(s, windowId, chrome)) return 0;
   const strip = tabLayoutOf(s, windowId) === "top" && tabsShownIn(s, windowId);
   return strip ? 0 : captionRoom(frame, 0, chrome);
 }
 
-export function cardTopInset(s: BrowserState, windowId: string, frame: number, chrome: WindowChrome = WINDOW_CHROME): number {
+function cardTopInset(s: BrowserState, windowId: string, frame: number, chrome: WindowChrome = WINDOW_CHROME): number {
   if (!cardReachesCaption(s, windowId, chrome) || (tabLayoutOf(s, windowId) === "top" && !minimalismIn(s, windowId))) return frame;
   const toolbar = toolbarless(s, windowId) ? 0 : toolbarRowOf(s.settings.compactToolbar).height;
   return captionClearTop(frame, toolbar, frame, chrome);
 }
 
-export function sidebarCaptionRoom(s: BrowserState, windowId: string, chrome: WindowChrome = WINDOW_CHROME): number {
+function sidebarCaptionRoom(s: BrowserState, windowId: string, chrome: WindowChrome = WINDOW_CHROME): number {
   const w = s.windows[windowId];
   if (!chrome.trailingWidth || !w || w.fullScreen || sidebarSideOf(s, windowId) !== "right") return 0;
   return captionRoom(0, 0, chrome);
@@ -128,7 +128,7 @@ export function sidebarCaptionRoom(s: BrowserState, windowId: string, chrome: Wi
 type WindowControlsHost = "toolbar" | "sidebar" | "strip" | "band";
 type WindowControlsPlace = { centerY: number; size: number; host: WindowControlsHost };
 
-export function windowControlsPlace(s: BrowserState, windowId: string, frame: number, chrome: WindowChrome = WINDOW_CHROME): WindowControlsPlace | null {
+function windowControlsPlace(s: BrowserState, windowId: string, frame: number, chrome: WindowChrome = WINDOW_CHROME): WindowControlsPlace | null {
   const w = s.windows[windowId];
   if (!chrome.trailingWidth || !w || w.fullScreen) return null;
   if (w.kind === "small") return { centerY: Math.max(SMALL_BAR_HEIGHT, chrome.titleBarHeight) / 2, size: WINDOW_CONTROLS.small, host: "strip" };
@@ -144,19 +144,19 @@ export function windowControlsPlace(s: BrowserState, windowId: string, frame: nu
   return { centerY: frame + row.center, size: row.button, host: "toolbar" };
 }
 
-export const windowControlsBottom = (place: WindowControlsPlace | null): number => (place ? place.centerY + place.size / 2 : 0);
+const windowControlsBottom = (place: WindowControlsPlace | null): number => (place ? place.centerY + place.size / 2 : 0);
 
-export function windowControlsLeading(s: BrowserState, windowId: string, chrome: WindowChrome = WINDOW_CHROME): boolean {
+function windowControlsLeading(s: BrowserState, windowId: string, chrome: WindowChrome = WINDOW_CHROME): boolean {
   const w = s.windows[windowId];
   return !!chrome.trailingWidth && !!w && !w.fullScreen && w.kind !== "small" && controlsLeadSidebar(s, windowId);
 }
 
-export function windowControlsInset(s: BrowserState, windowId: string, chrome: WindowChrome = WINDOW_CHROME): number {
+function windowControlsInset(s: BrowserState, windowId: string, chrome: WindowChrome = WINDOW_CHROME): number {
   if (!chrome.leadingButtons.length || !windowControlsLeading(s, windowId, chrome)) return WINDOW_CONTROLS.edge;
   return Math.max(chrome.leadingWidth + WINDOW_CONTROLS.gap, sidebarWidthIn(s, windowId) - WINDOW_CONTROLS.edge - windowControlsWidth(chrome.trailingButtons.length));
 }
 
-export const sidebarControlsRow = (s: BrowserState, windowId: string, chrome: WindowChrome = WINDOW_CHROME): number =>
+const sidebarControlsRow = (s: BrowserState, windowId: string, chrome: WindowChrome = WINDOW_CHROME): number =>
   windowControlsLeading(s, windowId, chrome) ? WINDOW_CONTROLS.regular + WINDOW_CONTROLS.gap : 0;
 
 const CAPTION_GUTTER_MIN = 3;
@@ -182,7 +182,7 @@ export function captionRegions(s: BrowserState, windowId: string, overlaid = fal
   return regions;
 }
 
-export function sidebarHeaderCollapsed(s: BrowserState, windowId: string, chrome: WindowChrome = WINDOW_CHROME): boolean {
+function sidebarHeaderCollapsed(s: BrowserState, windowId: string, chrome: WindowChrome = WINDOW_CHROME): boolean {
   const w = s.windows[windowId];
   if (chrome.leadingWidth || !chrome.trailingWidth || !w) return false;
   if (tabLayoutOf(s, windowId) !== "sidebar" || addressBarInSidebar(s, windowId) || sidebarSideOf(s, windowId) === "right") return false;
@@ -193,7 +193,7 @@ const COLLAPSED_SIDEBAR_HEADER_MIN = 6;
 
 export const collapsedSidebarHeader = (frame: number) => Math.max(frame, COLLAPSED_SIDEBAR_HEADER_MIN);
 
-export const downloadsInSidebarFooter = (s: BrowserState, windowId: string, chrome: WindowChrome = WINDOW_CHROME): boolean =>
+const downloadsInSidebarFooter = (s: BrowserState, windowId: string, chrome: WindowChrome = WINDOW_CHROME): boolean =>
   addressBarInSidebar(s, windowId) || sidebarHeaderCollapsed(s, windowId, chrome);
 
 export function useSidebarCaptionRoom(): number {

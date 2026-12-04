@@ -6,7 +6,7 @@ import { useBrowser } from "../browser/store";
 import { isUtilityWindowId } from "../settings/settingsWindows";
 import { isWindowClosing } from "./closingWindows";
 
-export const QUIT_WARNING = {
+const QUIT_WARNING = {
   title: "Are you sure you want to quit Ardia?",
   message: "Your windows and tabs will be restored the next time you open it.",
   confirmTitle: "Quit",
@@ -17,9 +17,9 @@ type QuitWarning = "notAsked" | "confirmed" | "cancelled";
 
 type Asking = { quitsWithLastWindow: boolean; background: boolean; warns: boolean; staysOpen: readonly string[] };
 
-export const asksBeforeQuit = (asking: Asking) => asking.quitsWithLastWindow && !asking.background && asking.warns && asking.staysOpen.length === 0;
+const asksBeforeQuit = (asking: Asking) => asking.quitsWithLastWindow && !asking.background && asking.warns && asking.staysOpen.length === 0;
 
-export function windowsStayingOpen(openWindowIds: readonly string[], closing: string, browserWindowIds: ReadonlySet<string>, isClosing: (id: string) => boolean) {
+function windowsStayingOpen(openWindowIds: readonly string[], closing: string, browserWindowIds: ReadonlySet<string>, isClosing: (id: string) => boolean) {
   if (openWindowIds.length === 0) return [closing];
   return openWindowIds.filter((id) => id !== closing && !isClosing(id) && (browserWindowIds.has(id) || isUtilityWindowId(id) || isPopupWindowId(id)));
 }

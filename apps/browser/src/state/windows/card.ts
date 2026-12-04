@@ -98,11 +98,11 @@ export const useSplitsOf = (tabIds: string[]) => useBrowser(useShallow((s) => ta
 
 type ShownMemo = { mounted?: string[]; panes?: object; tabs?: object; profiles?: object; keys: string[]; ids: string[]; found: (Tab | undefined)[] };
 
-export const newShownMemo = (): ShownMemo => ({ keys: [], ids: [], found: [] });
+const newShownMemo = (): ShownMemo => ({ keys: [], ids: [], found: [] });
 
-export const paneKeyOf = (s: Pick<BrowserState, "profiles">, t: Pick<Tab, "id" | "profileId">) => `${t.id}|${engineProfile(s, t.profileId)}`;
+const paneKeyOf = (s: Pick<BrowserState, "profiles">, t: Pick<Tab, "id" | "profileId">) => `${t.id}|${engineProfile(s, t.profileId)}`;
 
-export function shownPaneKeys(shownMemo: { current: ShownMemo }, s: BrowserState, mounted: string[], panes: object): string[] {
+function shownPaneKeys(shownMemo: { current: ShownMemo }, s: BrowserState, mounted: string[], panes: object): string[] {
   const memo = shownMemo.current;
   if (memo.mounted === mounted && memo.panes === panes && memo.profiles === s.profiles) {
     if (memo.tabs === s.tabs) return memo.keys;
@@ -177,7 +177,7 @@ export function newTabLingeringOver(windowId: string, from: string | undefined, 
 
 const holdsForFirstFrame = (engine: PageEngine) => engine === "chromium";
 
-export const newTabSinksUnderPages = () => PLATFORM_FEATURES.newTabWaitsForFirstFrame && !PAGE_STACKING.shellAbovePages;
+const newTabSinksUnderPages = () => PLATFORM_FEATURES.newTabWaitsForFirstFrame && !PAGE_STACKING.shellAbovePages;
 
 const heldUntilPainted = (adopted: AdoptKind | undefined) => !adopted || adopted === "restore" || adopted === "clone";
 

@@ -5,7 +5,7 @@ import { noteDownloadsPanel } from "../telemetry/downloadsPanelCounts";
 export const toggleSidebar = storeAction("toggleSidebar");
 export const restoreClosed = storeAction("restoreClosed");
 export const openPanel = storeAction("openPanel");
-export const closePanel = storeAction("closePanel");
+const closePanel = storeAction("closePanel");
 export const setDownloadsOpen = storeAction("setDownloadsOpen");
 export const setFind = storeAction("setFind");
 export const returnRefusedMove = storeAction("returnRefusedMove");

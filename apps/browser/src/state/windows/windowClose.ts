@@ -64,7 +64,7 @@ export function closeWindowAsked(windowId: string, guard: CloseGuard): Promise<G
   return oneClosePerWindow(windowId, () => (isSmall(useBrowser.getState(), windowId) ? closeLittleArdia(windowId, guard) : closeAfterAsking(windowId, guard)));
 }
 
-export async function closeAfterAsking(windowId: string, { mayClose = () => true, ask = confirm }: CloseGuard = {}): Promise<GuardedClose> {
+async function closeAfterAsking(windowId: string, { mayClose = () => true, ask = confirm }: CloseGuard = {}): Promise<GuardedClose> {
   const { decision, suppressWarning } = await decideWindowClose(windowId, ask, mayClose).catch((error: unknown) => {
     useBrowser.getState().dropStaleLastWindowMark();
     throw error;
@@ -90,7 +90,7 @@ async function askToClose(windowId: string, ask: CloseAsk, closing?: string[]): 
 
 const cancel = (suppressWarning = false): WindowCloseDecision => ({ decision: "cancel", suppressWarning });
 
-export async function decideWindowClose(windowId: string, ask: CloseAsk = confirm, mayWrite: () => boolean = () => true): Promise<WindowCloseDecision> {
+async function decideWindowClose(windowId: string, ask: CloseAsk = confirm, mayWrite: () => boolean = () => true): Promise<WindowCloseDecision> {
   const consent = consentToken();
   let quitWarning = await askBeforeQuitting(windowId, ask, mayWrite);
   if (quitWarning === "cancelled") return cancel();
@@ -132,7 +132,7 @@ const unpinnedOpenTabIds = (windowId: string) => {
   return (s.windows[windowId]?.tabIds ?? []).filter((id) => !inPinnedContainer(s, id) && !isEmptyCardTab(s, s.tabs[id]));
 };
 
-export function closeWindowDialog(windowId: string, closing = unpinnedOpenTabIds(windowId)) {
+function closeWindowDialog(windowId: string, closing = unpinnedOpenTabIds(windowId)) {
   const s = useBrowser.getState();
   const w = s.windows[windowId]!;
   const tabs = (n: number) => plural(n, "tab");
