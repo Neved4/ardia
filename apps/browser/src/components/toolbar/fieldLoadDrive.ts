@@ -5,13 +5,13 @@ import { notePageOverlay } from "../../state/telemetry/usage";
 import { reduceMotion, reduceMotionKnown, type GradientStop } from "../ui";
 import { FIELD_LOAD } from "./tokens";
 
-export const lined = (glow: readonly GradientStop[], height: number): GradientStop[] => {
+const lined = (glow: readonly GradientStop[], height: number): GradientStop[] => {
   const lineTop = 1 - FIELD_LOAD.line / height;
   return [...glow.map(([at, alpha]) => [at * lineTop, alpha] as const), [lineTop, 1], [1, 1]];
 };
 const TAIL_GLOW: GradientStop[] = FIELD_LOAD.glow.map(([at, alpha]) => [at, Math.min(alpha, FIELD_LOAD.tailCeiling)]);
 const CAP_GLOW: GradientStop[] = FIELD_LOAD.glow.map(([at, alpha]) => [at, alpha - Math.min(alpha, FIELD_LOAD.tailCeiling)]);
-export const fadingPast = (body: number, front: number, falloff: readonly number[]): GradientStop[] => [
+const fadingPast = (body: number, front: number, falloff: readonly number[]): GradientStop[] => [
   [0, 1],
   ...falloff.map((alpha, i) => [(body + (front * i) / (falloff.length - 1)) / (body + front), alpha] as const),
 ];

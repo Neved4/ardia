@@ -9,12 +9,12 @@ import { FIELD_LOAD } from "./tokens";
 export type FieldLoadFillProps = { tabId: string; color: string; height: number; radius: number };
 
 const { motion } = FIELD_LOAD;
-export const FIELD_GLOW_TIMINGS = [motion.show.duration, motion.progress.duration, motion.finish.duration, motion.hold, motion.hide.duration];
+const FIELD_GLOW_TIMINGS = [motion.show.duration, motion.progress.duration, motion.finish.duration, motion.hold, motion.hide.duration];
 const Host = fieldGlowAvailable ? FieldGlowView() : null;
 const RUNTIME = Math.random().toString(36).slice(2, 10);
 let glows = 0;
 
-export const nativeSink = (id: string): LoadSink => ({
+const nativeSink = (id: string): LoadSink => ({
   show: () => fieldGlow?.show(id, FIELD_GLOW_TIMINGS),
   progress: (progress, still) => fieldGlow?.progress(id, progress, still),
   pulse: (on) => fieldGlow?.pulse?.(id, on ? FIELD_LOAD.pulse.period : 0, FIELD_LOAD.pulse.low),
@@ -22,7 +22,7 @@ export const nativeSink = (id: string): LoadSink => ({
   reset: () => fieldGlow?.reset(id),
 });
 
-export const fieldGlowLook = (color: string): FieldGlowLook => ({
+const fieldGlowLook = (color: string): FieldGlowLook => ({
   rgba: parseColor(color),
   glow: FIELD_LOAD.glow.map(([at, alpha]) => [at, alpha]),
   tailFade: [...FIELD_LOAD.tailFade],

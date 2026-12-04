@@ -10,7 +10,7 @@ const { motion } = FIELD_LOAD;
 const EDGE_STOPS = [[0, 1], [1, 1]] as const;
 const CORNER_TAPER = [0.09, 0.28, 0.52, 0.76, 0.96];
 
-export const fieldRimRadius = (width: number, height: number, radius: number) => Math.min(Math.max(0, radius), width / 2, height / 2);
+const fieldRimRadius = (width: number, height: number, radius: number) => Math.min(Math.max(0, radius), width / 2, height / 2);
 
 const cornerFade = (filled: Animated.Value, fade: readonly (readonly [number, number])[], width: number, extra: number, x: number) => filled.interpolate({
   inputRange: fade.map(([at]) => (x + width - at * (width + extra)) / width).reverse(),
