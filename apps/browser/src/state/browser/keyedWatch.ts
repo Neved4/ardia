@@ -66,7 +66,7 @@ const watchWindowSettingsInStore = keyedWatch(browser, (s: BrowserState, prev: B
   if (s.settings !== prev.settings) return true;
   if (s.windows !== prev.windows) for (const id of changedIds(s.windows, prev.windows)) wake(id);
 });
-export const watchWindowSettings: KeyedWatch = (key, listener) => {
+const watchWindowSettings: KeyedWatch = (key, listener) => {
   const stops = [watchWindowSettingsInStore(key, listener), onWindowChromeChange(listener)];
   return () => stops.forEach((stop) => stop());
 };

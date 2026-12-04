@@ -122,13 +122,6 @@ export function pinnedItemsRemain(s: BrowserState, id: string): boolean {
   return Object.values(s.groups).some((g) => g.pinned && g.windowId === w.id && g.profileId === w.profileId);
 }
 
-export function closesWindow(s: BrowserState, id: string): boolean {
-  const tab = s.tabs[id];
-  const w = tab && s.windows[tab.windowId];
-  if (!tab || !w || tab.profileId !== w.profileId || inPinnedContainer(s, id)) return false;
-  return viewTabIds(s, w.id).every((t) => t === id || s.tabs[t]!.page.kind === "asleep");
-}
-
 export function showsEmptyWindow(s: BrowserState, windowId: string): boolean {
   const active = activeTabId(s, windowId);
   if (active && s.tabs[active]!.url) return false;

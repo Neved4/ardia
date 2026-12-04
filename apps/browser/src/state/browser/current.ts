@@ -10,7 +10,7 @@ export const currentTab = (tabId: string) => useBrowser.getState().tabs[tabId];
 export const currentWindow = (windowId: string) => useBrowser.getState().windows[windowId];
 export const currentProfile = (profileId: string) => useBrowser.getState().profiles[profileId];
 export const currentGroup = (groupId: string) => useBrowser.getState().groups[groupId];
-export const focusedWindowId = () => focusedWindowOf(useBrowser.getState());
+const focusedWindowId = () => focusedWindowOf(useBrowser.getState());
 export const currentBookmarks = () => useBrowser.getState().bookmarks;
 export const currentBookmarkRoots = (profileId: string) => bookmarkRoots(useBrowser.getState(), profileId);
 export const currentProfiles = () => useBrowser.getState().profiles;

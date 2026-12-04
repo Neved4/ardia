@@ -29,7 +29,7 @@ const mirrorPinnedSections = (authored: BrowserState, prev: BrowserState, moved?
   return mirrorTopApps(mirrored, prev, authored) ?? (mirrored === authored ? null : mirrored);
 };
 
-export const SETTLE_STEPS: readonly (readonly [string, SettleStep])[] = [
+const SETTLE_STEPS: readonly (readonly [string, SettleStep])[] = [
   ["splitsWhereUnavailable", patched((s) => splitsWhereUnavailable(s))],
   ["forgetClosedWindowMutes", patched(forgetClosedWindowMutes)],
   ["forgetClosedWindowCleanUps", patched(forgetClosedWindowCleanUps)],

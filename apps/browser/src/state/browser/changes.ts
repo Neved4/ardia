@@ -7,7 +7,7 @@ const keyLists = new WeakMap<object, readonly string[]>();
 type Link = { readonly from: number; readonly ids: readonly string[] };
 type KeyOrder = { readonly base: ReadonlyMap<string, number>; readonly appended: readonly string[]; readonly dropped: number };
 
-export const LINKS_KEPT = 8;
+const LINKS_KEPT = 8;
 const LINKED_IDS_MAX = 256;
 const APPENDED_KEPT = 64;
 
@@ -18,7 +18,7 @@ let lastStamp = 0;
 const ownKey = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key);
 const indexLike = /^(?:0|[1-9]\d*)$/;
 
-export const changeDetection = { linked: 0, scanned: 0, scannedEntries: 0 };
+const changeDetection = { linked: 0, scanned: 0, scannedEntries: 0 };
 const countLinked = () => void changeDetection.linked++;
 let lastScanSize = 0;
 const countScanned = () => {
@@ -92,9 +92,9 @@ function inKeyOrder(record: object, ids: string[]): string[] {
   return ids.sort((a, b) => rankIn(order, a)! - rankIn(order, b)!);
 }
 
-export const keyOrderBase = (record: object): ReadonlyMap<string, number> | undefined => keyOrders.get(record)?.base;
+const keyOrderBase = (record: object): ReadonlyMap<string, number> | undefined => keyOrders.get(record)?.base;
 
-export const linkChanges = <R extends object>(next: R, prev: R, ids: readonly string[]): R => link(next, prev, ids, false);
+const linkChanges = <R extends object>(next: R, prev: R, ids: readonly string[]): R => link(next, prev, ids, false);
 
 export const linkEdits = <R extends object>(next: R, prev: R, ids: readonly string[]): R => link(next, prev, ids, true);
 
@@ -166,7 +166,7 @@ export function linkedChangedIds<T>(next: Record<string, T>, prev: Record<string
   return remember(next, prev, ids);
 }
 
-export function scannedChangedIds<T>(next: Record<string, T>, prev: Record<string, T>): readonly string[] {
+function scannedChangedIds<T>(next: Record<string, T>, prev: Record<string, T>): readonly string[] {
   const ids: string[] = [];
   const keys = keysOf(next);
   let added = 0;
