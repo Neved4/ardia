@@ -102,3 +102,11 @@ The broker's host crate builds on macOS; its `jail` crate is Linux-only (`#![cfg
 | --- | --- | --- | --- |
 | atob inverts btoa for every byte value and every length 0..=40 (seeded contents) | packages/plugin-broker/crates/host/src/base64.rs `btoa`, `atob` | exhaustive over 256 byte values + seeded over lengths 0..=40 + mutation-checked (an off-by-one in the encoder fails 1 test) | packages/plugin-broker/crates/host/tests/invariants_base64_roundtrip.rs `atob_inverts_btoa_for_every_byte_value_and_short_length` |
 | btoa refuses a UTF-16 unit above one byte | src/base64.rs `btoa` | unit | `btoa_refuses_a_unit_above_one_byte` |
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| Every exit code round-trips through from_code, and no other integer in -5..=255 parses | packages/plugin-broker/crates/host/src/exit.rs `Exit::from_code`, `code` | exhaustive over -5..=255 | packages/plugin-broker/crates/host/tests/invariants_exit.rs `every_exit_code_round_trips_and_no_other_small_integer_parses` |
+| Exit codes and reason strings are each distinct | src/exit.rs `code`, `reason` | exhaustive over the 11 variants | `exit_codes_and_reasons_are_each_distinct` |
+| Each exit keeps its documented number (a supervisor reads these) | src/exit.rs `code` | pinned + mutation-checked (changing Stack from 73 to 79 fails 1 test; a round-trip-only check did not catch it) | `each_exit_keeps_its_documented_number` |
+
+Note: a round-trip check alone cannot detect a renumbering that stays self-consistent. The pinned-number test is what catches that. A first mutation (duplicate discriminant) did not compile and was not a valid test.
