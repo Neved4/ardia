@@ -155,3 +155,12 @@ Note: termination is checked on 400 seeded inputs, not proven for all inputs. A 
 | A non-numeric timestamp is refused | same | unit over 6 strings | `a_non_numeric_timestamp_is_refused` |
 
 Note: these are sampled checks, not proofs over all i64. The offset constant is the WebKit-to-Unix difference, checked against the known instant, not against an external reference.
+
+## ardia-import-core: Netscape folder depth
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| The folder tree never nests deeper than max_folder_depth (folder levels, not counting links) | packages/core-rs/crates/ardia-import-core/src/netscape_bookmarks.rs `can_nest` | seeded (limits 2, 3, 5, 8 x levels 1, 4, 10, 25) + mutation-checked (removing the cap gives folder depth 5 against 2, fails 1 test) | tests/invariants_netscape_depth.rs `the_tree_never_nests_deeper_than_the_folder_limit` |
+| Links under folders cut by the depth limit are still kept (not lost) | src/netscape_bookmarks.rs `folder_heading`, `open_list` (Dropped/flattened) | unit (10 levels, limit 3, at least 5 links kept) | `links_under_cut_folders_are_still_kept` |
+
+Note: the depth bound is checked against the folder levels in the output tree. A first version of the depth helper counted link leaves and was wrong; it was corrected in the test, not in the parser. Checks use small limits, not the production default of 64.
