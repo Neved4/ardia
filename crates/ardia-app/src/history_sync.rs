@@ -358,6 +358,11 @@ impl HistoryLoad {
 }
 
 impl AppCoordinator {
+    pub(crate) fn reread_engine_history(&self) {
+        self.bridge.lock().history_loaded.clear();
+        self.load_engine_history();
+    }
+
     pub(crate) fn load_engine_history(&self) {
         let state = self.store.snapshot();
         for profile in state.profile_order.iter() {
