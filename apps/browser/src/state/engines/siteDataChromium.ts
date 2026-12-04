@@ -47,7 +47,7 @@ const argumentBytes = (value: unknown) => new TextEncoder().encode(JSON.stringif
 
 type EngineStorageWrite = { written: number; overQuota: number };
 
-export function fitStorageChange(stored: StorageItems, change: StorageChange, quota = ENGINE_STORAGE_QUOTA): { change: StorageChange; overQuota: number } {
+function fitStorageChange(stored: StorageItems, change: StorageChange, quota = ENGINE_STORAGE_QUOTA): { change: StorageChange; overQuota: number } {
   const sizes = new Map<string, number>();
   for (const item of stored) sizes.set(item[0], (sizes.get(item[0]) ?? 0) + storedSize(item));
   let used = [...sizes.values()].reduce((n, size) => n + size, 0);

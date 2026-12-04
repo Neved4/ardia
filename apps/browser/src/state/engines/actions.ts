@@ -51,7 +51,7 @@ const toldInChromiumMode = new Set<string>();
 const webKitSites = new Map<string, string>();
 const hostLabel = (site: string) => new URL(site).hostname.replace(/^www\./, "");
 
-export { forgetCommittedDocumentIfGone, notePageCommit, notePageEnded, pageDocumentOf };
+export { forgetCommittedDocumentIfGone, notePageCommit, notePageEnded };
 
 export const useEngineModeSwitch = create<{ pending: EngineMode | null }>()(() => ({ pending: null }));
 

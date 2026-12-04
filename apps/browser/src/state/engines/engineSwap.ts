@@ -32,14 +32,14 @@ export type Swap = {
 
 const swaps = new Map<string, Swap>();
 
-export const SWAP_DEADLINE_MS = 3000;
+const SWAP_DEADLINE_MS = 3000;
 const POLL_MS = 50;
 const HIDDEN_POLL_MS = 250;
 const EVALUATE_MS = 400;
 
 const SCROLL_POSITION = `post("result", JSON.stringify({ x: scrollX, y: scrollY }))`;
 
-export const firstPaintScript = (scroll: { x: number; y: number } | null, onScreen: boolean) => `(() => {
+const firstPaintScript = (scroll: { x: number; y: number } | null, onScreen: boolean) => `(() => {
   const shown = /^(https?|file):$/.test(location.protocol) && location.href !== "about:blank";
   const painted = shown && (performance.getEntriesByName("first-contentful-paint").length > 0 || document.readyState === "complete");
   if (!painted) return post("result", "false");
@@ -91,7 +91,7 @@ export async function holdPageForSwap(tabId: string, from: PageEngine, to: PageE
   return swap;
 }
 
-export const swapping = (tabId: string) => swaps.has(tabId);
+const swapping = (tabId: string) => swaps.has(tabId);
 
 export function heldBySwap(tabId: string, live: HeldLive): boolean {
   const swap = swaps.get(tabId);

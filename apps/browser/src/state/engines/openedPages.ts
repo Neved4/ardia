@@ -50,7 +50,7 @@ const OPENER_GIVE_UP_MS = 4000;
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export const openerAnswer = (answer: unknown): OpenerState => (answer === true ? "live" : answer === false ? "none" : "unknown");
+const openerAnswer = (answer: unknown): OpenerState => (answer === true ? "live" : answer === false ? "none" : "unknown");
 
 export async function openerState(tabId: string, stillWanted: () => boolean): Promise<OpenerState> {
   const until = Date.now() + OPENER_GIVE_UP_MS;

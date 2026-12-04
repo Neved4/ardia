@@ -80,7 +80,7 @@ function siteEngine(tabId: string, url: string): PageEngine | undefined {
   return singleEngine(s) ? modeEngineFor(s, t, url) : chosenEngine(s, url);
 }
 
-export const routedTo = (tabId: string, engine: PageEngine) => (url: string) => siteEngine(tabId, url) === engine && reachable(url, engine);
+const routedTo = (tabId: string, engine: PageEngine) => (url: string) => siteEngine(tabId, url) === engine && reachable(url, engine);
 
 function keepForCli(tabId: string, move: Move) {
   keptForCli.add(tabId);

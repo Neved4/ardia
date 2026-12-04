@@ -100,7 +100,7 @@ export const PROTECTED_VIDEO_SITES: readonly string[] = [
   "anghami.com",
 ];
 
-export function protectedVideoSite(url: string | undefined | null): boolean {
+function protectedVideoSite(url: string | undefined | null): boolean {
   const site = siteOf(url);
   if (!site?.startsWith("https://")) return false;
   const host = site.slice("https://".length).replace(/:\d+$/, "");
