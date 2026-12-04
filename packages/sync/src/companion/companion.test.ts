@@ -1594,3 +1594,27 @@ test("a phone visit within a millisecond of a remote record's newest visit isn't
   const out = await phone.cycle({ visits: null });
   assert.ok(!out.visitsDue.includes(url), "the remote visit a millisecond away already covers it");
 });
+
+// Seeded property: pinning a page once adds one bookmark, however many times it is pinned
+// and whichever profile it is pinned from. The first pin adds it. Every later pin of the
+// same address reports it already there and writes nothing new.
+for (let seed = 1; seed <= 25; seed++) {
+  test(`seed ${seed}: pinning the same page again adds no second bookmark`, async () => {
+    const { folder, mac, phone } = await joined();
+    await phone.cycle();
+    const url = `https://pin${seed}.example/`;
+    const pins = 2 + (seed % 3);
+    const profiles = [P1, P3];
+    for (let i = 0; i < pins; i++) {
+      const key = `00000000-0000-4000-8000-${String(seed).padStart(6, "0")}${String(i).padStart(6, "0")}`;
+      const result = companionAddBookmark({ profile: profiles[i % 2]!, key, u: url, t: `Pin ${seed}`, at: folder.now });
+      const existing = "existing" in result && result.existing === true;
+      assert.equal(existing, i > 0, `seed ${seed}: pin ${i + 1} of ${url} ${i > 0 ? "added another bookmark" : "did not add the first"}`);
+      folder.now += 1000;
+    }
+    await phone.cycle();
+    await mac.sync();
+    const copies = [...mac.store[s1]!.values()].filter((v) => (v as { u?: unknown })?.u === url).length;
+    assert.equal(copies, 1, `seed ${seed}: ${copies} copies of ${url} on the Mac`);
+  });
+}
