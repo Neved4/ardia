@@ -9,7 +9,7 @@ const topHostCache = new WeakMap<readonly Visited[], string[]>();
 
 const bareHost = (host: string) => host.replace(/^www\./, "");
 
-export function topHistoryHosts(history: readonly Visited[]): string[] {
+function topHistoryHosts(history: readonly Visited[]): string[] {
   let top = topHostCache.get(history);
   if (top) return top;
   const visits = new Map<string, number>();

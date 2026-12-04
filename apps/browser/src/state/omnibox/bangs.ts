@@ -50,7 +50,7 @@ function storedList(): { etag: string | null; table: BangTable } | null {
   }
 }
 
-export function loadBangs(): Promise<BangTable> {
+function loadBangs(): Promise<BangTable> {
   if (table) return Promise.resolve(table);
   return (loading ??= (async () => {
     const stored = storedList();
@@ -65,11 +65,6 @@ export function loadBangs(): Promise<BangTable> {
     if (!table) setTable(joinBangTables([bangTable(BANG_LIST), bangTable(BANG_LIST_UNICODE)]), "bundled");
     return table!;
   })());
-}
-
-export function bangsFor(text: string): BangTable | null {
-  if (!table && text.includes("!")) void loadBangs();
-  return table;
 }
 
 const BANG_WORD = /^![^\s!]+$/;
@@ -133,11 +128,11 @@ export function useBangs(typed: boolean): BangTable | null {
   return typed ? current : null;
 }
 
-export function refreshBangsOnce(): Promise<BangRefresh> {
+function refreshBangsOnce(): Promise<BangRefresh> {
   return (refreshing ??= refreshBangs());
 }
 
-export async function refreshBangs(): Promise<BangRefresh> {
+async function refreshBangs(): Promise<BangRefresh> {
   const now = Date.now();
   const note = (status: BangRefresh["status"], result: BangRefresh["result"]): BangRefresh => {
     const entry = { at: now, status, result };
@@ -168,13 +163,5 @@ export async function refreshBangs(): Promise<BangRefresh> {
   }
 }
 
-export const bangStatus = () => ({ loaded: !!table, source: tableSource, size: table?.size ?? 0, etag: storedEtag, refreshes: refreshes.slice(), state: readState() });
+const bangStatus = () => ({ loaded: !!table, source: tableSource, size: table?.size ?? 0, etag: storedEtag, refreshes: refreshes.slice(), state: readState() });
 
-export function resetBangsForTests() {
-  table = null;
-  tableSource = null;
-  storedEtag = null;
-  loading = null;
-  refreshing = null;
-  refreshes.length = 0;
-}

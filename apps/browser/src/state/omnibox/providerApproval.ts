@@ -40,4 +40,4 @@ export const isProviderApproved = (key: string) => source.isApproved(key);
 
 export const approveOmniboxProvider = (key: string) => source.approve(key);
 
-export const revokeOmniboxProvider = (key: string) => source.revoke(key);
+const revokeOmniboxProvider = (key: string) => source.revoke(key);

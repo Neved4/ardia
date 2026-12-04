@@ -10,7 +10,7 @@ function scopeSources(windowId: string) {
   return { engines: searchEngines(s.settings), hosts: knownHosts(s, profileId), providers: providerKeywords(windowId) };
 }
 
-export function scopeFor(text: string, windowId: string): SearchScope | null {
+function scopeFor(text: string, windowId: string): SearchScope | null {
   return findScope(text, scopeSources(windowId));
 }
 

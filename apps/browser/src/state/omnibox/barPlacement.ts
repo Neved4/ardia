@@ -6,7 +6,7 @@ import { usePages } from "../tabs/pageState";
 
 export type BarPlacement = "field" | "centred" | "centredNoField";
 
-export function keyBarPlacement(o: { setting: BrowserState["settings"]["commandBarPlacement"]; small: boolean; fieldShown: boolean }): BarPlacement {
+function keyBarPlacement(o: { setting: BrowserState["settings"]["commandBarPlacement"]; small: boolean; fieldShown: boolean }): BarPlacement {
   if (o.small) return "field";
   if (o.setting !== "field") return "centred";
   return o.fieldShown ? "field" : "centredNoField";

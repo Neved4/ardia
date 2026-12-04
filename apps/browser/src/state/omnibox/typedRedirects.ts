@@ -26,17 +26,17 @@ import {
 } from "./typedRedirectsStore";
 
 export {
-  clearTypedRedirects,
-  forgetTypedRedirectsProfile,
-  NO_TYPED_REDIRECTS,
-  removeTypedRedirects,
-  TYPED_REDIRECTS_DOCUMENT,
-  typedRedirectsForEngine,
+  
+  
+  
+  
+  
+  
   type TypedRedirect,
 };
 
-export const TYPED_INTENT_MS = 20_000;
-export const LANDING_SETTLE_MS = 10_000;
+const TYPED_INTENT_MS = 20_000;
+const LANDING_SETTLE_MS = 10_000;
 
 type TypedLoad = { url: string; engine: string; at: number; chosen: boolean; shownBefore: string; loading: boolean };
 type Landing = { url: string; targetUrl: string; engine: string; document: string; until: number };
@@ -47,11 +47,6 @@ const typedLoads = new Map<string, TypedLoad>();
 const landings = new Map<string, Landing>();
 
 const suggestingHistory = (s: Pick<BrowserState, "settings">) => s.settings?.commandBarHistory !== false;
-
-export function typedRedirectsOf(s: Pick<BrowserState, "profiles" | "settings">, profileId: string): TypedRedirect[] {
-  if (!suggestingHistory(s) || isIncognitoProfile(profileId)) return NO_TYPED_REDIRECTS;
-  return typedRedirectsForEngine(engineProfile(s, profileId));
-}
 
 export function useTypedRedirects(profileId: string | null): TypedRedirect[] {
   const engine = useBrowser((s) => (profileId === null || isIncognitoProfile(profileId) ? null : engineProfile(s, profileId)));
@@ -171,18 +166,3 @@ export function dropTypedLoad(tabId: string) {
   typedLoads.delete(tabId);
 }
 
-export const typedRedirectWatchSize = () => typedLoads.size + landings.size;
-
-export function startTypedRedirects() {
-  return useBrowser.subscribeTo(["tabs"], (s) => {
-    if (!typedLoads.size && !landings.size) return;
-    for (const id of typedLoads.keys()) if (!s.tabs[id]) typedLoads.delete(id);
-    for (const id of landings.keys()) if (!s.tabs[id]) landings.delete(id);
-  });
-}
-
-export function resetTypedRedirectsForTests() {
-  resetTypedRedirectsStoreForTests();
-  typedLoads.clear();
-  landings.clear();
-}

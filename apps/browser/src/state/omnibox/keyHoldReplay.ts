@@ -2,7 +2,7 @@ import { onKeyHoldReplay } from "../../platform/keyHold";
 import { noteReplayGuardExpired } from "../telemetry/inlineCompletionCounts";
 import { consentToken } from "../telemetry/client";
 
-export const REPLAY_GUARD_MS = 2000;
+const REPLAY_GUARD_MS = 2000;
 
 const replaying = new Map<number, ReturnType<typeof setTimeout>>();
 const listeners = new Set<() => void>();
@@ -40,4 +40,3 @@ export function watchKeyHoldReplay(listener: () => void): () => void {
   return () => void listeners.delete(listener);
 }
 
-export const keyHoldReplayForCheck = { heard, replayingInto };

@@ -134,7 +134,7 @@ const KEYWORDS_BY_ACTION: ReadonlyMap<string, readonly string[]> = DEFS.reduce((
 
 export const commandBarKeywords = (id: string): readonly string[] => KEYWORDS_BY_ACTION.get(id) ?? [];
 
-export function barActions(s: BrowserState, windowId: string): CommandAction[] {
+function barActions(s: BrowserState, windowId: string): CommandAction[] {
   const w = s.windows[windowId];
   const small = isSmallWindow(w);
   const tab = activeTab(s, windowId);

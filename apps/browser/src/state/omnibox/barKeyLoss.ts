@@ -74,7 +74,7 @@ export function heldBarDismissed(windowId: string) {
   notePageOverlay("barClosedAfterKeyLoss", hold.consent);
 }
 
-export function releaseBarHold(windowId: string, cancel: Cancel) {
+function releaseBarHold(windowId: string, cancel: Cancel) {
   if (held.get(windowId)?.cancel === cancel) held.delete(windowId);
 }
 
@@ -84,4 +84,4 @@ export function useHeldBarCancel(latest: () => { windowId: string; onCancel?: ()
   return cancel;
 }
 
-export const heldBars = (): readonly string[] => [...held.keys()];
+const heldBars = (): readonly string[] => [...held.keys()];

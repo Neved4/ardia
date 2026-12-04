@@ -32,7 +32,7 @@ function barOpensHere(s: BrowserState, windowId: string): boolean {
   return newTabOpensBar(s) && !!s.windows[windowId] && !isSmall(s, windowId);
 }
 
-export function showNewTabBar(windowId: string, target: NewTabTarget = IN_LIST): boolean {
+function showNewTabBar(windowId: string, target: NewTabTarget = IN_LIST): boolean {
   const s = store();
   if (!barOpensHere(s, windowId)) return false;
   s.openPanel(windowId, "", barTarget(s, windowId, target));
@@ -138,13 +138,3 @@ function dismissBars(except?: string) {
   }
 }
 
-export function startNewTabBar() {
-  for (const id of Object.keys(store().tabs)) launchTabs.add(id);
-  queueMicrotask(noteLaunchCards);
-  onAppEvent((e) => {
-    if (e.type === "screenLocked" || (e.type === "resignActive" && NEW_TAB_BAR_POLICY.dismissOnWindowDeactivation)) dismissBars();
-  });
-  onWindowEvent((e) => {
-    if (e.type === "focus") dismissBars(e.id);
-  });
-}

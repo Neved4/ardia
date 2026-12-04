@@ -1,7 +1,7 @@
 import { fillProviderTemplate, parseProviderReply, PROVIDER_LIMITS, remoteRequestAllowed, type ProviderRowInput } from "@ardia/core";
 import { isTestInstance } from "../../platform/launchConfig";
 
-export const REMOTE_PROVIDER = { debounceMs: 120, maxBytes: 131_072, maxInFlight: 4, cacheSize: 64, cacheMs: 300_000, maxQuery: 512 } as const;
+const REMOTE_PROVIDER = { debounceMs: 120, maxBytes: 131_072, maxInFlight: 4, cacheSize: 64, cacheMs: 300_000, maxQuery: 512 } as const;
 
 type Cached = { at: number; rows: ProviderRowInput[] };
 
@@ -36,11 +36,11 @@ function remember(key: string, rows: ProviderRowInput[]) {
   if (cache.size > REMOTE_PROVIDER.cacheSize) cache.delete(cache.keys().next().value!);
 }
 
-export const forgetRemoteProviderCache = () => cache.clear();
+const forgetRemoteProviderCache = () => cache.clear();
 
 type Received = { status: number; url: string; body: string };
 
-export function cappedRequest(url: string, signal: AbortSignal, maxBytes: number): Promise<Received | null> {
+function cappedRequest(url: string, signal: AbortSignal, maxBytes: number): Promise<Received | null> {
   return new Promise((resolve) => {
     const xhr = new XMLHttpRequest();
     let done = false;

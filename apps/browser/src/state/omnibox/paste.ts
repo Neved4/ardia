@@ -25,7 +25,7 @@ function pasteTarget(action: PasteAction): string {
 
 type Keys = (command: string) => MenuKey;
 
-export function urlBarMenuItems({ paste, shareable, keys = menuShortcut }: { paste: PasteAction | null; shareable: boolean; keys?: Keys }): MenuItem[] {
+function urlBarMenuItems({ paste, shareable, keys = menuShortcut }: { paste: PasteAction | null; shareable: boolean; keys?: Keys }): MenuItem[] {
   return menuSections(
     [
       ...withOptionAlternate(
@@ -51,7 +51,7 @@ export async function showUrlBarMenu(tab: Pick<Tab, "id" | "url" | "title" | "wi
 const EDIT_KEYS = { cut: "x", copy: "c", paste: "v", selectAll: "a" } as const;
 const editItem = (id: keyof typeof EDIT_KEYS, title: string, enabled: boolean): MenuItem => ({ id, title, enabled, key: EDIT_KEYS[id], modifiers: ["command"] });
 
-export function fieldMenuItems({ paste, hasSelection, hasText }: { paste: PasteAction | null; hasSelection: boolean; hasText: boolean }): MenuItem[] {
+function fieldMenuItems({ paste, hasSelection, hasText }: { paste: PasteAction | null; hasSelection: boolean; hasText: boolean }): MenuItem[] {
   return menuSections(
     pasteMenuItem(paste),
     [editItem("cut", "Cut", hasSelection), editItem("copy", "Copy", hasSelection), editItem("paste", "Paste", !!paste)],
@@ -61,7 +61,7 @@ export function fieldMenuItems({ paste, hasSelection, hasText }: { paste: PasteA
 
 type FieldMenuPick = { kind: "go"; url: string } | { kind: "edit"; text: string; caret: number } | { kind: "selectAll" } | null;
 
-export function copyFieldSelection(value: string, start: number, end: number, fullUrl: string | null) {
+function copyFieldSelection(value: string, start: number, end: number, fullUrl: string | null) {
   if (fullUrl && start === 0 && end === value.length) return copyUncleanedUrl(fullUrl);
   copyText(value.slice(start, end));
 }

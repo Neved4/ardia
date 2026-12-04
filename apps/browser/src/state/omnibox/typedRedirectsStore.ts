@@ -13,20 +13,20 @@ export type TypedRedirect = {
 export type RedirectVisit = { url: string; targetUrl: string; title: string; favicon: string | null; at: number };
 
 export const TYPED_REDIRECTS_DOCUMENT = "omnibox-redirects.json";
-export const TYPED_REDIRECTS_VERSION = 1;
-export const MAX_REDIRECTS_PER_PROFILE = 500;
-export const MAX_REDIRECT_PROFILES = 256;
-export const MAX_REDIRECT_URL_BYTES = 8192;
-export const MAX_REDIRECT_TITLE_CHARS = 1024;
-export const MAX_REDIRECTS_DOCUMENT_BYTES = 16 * 1024 * 1024;
-export const MAX_REDIRECTS_WRITE_BYTES = 8 * 1024 * 1024;
+const TYPED_REDIRECTS_VERSION = 1;
+const MAX_REDIRECTS_PER_PROFILE = 500;
+const MAX_REDIRECT_PROFILES = 256;
+const MAX_REDIRECT_URL_BYTES = 8192;
+const MAX_REDIRECT_TITLE_CHARS = 1024;
+const MAX_REDIRECTS_DOCUMENT_BYTES = 16 * 1024 * 1024;
+const MAX_REDIRECTS_WRITE_BYTES = 8 * 1024 * 1024;
 const MAX_VISITS = 0xffff_ffff;
 
 export const NO_TYPED_REDIRECTS: TypedRedirect[] = [];
 
 export const normalizeRedirectUrl = withRootSlash;
 
-export function utf8Bytes(text: string): number {
+function utf8Bytes(text: string): number {
   let bytes = 0;
   for (let i = 0; i < text.length; i++) {
     const code = text.charCodeAt(i);
@@ -90,9 +90,9 @@ function parseEntry(raw: unknown): TypedRedirect | null {
   };
 }
 
-export type TypedRedirectsDocument = { profiles: Map<string, TypedRedirect[]>; writable: boolean };
+type TypedRedirectsDocument = { profiles: Map<string, TypedRedirect[]>; writable: boolean };
 
-export function readTypedRedirects(text: string | null): TypedRedirectsDocument {
+function readTypedRedirects(text: string | null): TypedRedirectsDocument {
   const profiles = new Map<string, TypedRedirect[]>();
   if (!text) return { profiles, writable: true };
   if (text.length > MAX_REDIRECTS_DOCUMENT_BYTES || utf8Bytes(text) > MAX_REDIRECTS_DOCUMENT_BYTES) return { profiles, writable: false };
@@ -124,9 +124,9 @@ export function readTypedRedirects(text: string | null): TypedRedirectsDocument 
   return { profiles, writable: true };
 }
 
-export const parseTypedRedirects = (text: string | null) => readTypedRedirects(text).profiles;
+const parseTypedRedirects = (text: string | null) => readTypedRedirects(text).profiles;
 
-export function serializeTypedRedirects(profiles: ReadonlyMap<string, TypedRedirect[]>): string {
+function serializeTypedRedirects(profiles: ReadonlyMap<string, TypedRedirect[]>): string {
   return JSON.stringify({ version: TYPED_REDIRECTS_VERSION, profiles: Object.fromEntries(profiles) });
 }
 
@@ -140,7 +140,7 @@ function dropOldest(profiles: Map<string, TypedRedirect[]>, share: number) {
   }
 }
 
-export function writableTypedRedirects(profiles: Map<string, TypedRedirect[]>, limit = MAX_REDIRECTS_WRITE_BYTES): string {
+function writableTypedRedirects(profiles: Map<string, TypedRedirect[]>, limit = MAX_REDIRECTS_WRITE_BYTES): string {
   let text = serializeTypedRedirects(profiles);
   while (profiles.size && utf8Bytes(text) > limit) {
     dropOldest(profiles, 0.1);
