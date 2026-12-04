@@ -97,3 +97,8 @@ The broker's host crate builds on macOS; its `jail` crate is Linux-only (`#![cfg
 | A line split across pushes reassembles | src/channel.rs `LineBuffer::push_and_take` | unit | `a_line_split_across_pushes_reassembles` |
 | A line over MAX_INCOMING_LINE is refused as LineTooLong | src/channel.rs `LineBuffer::next_line` | unit + mutation-checked (removing the cap fails 2 tests) | `a_line_over_the_cap_is_refused_as_line_too_long` |
 | Buffered bytes stay within the cap while waiting for a newline | src/channel.rs `LineBuffer::next_line` | unit + mutation-checked (same mutation) | `buffered_bytes_stay_near_the_cap_while_waiting_for_a_newline` |
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| atob inverts btoa for every byte value and every length 0..=40 (seeded contents) | packages/plugin-broker/crates/host/src/base64.rs `btoa`, `atob` | exhaustive over 256 byte values + seeded over lengths 0..=40 + mutation-checked (an off-by-one in the encoder fails 1 test) | packages/plugin-broker/crates/host/tests/invariants_base64_roundtrip.rs `atob_inverts_btoa_for_every_byte_value_and_short_length` |
+| btoa refuses a UTF-16 unit above one byte | src/base64.rs `btoa` | unit | `btoa_refuses_a_unit_above_one_byte` |
