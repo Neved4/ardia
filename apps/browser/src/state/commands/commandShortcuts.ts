@@ -135,7 +135,7 @@ function watchShortcuts(_key: string, listener: () => void): () => void {
 
 export const ctrlTabKeys = (s: ShortcutState = useBrowser.getState()): CtrlTabKeys => ctrlTabKeysOf(resolvedShortcuts(s));
 
-export function ctrlTabShortcuts(s: ShortcutState = useBrowser.getState()): ShortcutOverrides | null {
+function ctrlTabShortcuts(s: ShortcutState = useBrowser.getState()): ShortcutOverrides | null {
   const resolved = resolvedShortcuts(s);
   const combos = ctrlTabCombos(resolved);
   return combos && ctrlTabOverrides(s.settings.shortcuts, combos, resolved.defaultsOf);

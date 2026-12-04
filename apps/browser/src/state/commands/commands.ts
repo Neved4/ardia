@@ -390,4 +390,4 @@ async function openFiles(windowId: string | null) {
   });
 }
 
-export const emailPageLink = (title: CleanedTitle, url: CleanedUrl) => `mailto:?subject=${encodeURIComponent(title || url)}&body=${encodeURIComponent(url)}`;
+const emailPageLink = (title: CleanedTitle, url: CleanedUrl) => `mailto:?subject=${encodeURIComponent(title || url)}&body=${encodeURIComponent(url)}`;

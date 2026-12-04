@@ -86,7 +86,7 @@ export function pagesChangeMenu(s: BrowserState, next: Record<string, PageState>
   return !!id && next[id] !== prev[id] && pageInMenu(next[id]) !== pageInMenu(prev[id]);
 }
 
-export function menuState(s: BrowserState, liveOfTab = (id: string) => shownLiveOf(s, id)): MenuState {
+function menuState(s: BrowserState, liveOfTab = (id: string) => shownLiveOf(s, id)): MenuState {
   const { windowId, tab, peek, page } = menuPage(s);
   const w = windowId ? s.windows[windowId] : undefined;
   const live = page ? liveOfTab(page.id) : IDLE_LIVE;
@@ -197,8 +197,6 @@ export function trackedMenuState(s: BrowserState): { state: MenuState; reads: Me
   });
   return { state: menuState(tracked), reads: { keys, tabs: tabReads } };
 }
-
-export const HIDDEN_TAB_FIELDS_IN_MENU = ["id", "windowId", "profileId", "pin"] as const satisfies readonly (keyof Tab)[];
 
 function shownOrSelected(s: BrowserState, tab: Tab): boolean {
   const w = s.windows[tab.windowId];
