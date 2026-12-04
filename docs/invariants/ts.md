@@ -122,3 +122,14 @@ Note: a round-trip check alone cannot detect a renumbering that stays self-consi
 | The first reason sticks even if a later one applies | src/governor.rs `reason` | unit. NOT mutation-checked: removing the first-reason guard still passes, because the test never triggers a later stop on the same governor in a way that changes the outcome | `the_first_reason_sticks_even_if_a_later_one_applies` |
 
 Gap: the sticky-reason row is the weakest. Its test does not distinguish the guarded and unguarded code, so it should not be read as proving the first reason wins. The CPU-budget behaviour in governor.rs is covered by the module's own timing tests, which were not rerun or mutation-checked here.
+
+## packages/plugin-broker (host outgoing line queue, Outbox)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| A line containing a newline or carriage return is refused (no framing injection) | packages/plugin-broker/crates/host/src/channel.rs `Outbox::queue` | unit over 5 lines + mutation-checked (removing the newline refusal fails 1 test) | packages/plugin-broker/crates/host/tests/invariants_outbox.rs `a_line_with_a_newline_or_carriage_return_is_refused` |
+| A line at MAX_OUTGOING_LINE is accepted and one byte over is refused as TooLong | src/channel.rs `Outbox::queue` | unit at the boundary | `a_line_at_the_limit_is_accepted_and_one_over_is_refused` |
+| Accepted lines are queued in order, each with one trailing newline | src/channel.rs `Outbox::queue` | unit | `accepted_lines_are_queued_in_order_each_with_one_newline` |
+| Pending output never passes MAX_PENDING_OUTPUT (the cap is reached exactly, never passed) | src/channel.rs `Outbox::queue` | seeded fill to the cap | `pending_output_never_reaches_the_cap` |
+
+Note: the pending-output check uses `>=` in the refusal, so the queue can sit exactly at the cap. An earlier version of this test asserted strictly below the cap and was wrong; it was corrected to `<=` to match the code and the module's own test.
