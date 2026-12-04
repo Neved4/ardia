@@ -1,7 +1,7 @@
 import { CONTRIBUTES_KEYS, isPluginPath, MENU_SLOTS, PERMISSION_KEYS, type MainSpec, type CommandSpec, type PluginContributions, type PluginManifest, type PluginPermissions, type ProgramSpec } from "../../lib/pluginManifest";
 import { consentLines } from "./consent";
 
-export const UPDATE_PROMPT_REASONS = ["baseline", "permissions", "network", "runtime", "activation", "programs", "hooks", "settings", "contributions", "unknown"] as const;
+const UPDATE_PROMPT_REASONS = ["baseline", "permissions", "network", "runtime", "activation", "programs", "hooks", "settings", "contributions", "unknown"] as const;
 export type UpdatePromptReason = (typeof UPDATE_PROMPT_REASONS)[number];
 export type UpdateVerdict = { ok: true; added: string[]; runtime: boolean } | { ok: false; reason: UpdatePromptReason };
 

@@ -16,7 +16,7 @@ import { acceptsRun } from "./process";
 import { activeManifest, currentPlugins } from "./store";
 import { intentProblem, type GuardProblem } from "./stateIntentGuards";
 
-export const MAX_INTENT_TABS = 100;
+const MAX_INTENT_TABS = 100;
 const MAX_NAME = 200;
 const ID = /^[A-Za-z0-9_.:@-]{1,128}$/;
 const UNSAFE_TEXT = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/u;
@@ -28,7 +28,7 @@ type Spec = { op: string; required: readonly string[]; fields: Readonly<Record<s
 const TABS_ONLY = { tabs: "tabs" } as const;
 const GROUP_LOOK = { name: "name", color: "color", icon: "icon", collapsed: "bool" } as const;
 
-export const INTENT_SPECS: Readonly<Record<StateIntent, Spec>> = {
+const INTENT_SPECS: Readonly<Record<StateIntent, Spec>> = {
   "tabs.group": { op: "group.create", required: ["tabs"], fields: { ...TABS_ONLY, ...GROUP_LOOK } },
   "tabs.ungroup": { op: "group.ungroup", required: ["group"], fields: { group: "group" } },
   "tabs.move": { op: "tab.move", required: ["tabs"], fields: { ...TABS_ONLY, before: "tab", after: "tab", group: "groupOrNull", window: "window" } },
@@ -89,9 +89,9 @@ function checkField(kind: Kind, value: unknown, path: string): Checked {
   }
 }
 
-export type IntentOp = { op: string; [field: string]: unknown };
+type IntentOp = { op: string; [field: string]: unknown };
 
-export function parseIntent(intent: unknown, args: unknown): { op: IntentOp; intent: StateIntent } | { code: "bad_request" | "refused"; message: string } {
+function parseIntent(intent: unknown, args: unknown): { op: IntentOp; intent: StateIntent } | { code: "bad_request" | "refused"; message: string } {
   if (!isStateIntent(intent)) return { code: "bad_request", message: `intent is one of ${STATE_INTENTS.join(", ")}.` };
   const spec = INTENT_SPECS[intent];
   const given = args === undefined ? {} : args;

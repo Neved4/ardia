@@ -36,13 +36,13 @@ const sameBars = (a: PageBars | undefined, b: PageBars): boolean => {
   return !!a && Object.keys(a).length === keys.length && keys.every((k) => sameMatch(a[k], b[k]));
 };
 
-export function publishPageBars(windowId: string, bars: PageBars) {
+function publishPageBars(windowId: string, bars: PageBars) {
   countShown(bars);
   if (sameBars(usePageBarPanes.getState()[windowId], bars)) return;
   usePageBarPanes.setState({ [windowId]: bars });
 }
 
-export function withdrawPageBars(windowId: string) {
+function withdrawPageBars(windowId: string) {
   usePageBarPanes.setState((s) => {
     const next = { ...s };
     delete next[windowId];

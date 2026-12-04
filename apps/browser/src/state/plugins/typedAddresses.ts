@@ -54,8 +54,6 @@ export const dropTypedAddress = (tabId: string) => void typed.delete(tabId);
 
 export const dropAllTypedAddresses = () => typed.clear();
 
-export const typedAddressCount = () => typed.size;
-
 export function takeTypedAddress(tabId: string, committedUrl: string, committedAt: number, now = Date.now()): { origin: string; consent: ConsentToken | null } | null {
   const intent = typed.get(tabId);
   if (!intent || !(committedAt > 0) || committedAt < intent.at) return null;

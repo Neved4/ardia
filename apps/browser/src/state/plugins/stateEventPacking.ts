@@ -1,13 +1,13 @@
-export const STATE_EVENT_BUDGET_BYTES = 256 * 1024;
-export const DROP_MARKER_ROOM = 64;
-export const STATE_ROUND_BYTES = 1024 * 1024;
+const STATE_EVENT_BUDGET_BYTES = 256 * 1024;
+const DROP_MARKER_ROOM = 64;
+const STATE_ROUND_BYTES = 1024 * 1024;
 
 export type Event = Record<string, unknown>;
 export type Item = { key: string | null; field: string; value: unknown; tag?: unknown };
 export type Frame = { topic: string; data: Event; bytes: number; completes: string[]; tags: unknown[] };
 
 const encoder = new TextEncoder();
-export const byteLength = (text: string) => encoder.encode(text).length;
+const byteLength = (text: string) => encoder.encode(text).length;
 
 const LONGEST_TIME = 9_999_999_999_999;
 const PAGE_ROOM = 64;
@@ -15,7 +15,7 @@ const MORE_BYTES = byteLength(',"more":true');
 
 export const wireLine = (topic: string, time: number, data: Event) => JSON.stringify({ event: `state.${topic}`, time, data });
 
-export const wireBytes = (line: string) => byteLength(line) + 1;
+const wireBytes = (line: string) => byteLength(line) + 1;
 
 const frameBytes = (topic: string, data: Event) => wireBytes(wireLine(topic, LONGEST_TIME, data)) + MORE_BYTES + DROP_MARKER_ROOM;
 

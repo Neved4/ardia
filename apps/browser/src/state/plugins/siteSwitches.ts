@@ -25,7 +25,7 @@ export const pluginOrder = (s: Plugins): string[] => [...activeNames(s)].sort();
 
 type SiteSwitchRow = { plugin: string; key: string; title: string; icon: string; on: boolean };
 
-export function siteSwitchRows(s: Plugins, url: string): SiteSwitchRow[] {
+function siteSwitchRows(s: Plugins, url: string): SiteSwitchRow[] {
   const origin = switchOrigin(url);
   if (!origin) return [];
   return pluginOrder(s).flatMap((plugin) =>

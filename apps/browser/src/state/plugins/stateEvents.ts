@@ -15,7 +15,7 @@ import { packFrames, takeRound, wireLine, type Frame } from "./stateEventPacking
 import { commitItems, diffRows, itemsFor, REMOVED, rowsOf, type Rows, type Sent, type SnapshotTopic } from "./stateProjection";
 import { redactionFor, type Redaction } from "./pluginEventRedaction";
 
-export const STATE_FLUSH_MS = 100;
+const STATE_FLUSH_MS = 100;
 const SLOW_FLUSH_MS = 16;
 
 type Caller = { name: string; run: number };
@@ -111,8 +111,6 @@ export function dropStateSubscriptions(name: string) {
   syncWatching();
 }
 
-export const stateSubscriberCount = () => subscribers.size;
-
 function settlesFor(frame: Frame, signatures: Sent): [string, string | null][] {
   return frame.completes.map((key): [string, string | null] => (key.startsWith(REMOVED) ? [key.slice(REMOVED.length), null] : [key, signatures.get(key)!]));
 }
@@ -189,7 +187,7 @@ function flushFor(sub: Subscriber, topics: Set<StateTopic>, s: BrowserState, cac
   drain(sub, time, counts, consent);
 }
 
-export function flushStateEvents() {
+function flushStateEvents() {
   timer = null;
   const topics = dirty;
   dirty = new Set();

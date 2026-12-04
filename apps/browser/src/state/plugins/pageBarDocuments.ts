@@ -54,10 +54,6 @@ export function notePageDocument(tabId: string, shownUrl: string, committedUrl: 
   if (pageBarsWanted()) trackDocument(tabId, shownUrl, committedUrl, committedAt, privatePage, now);
 }
 
-export function replayPageDocuments(now = Date.now()) {
-  for (const [tabId, r] of reports) trackDocument(tabId, r.shownUrl, r.committedUrl, r.committedAt, r.privatePage, now);
-}
-
 function trackDocument(tabId: string, shownUrl: string, committedUrl: string | undefined, committedAt: number | undefined, privatePage: boolean, now: number) {
   if (ended.has(tabId)) {
     if (typeof committedAt !== "number" || committedAt <= ended.get(tabId)!) return drop(tabId);
@@ -79,13 +75,6 @@ function trackDocument(tabId: string, shownUrl: string, committedUrl: string | u
   const settled = wait <= 0;
   patch(tabId, { url: committedUrl, at, agrees, settled });
   if (!settled) settleLater(tabId, at, Math.min(wait, DOCUMENT_SETTLE_MS));
-}
-
-export function forgetAllPageDocuments() {
-  for (const timer of timers.values()) clearTimeout(timer);
-  timers.clear();
-  dropAllTypedAddresses();
-  if (Object.keys(usePageDocuments.getState()).length) usePageDocuments.setState({}, true);
 }
 
 export function forgetPageDocument(tabId: string, reporter: DocumentReporter) {

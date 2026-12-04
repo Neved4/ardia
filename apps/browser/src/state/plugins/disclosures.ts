@@ -7,7 +7,7 @@ type PluginDisclosure = { plugin: string; pluginTitle: string; title: string; it
 
 const pinnedTitle = (name: string) => OFFICIAL_CATALOGUE.find((p) => p.name === name)?.title ?? name;
 
-export function pluginTelemetryDisclosures(s: Pick<PluginsStore, "order" | "listings" | "records">, legacyOwners: readonly string[] = []): PluginDisclosure[] {
+function pluginTelemetryDisclosures(s: Pick<PluginsStore, "order" | "listings" | "records">, legacyOwners: readonly string[] = []): PluginDisclosure[] {
   const out: PluginDisclosure[] = [];
   for (const name of s.order) {
     const m = activeManifest(s, name);

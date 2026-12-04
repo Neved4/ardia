@@ -120,21 +120,3 @@ export function sendValues(name: string) {
 
 let listening = false;
 
-export function startChannels() {
-  if (listening) return;
-  listening = true;
-  onPluginLine((line) => {
-    try {
-      handlePluginLine(line);
-    } catch (error) {
-      console.warn("[plugins] a helper's request failed", error);
-    }
-  });
-  onPluginExit(processExited);
-  onProcessStopped(dropConnections);
-  onProcessStopped(dropCalls);
-  onProcessStopped(dropHiddenRetainedSidePanels);
-  onProcessStopped(dropStateSubscriptions);
-  setFeedConsumer("plugins", { subscriptions: () => [...connections.values()].flatMap((c) => (c.sub ? [c.sub] : [])), deliver });
-}
-

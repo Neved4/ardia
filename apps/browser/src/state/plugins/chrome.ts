@@ -9,7 +9,7 @@ type Contributing = Pick<PluginsStore, "listings" | "records" | "order">;
 let measured: Contributing | null = null;
 let measuredParts = 0;
 
-export function contributedChrome(s: Contributing): number {
+function contributedChrome(s: Contributing): number {
   if (measured && measured.listings === s.listings && measured.records === s.records && measured.order === s.order) return measuredParts;
   let parts = 0;
   for (const name of activeNames(s)) {

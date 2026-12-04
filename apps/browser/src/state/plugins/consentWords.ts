@@ -9,7 +9,7 @@ export const CONSENT_WORDS: Readonly<Record<ConsentVerb, { title: string; button
   turnOn: { title: "Turn on", button: "Turn On" },
 };
 
-export function consentVerb(official: boolean, record: Pick<PluginRecord, "approved"> | undefined, hash: string): ConsentVerb {
+function consentVerb(official: boolean, record: Pick<PluginRecord, "approved"> | undefined, hash: string): ConsentVerb {
   if (!official) return "turnOn";
   return record?.approved && record.approved !== hash ? "update" : "install";
 }

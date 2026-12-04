@@ -58,7 +58,7 @@ async function toolsCall(name: string, m: PluginManifest, params: Record<string,
 
 const URL_REFUSALS = { open: "plugin_url_refusals_open", "group.create": "plugin_url_refusals_group_create" } as const;
 
-export const pluginUrlRule: UrlRule = (value, op) => {
+const pluginUrlRule: UrlRule = (value, op) => {
   const checked = pluginWebUrl(value);
   if ("url" in checked) return checked.url;
   if (op === "open" || op === "group.create") notePlugin(URL_REFUSALS[op]);

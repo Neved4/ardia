@@ -9,7 +9,7 @@ export const hostFetch = (spec: HostFetchSpec): Promise<HostFetchResult> => host
 
 type StorageRead = { status: "ok"; text: string } | { status: "missing" } | { status: "error"; reason: string };
 
-export function storageReadOf(raw: unknown): StorageRead {
+function storageReadOf(raw: unknown): StorageRead {
   if (raw === null || raw === undefined) return { status: "missing" };
   if (typeof raw === "string") return { status: "ok", text: raw };
   if (isFields(raw)) {

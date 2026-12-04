@@ -49,7 +49,7 @@ function updatedOf(raw: unknown): OfficialAutoUpdate | null {
   return { from: versionOf(raw.from), to: versionOf(raw.to), added, ...(raw.runtime === true ? { runtime: true as const } : {}) };
 }
 
-export function parsePluginRecords(json: string | null): Record<string, PluginRecord> {
+function parsePluginRecords(json: string | null): Record<string, PluginRecord> {
   const doc = parseSaved(json, VERSION);
   if (!doc || !isFields(doc.plugins)) return {};
   const out: Record<string, PluginRecord> = {};
@@ -65,7 +65,7 @@ export function parsePluginRecords(json: string | null): Record<string, PluginRe
   return out;
 }
 
-export const pluginRecordsJson = (records: Record<string, PluginRecord>) => versionedJson({ plugins: records }, VERSION);
+const pluginRecordsJson = (records: Record<string, PluginRecord>) => versionedJson({ plugins: records }, VERSION);
 
 export function readPluginRecords(): Record<string, PluginRecord> {
   try {

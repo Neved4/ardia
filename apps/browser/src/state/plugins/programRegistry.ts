@@ -7,7 +7,7 @@ const UNREADABLE_CLAIMS: ProgramClaims = { claims: {}, failClosed: true };
 
 const isName = (value: unknown): value is string => typeof value === "string" && /^[a-z0-9][a-z0-9-]{0,39}$/.test(value);
 
-export function claimsOf(value: unknown): ProgramClaims {
+function claimsOf(value: unknown): ProgramClaims {
   if (!isFields(value) || !isFields(value.claims) || typeof value.failClosed !== "boolean") return UNREADABLE_CLAIMS;
   const entries = Object.entries(value.claims);
   if (!entries.every(([program, owner]) => isName(program) && isName(owner))) return UNREADABLE_CLAIMS;

@@ -182,4 +182,3 @@ export function sendSurfaceMessage(plugin: string, message: SurfaceMessage): boo
   }
 }
 
-export const waitingCalls = () => pending.size;

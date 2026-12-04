@@ -23,7 +23,7 @@ import { reveal } from "@ardia/core";
 import { deletePluginSecret, getPluginSecret, setPluginSecret, type SecretOutcome } from "./secrets";
 import { storageDelete, storageGet, storageKeys, storageSet, type StorageOutcome } from "./storage";
 
-export const FETCH_LIMITS = { headers: 50, headerBytes: 8 * 1024, bodyBytes: 512 * 1024, timeoutMs: [1000, 60_000], defaultTimeoutMs: 30_000 } as const;
+const FETCH_LIMITS = { headers: 50, headerBytes: 8 * 1024, bodyBytes: 512 * 1024, timeoutMs: [1000, 60_000], defaultTimeoutMs: 30_000 } as const;
 const PAGE_TEXT_LIMIT = 200_000;
 const READ_PAGE_DEADLINE_MS = 3000;
 const MAX_REPLY_BYTES = 960 * 1024;

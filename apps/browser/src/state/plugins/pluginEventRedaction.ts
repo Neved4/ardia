@@ -33,7 +33,7 @@ function decodedName(raw: string): string | null {
   return null;
 }
 
-export function hasSecretParam(query: string): boolean {
+function hasSecretParam(query: string): boolean {
   for (const pair of query.replace(/^\?/, "").split(/[&;]/)) {
     if (!pair) continue;
     const at = pair.indexOf("=");

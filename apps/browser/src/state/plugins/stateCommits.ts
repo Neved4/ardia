@@ -3,7 +3,7 @@ import { consentToken, type ConsentToken } from "../telemetry/choice";
 
 export type PageCommit = { seq: number; tabId: string; url: string; at: number; sameDocument: boolean; consent: ConsentToken | null };
 
-export const COMMIT_REREGISTER_BASE_MS = 250;
+const COMMIT_REREGISTER_BASE_MS = 250;
 const COMMIT_REREGISTER_MAX_MS = 60_000;
 const MAX_LOGGED_COMMITS = 5000;
 const MAX_IDLE_BASELINES = 2000;
