@@ -28,7 +28,7 @@ export function tileLetterOf(url: string, title: string): string {
 }
 
 export const TILE_LETTERS_MAX = 2;
-export const TILE_LETTERS_MAX_LENGTH = 24;
+const TILE_LETTERS_MAX_LENGTH = 24;
 
 const SPACE = /[\t\n\v\f\r \u0085\u00A0\u1680\u180E\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF\uE000-\uF8FF\u{F0000}-\u{10FFFF}]/u;
 const unseen = (char: string) => SPACE.test(char) || isControl(char.codePointAt(0)!);

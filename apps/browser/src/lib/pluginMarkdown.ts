@@ -28,7 +28,7 @@ const ORDERED = /^(\s*)(\d{1,9})[.)]\s+(.*)$/;
 const MAX_DEPTH = 4;
 const MAX_INLINE_DEPTH = 16;
 
-export function markdownLink(raw: string): string | undefined {
+function markdownLink(raw: string): string | undefined {
   const checked = pluginWebUrl(raw);
   return "url" in checked ? checked.url : undefined;
 }
@@ -107,7 +107,7 @@ function inlineScanner(source: string) {
   };
 }
 
-export function parseInline(source: string, style: SpanStyle = {}, depth = 0): MarkdownSpan[] {
+function parseInline(source: string, style: SpanStyle = {}, depth = 0): MarkdownSpan[] {
   const spans: MarkdownSpan[] = [];
   const push = (text: string, extra: SpanStyle = {}) => {
     if (!text) return;

@@ -37,11 +37,3 @@ export function afterFirstRoot(task: () => void) {
   rootWaiting.push(task);
 }
 
-export function firstWindowCommitted() {
-  if (rootWaiting) {
-    const tasks = rootWaiting;
-    rootWaiting = null;
-    if (tasks.length) setTimeout(() => run(tasks), 0);
-  }
-  releaseWaiting();
-}

@@ -4,7 +4,7 @@ type HermesGlobal = { HermesInternal?: { getInstrumentedStats?: () => HermesStat
 const hermesStats = (): HermesStats | undefined => (globalThis as HermesGlobal).HermesInternal?.getInstrumentedStats?.();
 const isCount = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
 
-export function hermesHeapBytes(): number | null {
+function hermesHeapBytes(): number | null {
   try {
     const size = hermesStats()?.js_heapSize;
     return isCount(size) ? size : null;

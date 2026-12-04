@@ -5,6 +5,3 @@ export function markHoverProps<T extends { onMouseEnter: () => void; onMouseLeav
   return props;
 }
 
-export function isMarkedHover(fn: unknown): boolean {
-  return typeof fn === "function" && marked.has(fn);
-}

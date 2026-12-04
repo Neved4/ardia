@@ -3,7 +3,7 @@ type WhenKey = (typeof WHEN_KEYS)[number];
 type WhenValue = string | number | boolean;
 export type WhenContext = Partial<Record<WhenKey, WhenValue>>;
 
-export const MAX_WHEN_LENGTH = 200;
+const MAX_WHEN_LENGTH = 200;
 const MAX_DEPTH = 16;
 const MAX_GLOB = 128;
 
@@ -151,7 +151,7 @@ export function parseWhen(source: string): WhenParse {
   }
 }
 
-export function globMatches(pattern: string, value: string): boolean {
+function globMatches(pattern: string, value: string): boolean {
   if (pattern.length > MAX_GLOB || value.length > 2048) return false;
   let p = 0;
   let v = 0;
@@ -181,7 +181,7 @@ function same(a: WhenValue | undefined, b: WhenValue | undefined): boolean {
   return String(a ?? "") === String(b ?? "");
 }
 
-export function evaluateWhen(expr: WhenExpr, context: WhenContext): boolean {
+function evaluateWhen(expr: WhenExpr, context: WhenContext): boolean {
   switch (expr.kind) {
     case "literal":
     case "key":

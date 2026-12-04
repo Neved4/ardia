@@ -14,7 +14,7 @@ export const RESERVED_PAGE_NAMES: readonly string[] = [
 ];
 
 const PAGE_PATH = /^(\/[A-Za-z0-9._~!$&'()*+,;=:@%-]*)*(\?[^#\s]*)?$/;
-export const MAX_PAGE_PATH = 512;
+const MAX_PAGE_PATH = 512;
 
 export function isWellFormed(text: string): boolean {
   for (let i = 0; i < text.length; i++) {

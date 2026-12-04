@@ -7,7 +7,7 @@ const MAX_ROLES = 256;
 
 const cssRoleName = (role: string) => `--ardia-${role.replace(/[A-Z]/g, (ch) => `-${ch.toLowerCase()}`).replace(/[^a-z0-9-]/g, "")}`;
 
-export function cssRoleValue(value: unknown): string | null {
+function cssRoleValue(value: unknown): string | null {
   if (typeof value === "number") return Number.isFinite(value) ? String(value) : null;
   if (typeof value !== "string") return null;
   const text = value.trim();

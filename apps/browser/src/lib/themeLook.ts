@@ -3,12 +3,12 @@ import type { JsonSchema } from "./jsonSchema";
 import { DEFAULT_SIDEBAR_WIDTH } from "./windowLayout";
 
 export const TYPE_SIZES = { badge: 9, tiny: 10, caption: 11, small: 12, body: 13, title: 15, large: 17 } as const;
-export const WEIGHTS = { regular: "400", medium: "500", semibold: "600", bold: "700" } as const;
-export const RADII = { none: 0, hair: 2, control: 4, tile: 8, panel: 12, sheet: 16, hero: 20, chrome: 10, toolbar: 7, pinned: 10 } as const;
-export const ROW_METRICS = { rowHeight: 34, rowGap: 3, pinnedHeight: 41 } as const;
-export const MONO_FAMILY = "Menlo";
+const WEIGHTS = { regular: "400", medium: "500", semibold: "600", bold: "700" } as const;
+const RADII = { none: 0, hair: 2, control: 4, tile: 8, panel: 12, sheet: 16, hero: 20, chrome: 10, toolbar: 7, pinned: 10 } as const;
+const ROW_METRICS = { rowHeight: 34, rowGap: 3, pinnedHeight: 41 } as const;
+const MONO_FAMILY = "Menlo";
 export const SIDEBAR_TEXT_SIZES = ["default", "large", "larger"] as const;
-export type SidebarTextSize = (typeof SIDEBAR_TEXT_SIZES)[number];
+type SidebarTextSize = (typeof SIDEBAR_TEXT_SIZES)[number];
 const SIDEBAR_TEXT_SCALE: Record<SidebarTextSize, number> = { default: 1, large: 15 / 13, larger: 17 / 13 };
 
 export type TypeSizeName = keyof typeof TYPE_SIZES;
@@ -44,7 +44,7 @@ export type LookBlocks = { type?: Fields; metrics?: Fields; layout?: Fields; ico
 type Fields = { [key: string]: unknown };
 
 const FONT_WEIGHTS: readonly FontWeight[] = ["100", "200", "300", "400", "500", "600", "700", "800", "900"];
-export const SYMBOL_PATTERN = "^[a-z0-9]+(\\.[a-z0-9]+)*$";
+const SYMBOL_PATTERN = "^[a-z0-9]+(\\.[a-z0-9]+)*$";
 const SYMBOL = new RegExp(SYMBOL_PATTERN);
 const FAMILY_PATTERN = "^\\S(.{0,62}\\S)?$";
 const FAMILY = new RegExp(FAMILY_PATTERN);
@@ -251,7 +251,7 @@ export const DEFAULT_LOOK: ThemeLook = {
   icons: new Map(),
 };
 
-export function resolveLook(blocks: LookBlocks | null | undefined): ThemeLook {
+function resolveLook(blocks: LookBlocks | null | undefined): ThemeLook {
   if (!blocks || !LOOK_KEYS.some((key) => hasContent(blocks[key]))) return DEFAULT_LOOK;
   const type = fieldsOf(blocks.type);
   const metrics = fieldsOf(blocks.metrics);
@@ -283,20 +283,6 @@ export function resolveLook(blocks: LookBlocks | null | undefined): ThemeLook {
 }
 
 const sidebarLooks = new WeakMap<ThemeLook, Map<SidebarTextSize, ThemeLook>>();
-
-export function withSidebarText(look: ThemeLook, size: SidebarTextSize): ThemeLook {
-  const scale = SIDEBAR_TEXT_SCALE[size] ?? 1;
-  if (scale === 1) return look;
-  let bySize = sidebarLooks.get(look);
-  if (!bySize) sidebarLooks.set(look, (bySize = new Map()));
-  let scaled = bySize.get(size);
-  if (!scaled) {
-    const { rowHeight, rowGap, pinnedHeight } = look.metrics;
-    scaled = { ...look, sidebarScale: scale, metrics: { rowHeight: Math.round(rowHeight * scale), rowGap: Math.round(rowGap * scale), pinnedHeight: Math.round(pinnedHeight * scale) } };
-    bySize.set(size, scaled);
-  }
-  return scaled;
-}
 
 type LookUse = { type: boolean; metrics: boolean; layout: boolean; icons: boolean; hidden: number; moved: number; iconOverrides: number };
 
@@ -338,19 +324,3 @@ export function lookSchemas(): Record<keyof LookBlocks, JsonSchema> {
   return Object.fromEntries(LOOK_KEYS.map((key) => [key, specSchema(BLOCKS[key])])) as Record<keyof LookBlocks, JsonSchema>;
 }
 
-export function lookDefaults(): Required<Pick<LookBlocks, "type" | "metrics" | "layout">> & { icons: Record<string, string> } {
-  const defaults = (spec: Spec): unknown => {
-    if (spec.kind === "block") {
-      const out: Fields = {};
-      for (const [k, sub] of Object.entries(spec.keys)) {
-        const value = defaults(sub);
-        if (value !== undefined) out[k] = value;
-      }
-      return out;
-    }
-    if (spec.kind === "parts") return [];
-    if (spec.kind === "symbols") return {};
-    return spec.default ?? undefined;
-  };
-  return { type: defaults(BLOCKS.type) as Fields, metrics: defaults(BLOCKS.metrics) as Fields, layout: defaults(BLOCKS.layout) as Fields, icons: {} };
-}

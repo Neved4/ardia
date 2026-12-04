@@ -24,4 +24,4 @@ export type JsonSchema = {
 
 export const JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema";
 
-export const schemaJson = (schema: object): string => `${JSON.stringify(schema, null, 2)}\n`;
+const schemaJson = (schema: object): string => `${JSON.stringify(schema, null, 2)}\n`;

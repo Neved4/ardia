@@ -21,7 +21,7 @@ export type DurationUnit = "minutes" | "hours" | "days";
 
 const MINUTES_PER: Record<DurationUnit, number> = { minutes: 1, hours: 60, days: 1440 };
 
-export const MAX_DURATION_MINUTES = 365 * MINUTES_PER.days;
+const MAX_DURATION_MINUTES = 365 * MINUTES_PER.days;
 
 export function durationParts(minutes: number): { amount: number; unit: DurationUnit } {
   if (minutes % MINUTES_PER.days === 0) return { amount: minutes / MINUTES_PER.days, unit: "days" };

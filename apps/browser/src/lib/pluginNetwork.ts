@@ -5,7 +5,7 @@ const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
 const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
 const NUMERIC_LABELS = /^[\d.]+$/;
 
-export function normalizedHost(host: string): string {
+function normalizedHost(host: string): string {
   const lower = host.trim().toLowerCase();
   const bare = lower.startsWith("[") && lower.endsWith("]") ? lower.slice(1, -1) : lower;
   return bare.endsWith(".") ? bare.slice(0, -1) : bare;

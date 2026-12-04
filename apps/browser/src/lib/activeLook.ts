@@ -4,10 +4,6 @@ let active: ThemeLook = DEFAULT_LOOK;
 
 export const activeLook = (): ThemeLook => active;
 
-export function setActiveLook(look: ThemeLook) {
-  active = look;
-}
-
 export const iconName = (name: string): string => active.icons.get(name) ?? name;
 
 type SymbolItem = { symbol?: string; children?: SymbolItem[] } | { separator: true };

@@ -1,12 +1,12 @@
 export const LEGACY_BOOKMARK_SEED = "netnyahoo-bookmark:";
 
-export const LEGACY_URLS: [string, string][] = [
+const LEGACY_URLS: [string, string][] = [
   ["netnyahoo://yahu", "ardia://game"],
   ["chrome://yahu", "chrome://game"],
   ["netnyahoo://", "ardia://"],
 ];
 
-export const LEGACY_KEYS: Record<string, string> = {
+const LEGACY_KEYS: Record<string, string> = {
   openLinksInSmallYahu: "openLinksInLittleArdia",
   smallYahuSize: "littleArdiaSize",
   newSmallYahu: "newLittleArdia",

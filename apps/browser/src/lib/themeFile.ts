@@ -7,12 +7,12 @@ type RoleValue = string | number | boolean | readonly [string, string];
 type RolePalette = Readonly<Record<string, RoleValue>>;
 export type RolePalettes = { readonly dark: RolePalette; readonly light: RolePalette };
 export type BasePalette = RolePalettes & { readonly revision: number };
-export type ThemeRoles = { readonly dark: Readonly<Record<string, RoleValue>>; readonly light: Readonly<Record<string, RoleValue>> };
-export type ThemeMode = keyof RolePalettes;
+type ThemeRoles = { readonly dark: Readonly<Record<string, RoleValue>>; readonly light: Readonly<Record<string, RoleValue>> };
+type ThemeMode = keyof RolePalettes;
 export type ParsedTheme = { roles: ThemeRoles | null; look: LookBlocks | null; problems: string[] };
 
 export const THEME_NAME = /^[a-z0-9][a-z0-9_-]*$/;
-export const THEME_MODES: readonly ThemeMode[] = ["dark", "light"];
+const THEME_MODES: readonly ThemeMode[] = ["dark", "light"];
 
 const CHANNEL = String.raw`\s*(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\s*`;
 const ALPHA = String.raw`\s*(0|1|0?\.\d+|1\.0+)\s*`;
@@ -20,7 +20,7 @@ const COLOR_PATTERN = String.raw`^(?:#[0-9A-Fa-f]{3}|#[0-9A-Fa-f]{6}|#[0-9A-Fa-f
 const COLOR = new RegExp(COLOR_PATTERN);
 const COLOR_RULE = "a colour (#RGB, #RRGGBB, #RRGGBBAA, or rgb or rgba with r, g, b from 0 to 255 and a from 0 to 1)";
 
-export function themeColor(value: unknown): string | null {
+function themeColor(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const m = COLOR.exec(value);
   if (!m) return null;
@@ -99,11 +99,6 @@ export function parseThemeFile(file: string, text: string, defaults: RolePalette
   return { roles, look: parseLookBlocks(file, doc, problems), problems };
 }
 
-export function mergedPalettes(defaults: RolePalettes, roles: ThemeRoles | null, revision: number): BasePalette {
-  if (!roles) return { revision, dark: defaults.dark, light: defaults.light };
-  return { revision, dark: { ...defaults.dark, ...roles.dark }, light: { ...defaults.light, ...roles.light } };
-}
-
 function roleSchema(kind: RoleKind, value: RoleValue): JsonSchema {
   const color: JsonSchema = { type: "string", pattern: COLOR_PATTERN };
   if (kind.kind === "color") return { ...color, default: value };
@@ -120,12 +115,3 @@ function modeSchema(mode: ThemeMode, palette: RolePalette): JsonSchema {
   return { type: "object", description: `Roles for the ${mode} appearance; a role left out keeps Ardia's value`, properties, additionalProperties: false };
 }
 
-export function themeSchema(defaults: RolePalettes): object {
-  return {
-    $schema: JSON_SCHEMA_DIALECT,
-    description: "An Ardia theme: colour roles that replace Ardia's own, per appearance, and the type, metrics, layout and icons it draws with",
-    type: "object",
-    properties: { $schema: { type: "string" }, dark: modeSchema("dark", defaults.dark), light: modeSchema("light", defaults.light), ...lookSchemas() },
-    additionalProperties: false,
-  };
-}

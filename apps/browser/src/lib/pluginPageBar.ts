@@ -13,12 +13,12 @@ export const HOST_ACTIONS = {
 } as const;
 export type HostAction = keyof typeof HOST_ACTIONS;
 export const HOST_ACTION_NAMES = Object.keys(HOST_ACTIONS) as HostAction[];
-export const BUTTON_DIVIDER = "|";
+const BUTTON_DIVIDER = "|";
 export type PageBarButton = HostAction | typeof BUTTON_DIVIDER;
-export const PAGE_BAR_LOOKS = ["stripes"] as const;
+const PAGE_BAR_LOOKS = ["stripes"] as const;
 type PageBarLook = (typeof PAGE_BAR_LOOKS)[number];
 
-export const PAGE_BAR_LIMITS = { siteSwitches: 4, buttons: 16, switchTitle: 40 } as const;
+const PAGE_BAR_LIMITS = { siteSwitches: 4, buttons: 16, switchTitle: 40 } as const;
 
 export type SiteSwitchSpec = { key: string; title: string; icon: string };
 export type PageBarSpec = { look: PageBarLook; when: { siteSwitch: string | null; localAddresses: string | null }; buttons: PageBarButton[] };

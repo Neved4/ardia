@@ -28,7 +28,7 @@ function sameLook(a: ThemeLook, b: ThemeLook): boolean {
   });
 }
 
-export function snapToStart(value: number, start: number, trackPixels: number): number {
+function snapToStart(value: number, start: number, trackPixels: number): number {
   return Math.abs(value - start) * trackPixels <= 0.5 ? start : value;
 }
 
@@ -40,7 +40,7 @@ export function isUntouched(theme: ProfileTheme, start: ProfileTheme): boolean {
   return !theme.dark && sameTheme(theme, start);
 }
 
-export function sameTheme(a: ProfileTheme | null | undefined, b: ProfileTheme | null | undefined): boolean {
+function sameTheme(a: ProfileTheme | null | undefined, b: ProfileTheme | null | undefined): boolean {
   if (!a || !b) return !a && !b;
   if (a.mode !== b.mode || !sameLook(a, b)) return false;
   return a.dark && b.dark ? sameLook(a.dark, b.dark) : !a.dark && !b.dark;
@@ -70,7 +70,7 @@ export function editedPresetCount(profile: PresetLookFields): number {
   return Object.keys(ownLooksOf(profile)).length;
 }
 
-export function withOwnLooksSeeded<T extends PresetLookFields & { seenTheme?: ProfileTheme | null; seenColor?: ProfileColor }>(profile: T): T {
+function withOwnLooksSeeded<T extends PresetLookFields & { seenTheme?: ProfileTheme | null; seenColor?: ProfileColor }>(profile: T): T {
   const seen = { seenTheme: profile.theme ?? null, seenColor: profile.color };
   if (profile.presetThemes === undefined) return { ...profile, presetThemes: profile.theme ? { [profile.color]: profile.theme } : {}, ...seen };
   const shown = profile.theme ?? null;
@@ -97,7 +97,7 @@ export function trackPress() {
   };
 }
 
-export function trackValueAt(pageX: number, trackX: number, trackPixels: number, snapTo: number | undefined): number | null {
+function trackValueAt(pageX: number, trackX: number, trackPixels: number, snapTo: number | undefined): number | null {
   if (!(trackPixels > 0)) return null;
   const value = Math.min(1, Math.max(0, (pageX - trackX) / trackPixels));
   return snapTo === undefined ? value : snapToStart(value, snapTo, trackPixels);

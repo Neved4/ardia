@@ -3,7 +3,7 @@ import type { PluginNode, QuickPickItem, QuickPickOptions, InputBoxOptions, Tool
 import { TONES } from "./pluginProtocol";
 import { pluginShortcutOf, pluginShortcutText } from "./pluginShortcuts";
 
-export const NODE_LIMITS = { depth: 24, nodes: 2000, textBytes: 256 * 1024, props: 32, propBytes: 16 * 1024, items: 500 } as const;
+const NODE_LIMITS = { depth: 24, nodes: 2000, textBytes: 256 * 1024, props: 32, propBytes: 16 * 1024, items: 500 } as const;
 
 const NODE_TYPE = /^[A-Z][A-Za-z0-9]{0,31}$/;
 const PROP_NAME = /^[A-Za-z][A-Za-z0-9]{0,39}$/;

@@ -65,7 +65,7 @@ function partsOf(text: string): { modifiers: PluginShortcutModifier[]; name: str
   return { modifiers, name: chars.slice(at).join("") };
 }
 
-export function parsePluginShortcut(raw: unknown): (PluginShortcut & { command: boolean }) | null {
+function parsePluginShortcut(raw: unknown): (PluginShortcut & { command: boolean }) | null {
   if (typeof raw !== "string") return null;
   const text = raw.trim();
   if (!text || text.length > MAX_TEXT) return null;
@@ -117,12 +117,12 @@ function flagsOf(s: PluginShortcut, commandFlag: CommandFlag) {
   return { metaKey: commandFlag === "metaKey", ctrlKey, altKey: s.option, shiftKey: s.shift };
 }
 
-export function pluginShortcutHandledKeys(s: PluginShortcut, commandFlag: CommandFlag): ShortcutHandledKey[] {
+function pluginShortcutHandledKeys(s: PluginShortcut, commandFlag: CommandFlag): ShortcutHandledKey[] {
   const flags = flagsOf(s, commandFlag);
   return eventKeysOf(s).map((key) => ({ key, ...flags }));
 }
 
-export function pluginShortcutMatches(s: PluginShortcut, e: ShortcutKeyEvent, commandFlag: CommandFlag): boolean {
+function pluginShortcutMatches(s: PluginShortcut, e: ShortcutKeyEvent, commandFlag: CommandFlag): boolean {
   if (typeof e.key !== "string" || !e.key) return false;
   const flags = flagsOf(s, commandFlag);
   if (!!e.metaKey !== flags.metaKey || !!e.ctrlKey !== flags.ctrlKey || !!e.altKey !== flags.altKey || !!e.shiftKey !== flags.shiftKey) return false;

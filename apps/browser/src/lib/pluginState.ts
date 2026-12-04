@@ -7,11 +7,11 @@ export type StateTopic = (typeof STATE_TOPICS)[number];
 export const STATE_INTENTS = ["tabs.group", "tabs.ungroup", "tabs.move", "tabs.pin", "tabs.unpin", "tabs.mute", "tabs.unmute", "tabs.activate", "groups.update"] as const;
 export type StateIntent = (typeof STATE_INTENTS)[number];
 
-export const TOPICS_NEEDING_TABS: readonly StateTopic[] = ["tabs", "workspace", "navigation"];
+const TOPICS_NEEDING_TABS: readonly StateTopic[] = ["tabs", "workspace", "navigation"];
 
 export type StateAccess = { events: StateTopic[]; intents: StateIntent[] };
 
-export const STATE_KEYS = ["events", "intents"] as const;
+const STATE_KEYS = ["events", "intents"] as const;
 
 export const isStateTopic = (value: unknown): value is StateTopic => typeof value === "string" && (STATE_TOPICS as readonly string[]).includes(value);
 export const isStateIntent = (value: unknown): value is StateIntent => typeof value === "string" && (STATE_INTENTS as readonly string[]).includes(value);

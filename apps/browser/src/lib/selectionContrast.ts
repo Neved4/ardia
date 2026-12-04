@@ -1,7 +1,7 @@
 import { over, parseColor, toHex } from "./color";
 import { oklab } from "./profileLook";
 
-export const MIN_SELECTION_LIGHTNESS = 0.06;
+const MIN_SELECTION_LIGHTNESS = 0.06;
 
 const ALPHA_STEP = 0.01;
 const MAX_FALLBACK_ALPHA = 0.5;
@@ -12,7 +12,7 @@ function lightness(color: string): number {
   return oklab({ r: r / 255, g: g / 255, b: b / 255, a: 1 })[0];
 }
 
-export function selectionLightnessDelta(fill: string, backdrops: readonly string[]): number {
+function selectionLightnessDelta(fill: string, backdrops: readonly string[]): number {
   return Math.min(...backdrops.map((backdrop) => Math.abs(lightness(over(fill, backdrop)) - lightness(backdrop))));
 }
 

@@ -24,7 +24,7 @@ export const compactLift = (row: ToolbarRow) => Math.round((TOOLBAR_ROWS.regular
 
 export const TOOLBAR_TRAILING = { itemGap: 2, extensionIcon: 16, splitGlyph: 15 } as const;
 
-export const fieldInsetOf = (row: ToolbarRow) => urlFieldOf(row).top;
+const fieldInsetOf = (row: ToolbarRow) => urlFieldOf(row).top;
 
 const fieldAloneInsetOf = (row: ToolbarRow, cardRadius: number) => {
   const top = fieldInsetOf(row);
