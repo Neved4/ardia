@@ -5,7 +5,7 @@ import type { ConsentToken } from "../telemetry/choice";
 import { warnFor } from "../telemetry/consoleConsent";
 import type { ImportedFolder, ImportedFolders } from "./bookmarkMerge";
 
-export const IMPORTED_FOLDERS_DOCUMENT = "imported-bookmarks.json";
+const IMPORTED_FOLDERS_DOCUMENT = "imported-bookmarks.json";
 
 const VERSION = 1;
 const MIGRATIONS: Migrations = { 0: unchanged };

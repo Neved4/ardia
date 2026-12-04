@@ -17,7 +17,7 @@ type AdoptedEngine = { outcome: SearchEngineImportOutcome; notice: EngineNotice 
 
 type ProfileEngines = readonly { profile: BrowserProfile; engine?: ImportedSearchEngine }[];
 
-export function chromiumTemplateUrl(template: string): string {
+function chromiumTemplateUrl(template: string): string {
   return template
     .trim()
     .replace(/^\{google:baseURL\}/, "https://www.google.com/")
@@ -51,7 +51,7 @@ function customInput(engine: ImportedSearchEngine, url: string, engines: readonl
   return null;
 }
 
-export function matchImportedEngine(engine: ImportedSearchEngine, engines: readonly SearchEngine[]): ImportedEngineMatch {
+function matchImportedEngine(engine: ImportedSearchEngine, engines: readonly SearchEngine[]): ImportedEngineMatch {
   const url = chromiumTemplateUrl(engine.url);
   const keyword = engine.keyword.trim().toLowerCase();
   const host = hostOf(url.replace(/%s/g, "q"));

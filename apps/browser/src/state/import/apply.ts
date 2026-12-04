@@ -30,7 +30,6 @@ import { importFavicons, importTabs, linksOf, windowFor } from "./tabImport";
 import { bookmarkedPages, mergeImportedBookmarks } from "./bookmarkMerge";
 import { readImportedFolders, saveImportedFolders } from "./importedFolders";
 
-export { importTabs };
 export { importArcSpace } from "./sidebarTree";
 
 export type { BrowserProfile, BrowserSource, DiaTabsResult, ImportedExtension, ImportedSearchEngine, ImportKind, ImportResult, SpaceSummary } from "../../platform/importModule";
@@ -74,7 +73,7 @@ export async function importBookmarks(
   return merged.links;
 }
 
-export async function importHistory(
+async function importHistory(
   profileId: string,
   entries: { url: string; title: string; visits: number; lastVisit: number }[],
   onFailed?: (kind: ImportKind) => void,

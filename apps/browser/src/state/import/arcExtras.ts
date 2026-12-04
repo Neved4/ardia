@@ -11,7 +11,7 @@ import { settingSyncedIn } from "../sync/settingsAdapter";
 import { MAX_CLEANED } from "../pins/tabCleanup";
 import { cleanedKey, keptCleanedKeys } from "../pins/importedCleaned";
 
-export const ARC_GLYPH_EMOJI: Readonly<Record<string, string>> = {
+const ARC_GLYPH_EMOJI: Readonly<Record<string, string>> = {
   star: "⭐",
   bookmark: "🔖",
   heart: "❤️",
@@ -74,13 +74,13 @@ export const ARC_GLYPH_EMOJI: Readonly<Record<string, string>> = {
   briefcase: "💼",
 };
 
-export const ARC_UNKNOWN_GLYPH_EMOJI = "🗂️";
+const ARC_UNKNOWN_GLYPH_EMOJI = "🗂️";
 
 type SpaceLook = { emoji?: string; icon?: string };
 
 const GLYPHS = new Map(Object.entries(ARC_GLYPH_EMOJI));
 
-export const arcGlyphEmoji = (icon: string | undefined): string | undefined => (icon ? (GLYPHS.get(icon) ?? ARC_UNKNOWN_GLYPH_EMOJI) : undefined);
+const arcGlyphEmoji = (icon: string | undefined): string | undefined => (icon ? (GLYPHS.get(icon) ?? ARC_UNKNOWN_GLYPH_EMOJI) : undefined);
 
 export const arcSpaceEmoji = (space: SpaceLook): string | undefined => space.emoji || arcGlyphEmoji(space.icon);
 
@@ -103,14 +103,14 @@ function arcLinkTarget(to: ArcLinkDestination, homes: ArcHomes): AirTrafficTarge
   return home ? { profileId: home, open: to.kind === "littleArc" ? "littleArdia" : "tab" } : null;
 }
 
-export function arcLinkCondition(rule: Pick<ArcLinkRule, "match" | "text">): LinkCondition | null {
+function arcLinkCondition(rule: Pick<ArcLinkRule, "match" | "text">): LinkCondition | null {
   const kind = rule.match === "equals" ? "equals" : "contains";
   return linkTextProblem(kind, rule.text) ? null : { kind, text: rule.text };
 }
 
 const ARC_RULE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
-export const arcRuleId = (id: string) => (ARC_RULE_ID.test(id) ? `arc-${id}` : null);
+const arcRuleId = (id: string) => (ARC_RULE_ID.test(id) ? `arc-${id}` : null);
 
 const ARC_ARCHIVE_READ = 1500;
 

@@ -26,9 +26,9 @@ type FolderKind = { wrapper?: boolean; adopted?: boolean };
 type Candidate = { id: string; earlier: boolean; needsEvidence: boolean };
 type Place = { id: string; candidate: (folderId: string) => Candidate | null };
 
-export const EDGE_WORK_BUDGET = 200_000;
+const EDGE_WORK_BUDGET = 200_000;
 
-export function countedPages(pagesOf: string[][], holders: ReadonlyMap<string, readonly number[]>): Set<string> {
+function countedPages(pagesOf: string[][], holders: ReadonlyMap<string, readonly number[]>): Set<string> {
   const uses = new Map<string, number>();
   for (const pages of pagesOf) for (const page of pages) if (holders.has(page)) uses.set(page, (uses.get(page) ?? 0) + 1);
   const byCost = [...uses].map(([page, n]) => ({ page, cost: n * holders.get(page)!.length })).sort((a, z) => a.cost - z.cost || (a.page < z.page ? -1 : 1));

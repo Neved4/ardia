@@ -44,7 +44,7 @@ function validDiaProfile(profile: unknown): boolean {
   );
 }
 
-export function validDiaTabs(result: unknown): result is DiaTabsResult {
+function validDiaTabs(result: unknown): result is DiaTabsResult {
   if (!result || typeof result !== "object") return false;
   const r = result as Record<string, unknown>;
   return (

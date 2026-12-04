@@ -116,7 +116,7 @@ const nothingRead = (browserId: string, profileId: string, failed: ImportKind[])
   warnings: [],
 });
 
-export const runImport = (wanted: ReadonlySet<ImportKind>, withoutKey = false) => during("import", () => runImportJob(wanted, withoutKey));
+const runImport = (wanted: ReadonlySet<ImportKind>, withoutKey = false) => during("import", () => runImportJob(wanted, withoutKey));
 
 async function runImportJob(wanted: ReadonlySet<ImportKind>, withoutKey: boolean) {
   const { source, sourceProfiles, spaces, target } = importNow();
