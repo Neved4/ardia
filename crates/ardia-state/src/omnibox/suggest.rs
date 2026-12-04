@@ -1049,10 +1049,25 @@ pub fn build_suggestions(
         })
     };
     let known = |url: &str| {
-        index
-            .by_key
-            .get(&page_key(url))
-            .map(|&at| index.pages[at].row(None))
+        let opened = with_root_slash(url);
+        let &at = index.by_key.get(&page_key(url))?;
+        let listed = &index.pages[at];
+        if with_root_slash(&listed.url) == opened {
+            return Some(listed.row(None));
+        }
+        let exact = index
+            .pages
+            .iter()
+            .find(|c| with_root_slash(&c.url) == opened);
+        let lent = exact.unwrap_or(listed);
+        Some(Suggestion::Page {
+            url: opened,
+            title: lent.title.clone(),
+            favicon: lent.favicon.clone(),
+            tab_id: None,
+            bookmarked: exact.is_some_and(|c| c.bookmarked),
+            visited: exact.is_some_and(|c| c.visits > 0),
+        })
     };
     let mut tagged: Vec<(Suggestion, SuggestionVia)> = Vec::new();
     let mut tag = |row: Suggestion, via: Option<SuggestionVia>| {
