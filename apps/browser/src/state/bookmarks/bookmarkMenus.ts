@@ -12,7 +12,7 @@ import { openImport } from "../settings/settingsWindows";
 import { PLATFORM_FEATURES } from "../../lib/platformFeatures";
 import { exportBookmarksFromWindow } from "./exportHtml";
 
-export const organizeMenuItems = (): MenuItem[] => [
+const organizeMenuItems = (): MenuItem[] => [
   { id: "bookmark", title: "Add Page…", symbol: "bookmark" },
   { id: "folder", title: "New Folder…", symbol: "folder.badge.plus" },
   { separator: true },
@@ -36,7 +36,7 @@ type RowMenuTarget =
 
 const showInFolder = (showPath: boolean) => showPath && { id: "show", title: "Show in Folder", symbol: "folder" };
 
-export function bookmarkRowMenuItems(target: RowMenuTarget): MenuItem[] {
+function bookmarkRowMenuItems(target: RowMenuTarget): MenuItem[] {
   if (target.kind === "url")
     return menuSections([...openLinkItems(), showInFolder(target.showPath)], copyLinkItems(), [{ id: "edit", title: "Edit…", symbol: "pencil" }], [{ id: "delete", title: "Delete", symbol: "trash" }]);
   if (target.kind === "folder")
@@ -62,7 +62,7 @@ function linksOf(b: Bookmarks, nodes: BookmarkNode[]): Link[] {
 const nounFor = (nodes: BookmarkNode[]) =>
   nodes.every((n) => n.kind === "url") ? "Bookmarks" : nodes.every((n) => n.kind === "folder") ? "Folders" : "Items";
 
-export function rowMenuTarget(s: BookmarkOwners, nodes: BookmarkNode[], showPath: boolean): RowMenuTarget | null {
+function rowMenuTarget(s: BookmarkOwners, nodes: BookmarkNode[], showPath: boolean): RowMenuTarget | null {
   const [node] = nodes;
   if (!node) return null;
   if (nodes.length > 1) return { kind: "several", links: linksOf(s.bookmarks, nodes).length, items: nodes.length, noun: nounFor(nodes) };

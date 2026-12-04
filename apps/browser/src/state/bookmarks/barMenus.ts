@@ -23,7 +23,7 @@ export async function openImportButtonMenu() {
 
 type BarMenuTarget = { kind: "url" } | { kind: "folder"; links: number; makesGroup: boolean; restoresArc: boolean } | null;
 
-export function barMenuItems(
+function barMenuItems(
   target: BarMenuTarget,
   { barShown, keys = menuShortcut }: { barShown: boolean; keys?: (command: string) => MenuKey },
 ): MenuItem[] {

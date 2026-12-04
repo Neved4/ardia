@@ -20,7 +20,7 @@ export const selectAll = (ids: readonly string[]): ListSelection => ({ selected:
 export const selectedInOrder = (ids: readonly string[], selection: ListSelection): string[] =>
   selection.selected.size ? ids.filter((id) => selection.selected.has(id)) : [];
 
-export const ROW_WINDOW_STEP = 8;
+const ROW_WINDOW_STEP = 8;
 
 export function rowWindow(count: number, rowHeight: number, scrollY: number, viewport: number): { first: number; end: number } {
   const overscan = Math.round(viewport / 2);

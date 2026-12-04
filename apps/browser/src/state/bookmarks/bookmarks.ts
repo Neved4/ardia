@@ -21,7 +21,7 @@ export type BookmarksSlice = {
   restoreBookmarks(removed: RemovedBookmarks): void;
 };
 
-export type BookmarkDraft = { title: string; url?: string; addedAt?: number; children?: BookmarkDraft[] };
+type BookmarkDraft = { title: string; url?: string; addedAt?: number; children?: BookmarkDraft[] };
 
 export type RemovedBookmarks = { nodes: BookmarkNode[]; places: { id: string; parentId: string; index: number }[] };
 

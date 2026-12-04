@@ -251,7 +251,7 @@ function saveCache() {
   }
 }
 
-export const migrateBookmarksFile = ({ keepMs = LEGACY_KEPT_MS, modelWaitMs = LEGACY_MODEL_WAIT_MS } = {}) =>
+const migrateBookmarksFile = ({ keepMs = LEGACY_KEPT_MS, modelWaitMs = LEGACY_MODEL_WAIT_MS } = {}) =>
   migrateLegacyFile(LEGACY_FILE, "bookmarks", (file: LegacyFile) => moveBookmarks(file, modelWaitMs), keepMs);
 
 async function moveBookmarks(file: LegacyFile, modelWaitMs: number) {
@@ -306,63 +306,6 @@ export function bookmarksCurrent(engine: string, waitMs = BOOKMARKS_CURRENT_WAIT
   });
 }
 
-export function startBookmarks() {
-  syncing = true;
-  for (const [engine, flat] of Object.entries(launchTrees())) {
-    if (!engineProfiles(store()).includes(engine)) continue;
-    stateOf(engine).shown = flat;
-    adopt(engine, flat, { ready: false });
-  }
-  const changes = onBookmarksChanged((engine) => {
-    if (engines.get(engine)?.shadow) read(engine);
-  });
-  let stopped = false;
-  void migrateBookmarksFile().then((result) => {
-    legacyMoved = result !== "kept";
-    if (!stopped) for (const engine of openedEngineProfiles(store())) read(engine);
-  });
-  const opened = onProfilesOpened((now) => {
-    for (const engine of now) if (!stateOf(engine).shadow) read(engine);
-  });
-  const unloaded = onProfilesUnloaded((now) => {
-    for (const engine of now) {
-      const state = stateOf(engine);
-      state.unloads++;
-      state.shown = state.shadow ?? state.shown;
-      state.shadow = null;
-      state.needRead = false;
-      state.needPush = false;
-      wakeIdle(engine);
-    }
-  });
-  const stop = useBrowser.subscribeTo(["profiles", "bookmarks"], (s, prev) => {
-    if (s.profiles !== prev.profiles) {
-      const inStore = engineProfiles(s);
-      for (const engine of engines.keys()) if (!inStore.includes(engine)) engines.delete(engine);
-      for (const engine of openedEngineProfiles(s)) if (!stateOf(engine).shadow && !stateOf(engine).busy) read(engine);
-    }
-    if (s.bookmarks !== prev.bookmarks) {
-      if (!adopting) for (const engine of editedUnopened(prev.bookmarks, s)) openProfile(engine);
-      push(s);
-      if ([...engines.values()].some((e) => e.shadow)) cacheTimer ??= setTimeout(saveCache, CACHE_SAVE_MS);
-    }
-  });
-  return () => {
-    stopped = true;
-    syncing = false;
-    clearTimeout(cacheTimer);
-    if (cacheTimer) saveCache();
-    cacheTimer = undefined;
-    changes.remove();
-    opened();
-    unloaded();
-    stop();
-    engines.clear();
-    for (const engine of [...idleWaiters.keys()]) wakeIdle(engine);
-    legacyMoved = false;
-  };
-}
-
 function editedUnopened(before: Bookmarks, s: Pick<BrowserState, "bookmarks" | "profiles">): string[] {
   const unopened = engineProfiles(s).filter((engine) => !profileOpened(engine));
   if (!unopened.length || before.nodes === s.bookmarks.nodes) return [];
@@ -392,7 +335,3 @@ function editedUnopened(before: Bookmarks, s: Pick<BrowserState, "bookmarks" | "
   return [...edited];
 }
 
-export async function reloadBookmarks() {
-  for (const engine of openedEngineProfiles(store())) read(engine);
-  for (let i = 0; i < 200 && [...engines.values()].some((e) => e.busy); i++) await new Promise((r) => setTimeout(r, 5));
-}
