@@ -2086,4 +2086,85 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn every_mode_and_texture_survives_a_save_and_reload() {
+        let look = ProfileTheme::starting(ProfileColor::Blue.spec().swatch).look;
+        let dark_look = look.with_texture(ThemeTexture::Denim);
+        for mode in [ThemeMode::Auto, ThemeMode::Light, ThemeMode::Dark] {
+            for texture in ThemeTexture::ALL {
+                assert_eq!(ThemeTexture::from_key(texture.key()), Some(texture));
+                for dark in [None, Some(dark_look.clone())] {
+                    let theme = ProfileTheme {
+                        look: look.with_texture(texture),
+                        mode,
+                        dark,
+                    };
+                    let reloaded = ProfileTheme::sanitize(&theme.to_value()).expect("a theme");
+                    assert_eq!(reloaded, theme, "{mode:?} {texture:?}");
+                }
+            }
+        }
+    }
+
+    proptest! {
+        #[test]
+        fn sanitized_looks_keep_their_ranges_and_survive_a_save(
+            stop_count in 1usize..6,
+            x in -2f64..3.0,
+            y in -2f64..3.0,
+            r in -3.9f64..3.9,
+            g in -3.0f64..3.0,
+            b in -3.9f64..3.9,
+            a in -1f64..2.0,
+            intensity in -2f64..3.0,
+            grain in -2f64..3.0,
+            translucency in -2f64..3.0,
+            angle in -1000f64..1000.0,
+            texture in 0usize..6,
+        ) {
+            let names = ["grain", "sand", "denim", "tweed", "velvet", ""];
+            let stops: Vec<Value> = (0..stop_count)
+                .map(|i| json!({
+                    "color": {"r": r, "g": g + i as f64 * 0.1, "b": b, "a": a},
+                    "x": x + i as f64,
+                    "y": y,
+                }))
+                .collect();
+            let value = json!({
+                "stops": stops,
+                "intensity": intensity,
+                "grain": grain,
+                "translucency": translucency,
+                "angle": angle,
+                "texture": names[texture],
+            });
+            let look = ThemeLook::sanitize(&value).expect("a look");
+            prop_assert!((1..=3).contains(&look.stops.len()));
+            for stop in &look.stops {
+                prop_assert!((0.0..=1.0).contains(&stop.x) && (0.0..=1.0).contains(&stop.y));
+                prop_assert!((0.0..=1.0).contains(&stop.color.a));
+            }
+            for v in [look.intensity, look.grain, look.translucency] {
+                prop_assert!((0.0..=1.0).contains(&v));
+            }
+            prop_assert!(look.angle.is_none_or(|deg| (0.0..360.0).contains(&deg)));
+            let mut reloaded = ThemeLook::sanitize(&look.to_value()).expect("a saved look");
+            let angles_agree = match (reloaded.angle, look.angle) {
+                (Some(again), Some(first)) => (again - first).abs() <= 1e-9,
+                (None, None) => true,
+                _ => false,
+            };
+            prop_assert!(angles_agree);
+            reloaded.angle = look.angle;
+            prop_assert_eq!(reloaded, look.clone());
+        }
+    }
+    #[test]
+    #[ignore = "counterexample; repro: CARGO_TARGET_DIR=/tmp/ardia-inv.lAiZxo/target/profile-theme scripts/agent/run --as profile-theme -- cargo test -p ardia-theme profile_theme::tests::counterexample_a_saved_angle_drifts_by_an_ulp_on_reload -- --ignored --exact"]
+    fn counterexample_a_saved_angle_drifts_by_an_ulp_on_reload() {
+        let value = json!({"stops": [{"color": {"r": 0, "g": 0, "b": 0, "a": 1}}], "angle": -507.2019223339341});
+        let first = ThemeLook::sanitize(&value).expect("a look");
+        let again = ThemeLook::sanitize(&first.to_value()).expect("a saved look");
+        assert_eq!(again.angle, first.angle);
+    }
 }
