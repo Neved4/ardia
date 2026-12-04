@@ -9,7 +9,7 @@ const CLEAR: Overlaps = { left: 0, right: 0 };
 
 const within = (value: number, most: number) => Math.min(Math.max(value, 0), most);
 
-export function peekOverlaps(span: PeekSpan | undefined, x: number, width: number): Overlaps {
+function peekOverlaps(span: PeekSpan | undefined, x: number, width: number): Overlaps {
   if (!span) return CLEAR;
   return {
     left: span[0] <= x ? within(span[1] - x, width) : 0,
