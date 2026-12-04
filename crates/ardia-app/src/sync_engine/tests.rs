@@ -1784,3 +1784,66 @@ fn a_snapshot_leaves_out_the_bookmarks_of_a_type_turned_off() {
         "a snapshot kept bookmarks of a type that is off: {snapshots:?}"
     );
 }
+
+#[test]
+#[cfg(unix)]
+fn a_snapshot_leaves_out_the_settings_of_a_type_turned_off() {
+    use ardia_state::sync_engine::SyncFile;
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().to_string_lossy().into_owned();
+    let a = mac("Settings Snapshot Mac");
+    a.engine.turn_on(&path).unwrap();
+    cycle(&[&a]);
+    let words = a.engine.recovery_words().unwrap();
+    let vault = Vault::new(
+        folder.path(),
+        Arc::new(SyncKeys::new(
+            &ardia_state::sync_engine::sync_core::phrase::entropy(&words.join(" ")).unwrap()[..],
+        )),
+        Arc::new(PlainFolders),
+    );
+    a.store
+        .dispatch(Action::UpdateSettings {
+            patch: ardia_state::settings::SettingsPatch::new().set("searchEngine", "duckduckgo"),
+            from_sync: false,
+        })
+        .unwrap();
+    cycle(&[&a]);
+    let logged: Vec<String> = scope_files(&vault, "app")
+        .into_iter()
+        .flat_map(|file| match file {
+            SyncFile::Log(log) => log.ops.into_iter().map(|op| op.k).collect(),
+            SyncFile::Snapshot(_) => Vec::new(),
+        })
+        .collect();
+    assert!(
+        logged.iter().any(|k| k.starts_with("set:")),
+        "the setting was never published: {logged:?}"
+    );
+    assert!(a.engine.set_type_synced("settings", false));
+    cycle(&[&a]);
+    for n in 0..60 {
+        a.store
+            .dispatch(Action::UpdateSettings {
+                patch: ardia_state::settings::SettingsPatch::new()
+                    .set("searchEngine", format!("engine-{n}")),
+                from_sync: false,
+            })
+            .unwrap();
+        cycle(&[&a]);
+    }
+    let snapshots: Vec<Vec<String>> = scope_files(&vault, "app")
+        .into_iter()
+        .filter_map(|file| match file {
+            SyncFile::Snapshot(snapshot) => Some(snapshot.records.keys().cloned().collect()),
+            SyncFile::Log(_) => None,
+        })
+        .collect();
+    assert!(!snapshots.is_empty(), "no snapshot was written");
+    assert!(
+        snapshots
+            .iter()
+            .all(|keys| !keys.iter().any(|k| k.starts_with("set:"))),
+        "a snapshot kept settings of a type that is off: {snapshots:?}"
+    );
+}

@@ -69,6 +69,7 @@ fn off_prefixes(doc: &SyncDoc) -> Vec<&'static str> {
     [
         ("bookmarks", adapters::BOOKMARK),
         ("history", adapters::HISTORY),
+        ("settings", adapters::settings::SETTING),
     ]
     .into_iter()
     .filter(|(data_type, _)| !doc.types.get(*data_type).copied().unwrap_or(false))
@@ -1676,7 +1677,7 @@ impl SyncEngine {
         state.track_touched();
         let off_types = off_prefixes(&doc.lock());
         let expired = |key: &str, value: &Value, now: i64| {
-            adapters::history::expired(key, value, now)
+            (history && adapters::history::expired(key, value, now))
                 || off_types.iter().any(|prefix| key.starts_with(prefix))
         };
         let result = {
@@ -1723,7 +1724,7 @@ impl SyncEngine {
             let now = || now_ms();
             #[allow(unused_mut)]
             let mut options = ScopeOptions {
-                expired: history.then_some(&expired as &dyn Fn(&str, &Value, i64) -> bool),
+                expired: Some(&expired as &dyn Fn(&str, &Value, i64) -> bool),
                 persist: Some(Box::new(persist)),
                 hold_apply: Some(&hold),
                 persist_applying: Some(Box::new(persist_applying)),
@@ -2817,8 +2818,9 @@ fn reseed_one(
     state.pending_since = None;
     state.pending = 0;
     let off_types = off_prefixes(&doc.lock());
+    let history = scope != APP_SCOPE;
     let expired = |key: &str, value: &Value, now: i64| {
-        adapters::history::expired(key, value, now)
+        (history && adapters::history::expired(key, value, now))
             || off_types.iter().any(|prefix| key.starts_with(prefix))
     };
     let result = {
@@ -2842,7 +2844,7 @@ fn reseed_one(
             Ok(())
         };
         let mut options = ScopeOptions {
-            expired: (scope != APP_SCOPE).then_some(&expired as &dyn Fn(&str, &Value, i64) -> bool),
+            expired: Some(&expired as &dyn Fn(&str, &Value, i64) -> bool),
             persist: Some(Box::new(persist)),
             before_durable: Some(Box::new(before_durable)),
             ..ScopeOptions::default()
