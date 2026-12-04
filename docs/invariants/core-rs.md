@@ -175,3 +175,16 @@ Note: the depth bound is checked against the folder levels in the output tree. A
 | A failure, refusal or busy run never exits 0 | same | unit | `a_failure_never_exits_zero` |
 
 Note: these check the stage names and the exit-code mapping. They do not exercise the migration itself (`migrate_chromium`), which needs a file layout and a sealer.
+
+## ardia-shell-migration: migration CLI parser
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| A run without --from-rnw is refused | packages/core-rs/crates/ardia-shell-migration/src/cli.rs `parse` | unit | tests/invariants_cli.rs `a_run_without_from_rnw_is_refused` |
+| Unknown and repeated arguments are refused | src/cli.rs `parse` | unit + mutation-checked (accepting a repeated --rnw-data fails 1 test) | `unknown_and_repeated_arguments_are_refused` |
+| One folder without the other is refused | src/cli.rs `parse` | unit | `one_folder_without_the_other_is_refused` |
+| An empty folder argument is refused | src/cli.rs `parse` | unit | `an_empty_folder_argument_is_refused` |
+| ARDIA_DATA_DIR with no explicit folders is refused | src/cli.rs `parse` | unit | `ardia_data_dir_with_no_explicit_folders_is_refused` |
+| Explicit folders give a Migrate or MigrateChromium command | src/cli.rs `parse` | unit | `explicit_folders_parse_to_a_migrate_command` |
+
+Note: hand-picked cases, one per rule, not an exhaustive search of the argument space.
