@@ -69,3 +69,12 @@ These rows are existing repo tests, not new proofs. I have not run mutation chec
 | An unreadable file is set aside only after longer than the give-up window | packages/sync/src/fileHealth.ts `noteFileHealth` | seeded property (200 runs) + mutation-checked (setting aside immediately fails 2 tests) | packages/sync/src/fileHealth.invariants.test.ts "an unreadable file is set aside only after longer than the give-up window" |
 | A file that reads again is never set aside, and its damage record is cleared | src/fileHealth.ts `noteFileHealth` | unit | "a file that reads again is never set aside, and its damage record is cleared" |
 | A set-aside file keeps the pull from settling | src/fileHealth.ts `pullSettled` | unit | "a set-aside file keeps the pull from settling" |
+
+## packages/sync (write-ahead apply journal)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| A failed journal write leaves no batch behind to be applied later | packages/sync/src/applyBatches.ts `writeAhead` | seeded property (50 runs) + mutation-checked (keeping the batch after a failed write fails 1 test) | packages/sync/src/applyBatches.invariants.test.ts "a failed journal write leaves no batch behind to be applied later" |
+| A successful journal write records exactly one batch and returns it | src/applyBatches.ts `writeAhead` | unit | "a successful journal write records one batch and returns it" |
+| Batch ids strictly increase across successive journal writes | src/applyBatches.ts `noteBatch` | unit | "batch ids strictly increase across successive journal writes" |
+| The validator refuses non-finite ids, non-string prefixes and non-object key maps | src/applyBatches.ts `isApplyBatch` | unit | "the validator refuses a batch with a non-finite id or a non-string prefix" |
