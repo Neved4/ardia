@@ -74,7 +74,7 @@ export const form = (fields: Record<string, string | Secret>) =>
 
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-export function base64(text: string): string {
+function base64(text: string): string {
   const bytes = [...new TextEncoder().encode(text)];
   let out = "";
   for (let i = 0; i < bytes.length; i += 3) {
@@ -93,7 +93,7 @@ export type LiveToken = Secret<"oauthToken" | "apiToken">;
 const TOKEN_KIND = { github: "oauthToken", bitbucket: "apiToken", notion: "apiToken", confluence: "apiToken", gdrive: "oauthToken" } as const satisfies Record<LiveSourceId, LiveToken["kind"]>;
 
 const account = (source: LiveSourceId) => (mock ? `mock:${source}` : source);
-export const getSecret = (source: LiveSourceId): Promise<LiveToken | null> => keychainGetSecret(account(source), TOKEN_KIND[source]);
+const getSecret = (source: LiveSourceId): Promise<LiveToken | null> => keychainGetSecret(account(source), TOKEN_KIND[source]);
 export const readSecret = (source: LiveSourceId) => keychainReadSecret(account(source), TOKEN_KIND[source]);
 export const setSecret = (source: LiveSourceId, secret: LiveToken) => keychainSetSecret(account(source), secret);
 export const deleteSecret = (source: LiveSourceId) => keychainDelete(account(source));

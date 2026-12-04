@@ -216,17 +216,6 @@ export function detailNodes(ids: string[], res: DetailsResponse): RawPR[] {
   });
 }
 
-export function mapGithub(json: GithubResponse, filters: { authored: boolean; reviewRequests: boolean }): LiveItem[] {
-  const data = json.data;
-  if (!data) return [];
-  const byId = new Map<string, RawPR>();
-  for (const n of [...data.authored.nodes, ...data.review.nodes]) if (isPR(n) && !byId.has(n.id)) byId.set(n.id, n);
-  return withStacks(sectioned(listingOf(json), filters).flatMap(({ id, section }) => {
-    const raw = byId.get(id);
-    return raw ? [prItem(raw, section)] : [];
-  }));
-}
-
 export function withStacks(items: LiveItem[]): LiveItem[] {
   const byHead = new Map<string, LiveItem>();
   for (const it of items) if (it.pr) byHead.set(`${it.pr.repo}:${it.pr.headRef}`, it);

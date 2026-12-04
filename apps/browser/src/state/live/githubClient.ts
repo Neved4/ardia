@@ -4,9 +4,9 @@ import { LiveError, type CompletionState, type LiveFolder, type LiveItem, type P
 import { consentToken, type ConsentToken } from "../telemetry/choice";
 import { noteLiveGithubBlocked, noteLiveGithubDetails, noteLiveGithubRequest } from "../telemetry/liveGithub";
 
-export const LIST_SHARED_MS = 30_000;
-export const DETAILS_FRESH_MS = 10 * 60_000;
-export const PENDING_FRESH_MS = 60_000;
+const LIST_SHARED_MS = 30_000;
+const DETAILS_FRESH_MS = 10 * 60_000;
+const PENDING_FRESH_MS = 60_000;
 
 type GraphqlPayload = { query: string; variables: Record<string, unknown> };
 type GithubSend = (scope: string, payload: GraphqlPayload, onHeaders: (headers: HeaderReader) => void, consent?: ConsentToken | null, interactive?: boolean) => Promise<unknown>;
