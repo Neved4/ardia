@@ -209,4 +209,24 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
         stop();
     }
+    #[test]
+    #[ignore = "counterexample; repro: CARGO_TARGET_DIR=/tmp/ardia-inv.lAiZxo/target/profile-theme scripts/agent/run --as profile-theme -- cargo test -p ardia-profile trace::tests::counterexample_a_failed_shutdown_write_blocks_the_retry -- --ignored --exact"]
+    fn counterexample_a_failed_shutdown_write_blocks_the_retry() {
+        let _guard = crate::tests::GLOBALS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        start(4);
+        push("session.save", 1, Duration::ZERO);
+        let dir = std::env::temp_dir().join(format!("ardia-trace-retry-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let blocked = dir.join("missing").join("profile-3.json");
+        assert!(finish(&blocked).is_err());
+        let path = dir.join("profile-3.json");
+        let written = finish(&path).expect("the retry writes");
+        let landed = path.exists();
+        std::fs::remove_dir_all(&dir).ok();
+        stop();
+        assert!(landed, "the retry wrote nothing");
+        assert_eq!(written, 1);
+    }
 }
