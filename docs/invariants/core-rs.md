@@ -89,3 +89,15 @@ Cause: the two-character branch checks `only_padding(&tail[2..])` for the traili
 | Version ordering is total, antisymmetric and transitive over 80 seeded versions | packages/core-rs/crates/ardia-update-core/src/version.rs `Version::cmp` | seeded, all pairs and triples of 80 versions (not all versions) | tests/invariants_version.rs `version_order_is_total_antisymmetric_and_transitive` |
 | An offer is never at or below the installed version | src/version.rs `check_offer` | seeded, all pairs of 80 versions x 2 channels + mutation-checked (allowing downgrades fails 1 test) | `an_offer_is_never_at_or_below_the_installed_version` |
 | A nightly is never offered on the stable channel | src/version.rs `check_offer` | seeded | `a_nightly_is_never_offered_on_the_stable_channel` |
+
+## ardia-update-core: signed Linux manifest
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| A manifest signed by the expected key is accepted and parsed | packages/core-rs/crates/ardia-update-core/src/manifest.rs `verify_linux_manifest` | unit with a generated key pair (real Ed25519 path) | tests/invariants_manifest.rs `a_manifest_signed_by_the_expected_key_is_accepted` |
+| A tampered manifest is refused with Signature | src/manifest.rs `verify_linux_manifest` | unit + mutation-checked (skipping the signature check fails 2 tests) | `a_tampered_manifest_is_refused_with_a_signature_error` |
+| A signature from another key is refused with Signature | same | unit + mutation-checked (same mutation) | `a_signature_from_another_key_is_refused` |
+| A signature of the wrong length is refused with Signature | same | unit | `a_signature_of_the_wrong_length_is_refused` |
+| A manifest over MAX_MANIFEST_BYTES is refused with TooLarge before any check | same | unit | `a_manifest_over_the_size_limit_is_refused_before_any_check` |
+
+Note: the key pair is generated from fixed seeds in the test. The shipped LINUX_UPDATE_PUBLIC_KEY is not used here, so this checks the verification logic, not the shipped key or its provenance.
