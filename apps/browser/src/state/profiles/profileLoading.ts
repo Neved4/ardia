@@ -8,7 +8,7 @@ import { engineProfiles } from "./engineProfiles";
 
 type ProfileLoading = { deferred: boolean; opened: Readonly<Record<string, true>>; unloaded: Readonly<Record<string, true>> };
 
-export const useProfileLoading = create<ProfileLoading>()(() => ({ deferred: false, opened: {}, unloaded: {} }));
+const useProfileLoading = create<ProfileLoading>()(() => ({ deferred: false, opened: {}, unloaded: {} }));
 
 export const profileOpened = (engine: string, l: ProfileLoading = useProfileLoading.getState()) => !l.unloaded[engine] && (!l.deferred || !!l.opened[engine]);
 
@@ -61,33 +61,3 @@ export function onProfilesUnloaded(listener: (engines: string[]) => void): () =>
 
 const loadsProfilesWhenOpened = (s: Pick<BrowserState, "settings">) => s.settings.loadProfilesWhenOpened && switchOn("lazyProfiles");
 
-export function startProfileLoading(): () => void {
-  const s = useBrowser.getState();
-  const deferred = loadsProfilesWhenOpened(s);
-  useProfileLoading.setState({
-    deferred,
-    opened: deferred ? Object.fromEntries(shownEngineProfiles(s).map((engine) => [engine, true as const])) : {},
-    unloaded: {},
-  });
-  const loaded = onProfileLoaded(openProfile);
-  let stopped = false;
-  if (deferred) {
-    loadedProfiles().then(
-      (engines) => {
-        if (!stopped) for (const engine of engines) openProfile(engine);
-      },
-      () => {
-        if (!stopped) useProfileLoading.setState({ deferred: false });
-      },
-    );
-  }
-  const shown = useBrowser.subscribeTo(["windows", "profiles"], (next, prev) => {
-    if (next.windows === prev.windows && next.profiles === prev.profiles) return;
-    for (const engine of shownEngineProfiles(next)) openProfile(engine);
-  });
-  return () => {
-    stopped = true;
-    loaded.remove();
-    shown();
-  };
-}

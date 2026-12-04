@@ -25,7 +25,7 @@ type ProfileMenuState = {
   sharesTopApps: boolean | null;
 };
 
-export function profileMenuItems({ place, hasIcon, colors, color, isDefault, only, sharesTopApps }: ProfileMenuState): ProfileMenuItem[] {
+function profileMenuItems({ place, hasIcon, colors, color, isDefault, only, sharesTopApps }: ProfileMenuState): ProfileMenuItem[] {
   return menuSections<ProfileMenuItem>(
     [
       { id: "rename" as const, title: "Rename…", symbol: "pencil" },

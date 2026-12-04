@@ -52,10 +52,3 @@ async function drain() {
   }
 }
 
-export function startProfileDataCleanup() {
-  failed.clear();
-  void drain();
-  return useBrowser.subscribeTo(["orphanedProfileData"], (s, prev) => {
-    if (s.orphanedProfileData !== prev.orphanedProfileData) void drain();
-  });
-}

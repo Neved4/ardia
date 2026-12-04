@@ -26,8 +26,6 @@ const sleptByUnload = new Set<string>();
 let checking = false;
 let clock = () => Date.now();
 
-export const profileUnloadingForTests = (now: () => number) => void (clock = now);
-
 function wakeShown(ids: string[]) {
   const s = store();
   const active = new Set(Object.values(s.windows).map((w) => w.activeTabIds[w.profileId]));
@@ -108,7 +106,7 @@ async function unload(profile: string, now: number, settled = false): Promise<bo
   return unload(profile, clock(), true);
 }
 
-export async function checkIdleProfiles(now = clock()) {
+async function checkIdleProfiles(now = clock()) {
   const s = store();
   const delay = profileUnloadDelay(s.settings);
   if (delay === null) return void readyToUnload([], new Set(), now, null);
@@ -161,18 +159,3 @@ function watchProfiles(): () => void {
 
 let started = false;
 
-export function startProfileUnloading() {
-  if (started) return;
-  started = true;
-  let stop: (() => void) | null = null;
-  const follow = (on: boolean) => {
-    if (on === !!stop) return;
-    if (on) stop = watchProfiles();
-    else (stop?.(), (stop = null));
-  };
-  follow(profileUnloadDelay(store().settings) !== null);
-  useBrowser.subscribeTo(["settings"], (s, prev) => {
-    if (s.settings !== prev.settings) follow(profileUnloadDelay(s.settings) !== null);
-  });
-  if (__DEV__) (globalThis as { acProfileUnloading?: unknown }).acProfileUnloading = { check: checkIdleProfiles, unload };
-}
