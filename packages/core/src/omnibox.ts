@@ -24,20 +24,45 @@ const KNOWN_SCHEMES = new Set([
 ]);
 
 const NON_SEARCH_EXTRA_SCHEMES = new Set(["javascript", "vbscript", "edge"]);
-const SCHEME_HEAD = /^([a-z][a-z0-9+.-]*):/i;
+const PASSTHROUGH_SCHEMES = new Set(["about", "data", "mailto", "tel", "sms", "facetime", "view-source"]);
+
+// Character tests as code unit ranges. Each matches the regex it replaces for every UTF-16 code unit.
+const isAsciiLetter = (c: number) => (c >= 97 && c <= 122) || (c >= 65 && c <= 90);
+const isDigit = (c: number) => c >= 48 && c <= 57;
+const isSchemeChar = (c: number) => isAsciiLetter(c) || isDigit(c) || c === 43 || c === 46 || c === 45;
+const isLabelChar = (c: number) => isAsciiLetter(c) || isDigit(c) || c === 45 || c >= 0xa1;
+const isSpaceCode = (c: number) =>
+  c === 32 || (c >= 9 && c <= 13) || c === 0xa0 || c === 0x1680 || (c >= 0x2000 && c <= 0x200a) ||
+  c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f || c === 0x3000 || c === 0xfeff;
+
+function hasSpace(text: string): boolean {
+  for (let i = 0; i < text.length; i++) if (isSpaceCode(text.charCodeAt(i))) return true;
+  return false;
+}
+
+// The index of the colon that ends a leading scheme, or -1. Same language as /^[a-z][a-z0-9+.-]*:/i.
+function schemeEnd(input: string): number {
+  if (!isAsciiLetter(input.charCodeAt(0))) return -1;
+  let i = 1;
+  while (isSchemeChar(input.charCodeAt(i))) i++;
+  return input.charCodeAt(i) === 58 ? i : -1;
+}
 
 export function hasKnownScheme(input: string): boolean {
-  const m = SCHEME_HEAD.exec(input);
-  if (!m) return false;
-  const scheme = m[1]!.toLowerCase();
-  return input.startsWith("://", scheme.length) || KNOWN_SCHEMES.has(scheme) || NON_SEARCH_EXTRA_SCHEMES.has(scheme);
+  const end = schemeEnd(input);
+  if (end === -1) return false;
+  const scheme = input.slice(0, end).toLowerCase();
+  return input.startsWith("://", end) || KNOWN_SCHEMES.has(scheme) || NON_SEARCH_EXTRA_SCHEMES.has(scheme);
 }
 
 const LOCAL_TLDS = new Set(["meta", "local", "localhost", "test", "internal", "lan"]);
 let registries: Set<string> | undefined;
 const knownTld = (tld: string) => LOCAL_TLDS.has(tld) || (registries ??= new Set(PSL_TLDS.split(/\s+/))).has(tld);
 
-const isIPv4 = (host: string) => /^(\d{1,3}\.){3}\d{1,3}$/.test(host) && host.split(".").every((octet) => Number(octet) <= 255);
+const LOCAL_SUFFIXES = [".local", ".localhost", ".test", ".internal", ".lan", ".home.arpa"];
+
+const isIPv4 = (host: string) =>
+  isDigit(host.charCodeAt(0)) && /^(\d{1,3}\.){3}\d{1,3}$/.test(host) && host.split(".").every((octet) => Number(octet) <= 255);
 
 function isLocalHost(host: string): boolean {
   return (
@@ -45,27 +70,59 @@ function isLocalHost(host: string): boolean {
     !host.includes(".") ||
     host.startsWith("[") ||
     isIPv4(host) ||
-    /\.(local|localhost|test|internal|lan|home\.arpa)$/.test(host)
+    LOCAL_SUFFIXES.some((suffix) => host.endsWith(suffix))
   );
 }
 
-const LABEL_CHARS = /^[a-z0-9\u00a1-\uffff-]+$/i;
-const isLabel = (part: string) => LABEL_CHARS.test(part) && part[0] !== "-" && !part.endsWith("-");
-const isTld = (part: string) => (isLabel(part) && !/^\d/.test(part)) || /^xn--[a-z0-9-]+$/i.test(part);
+function isLabel(part: string): boolean {
+  const last = part.length - 1;
+  if (last < 0 || part.charCodeAt(0) === 45 || part.charCodeAt(last) === 45) return false;
+  for (let i = 0; i <= last; i++) if (!isLabelChar(part.charCodeAt(i))) return false;
+  return true;
+}
+
+function everyLabel(s: string): boolean {
+  for (let start = 0; ; ) {
+    const dot = s.indexOf(".", start);
+    if (!isLabel(s.slice(start, dot === -1 ? undefined : dot))) return false;
+    if (dot === -1) return true;
+    start = dot + 1;
+  }
+}
+
+const XN_TLD = /^xn--[a-z0-9-]+$/i;
+const isTld = (part: string) => (isLabel(part) && !isDigit(part.charCodeAt(0))) || XN_TLD.test(part);
 
 function isHostName(name: string): boolean {
-  if (name.toLowerCase() === "localhost" || /^\[[0-9a-f:.]+\]$/i.test(name) || isIPv4(name)) return true;
-  const labels = name.split(".");
-  return labels.length === 1 ? isLabel(name) : labels.slice(0, -1).every(isLabel) && isTld(labels.at(-1)!);
+  if (name.toLowerCase() === "localhost" || (name.charCodeAt(0) === 91 && /^\[[0-9a-f:.]+\]$/i.test(name)) || isIPv4(name)) return true;
+  const dot = name.lastIndexOf(".");
+  return dot === -1 ? isLabel(name) : everyLabel(name.slice(0, dot)) && isTld(name.slice(dot + 1));
 }
 
 type HostMatch = { authority: string; name: string; port: string };
 
+// Index of the first / ? or #, or -1.
+function firstDelimiter(input: string): number {
+  for (let i = 0; i < input.length; i++) {
+    const c = input.charCodeAt(i);
+    if (c === 47 || c === 63 || c === 35) return i;
+  }
+  return -1;
+}
+
+// True when text from colon on is :1 to :5 digits, the same as /^:\d{1,5}$/.
+function isPortSuffix(authority: string, colon: number): boolean {
+  const digits = authority.length - colon - 1;
+  if (digits < 1 || digits > 5) return false;
+  for (let i = colon + 1; i < authority.length; i++) if (!isDigit(authority.charCodeAt(i))) return false;
+  return true;
+}
+
 function matchHost(input: string): HostMatch | null {
-  const end = input.search(/[/?#]/);
+  const end = firstDelimiter(input);
   const authority = end === -1 ? input : input.slice(0, end);
   const colon = authority.lastIndexOf(":");
-  const port = colon !== -1 && /^:\d{1,5}$/.test(authority.slice(colon)) ? authority.slice(colon) : "";
+  const port = colon !== -1 && isPortSuffix(authority, colon) ? authority.slice(colon) : "";
   const bare = port ? authority.slice(0, colon) : authority;
   const name = bare.endsWith(".") ? bare.slice(0, -1) : bare;
   return isHostName(name) ? { authority, name, port } : null;
@@ -84,7 +141,10 @@ export function withoutJavaScriptScheme(text: string): string {
 
 export function fixupUrl(raw: string): string | null {
   const url = fixup(raw);
-  return url && !isJavaScriptUrl(url) ? toAppUrl(url) : null;
+  if (!url) return null;
+  // An http or https address is never a script address and maps to itself, so the two checks below are skipped.
+  if (url.startsWith("http://") || url.startsWith("https://")) return url;
+  return isJavaScriptUrl(url) ? null : toAppUrl(url);
 }
 
 type SpacedAddress = { escaped: string; certain: boolean };
@@ -92,9 +152,9 @@ type SpacedAddress = { escaped: string; certain: boolean };
 const WIKI_HOST = /(^|\.)(wikipedia|wiktionary|wikimedia|wikiquote|wikibooks|wikisource|wikinews|wikiversity|wikivoyage|wikidata|mediawiki)\.org$/;
 
 function spacedAddress(input: string): SpacedAddress | null {
-  if (!input.includes(" ") || /[^\S ]/.test(input)) return null;
-  const end = input.search(/[/?#]/);
-  if (end <= 0 || input.slice(0, end).includes(" ") || input.startsWith("/ ", end)) return null;
+  if (!input.includes(" ")) return null;
+  const end = firstDelimiter(input);
+  if (end <= 0 || input.slice(0, end).includes(" ") || input.startsWith("/ ", end) || /[^\S ]/.test(input)) return null;
   const host = matchHost(input);
   if (!host) return null;
   const name = host.name.toLowerCase();
@@ -134,18 +194,35 @@ export function spacedAddressGuess(raw: string): string | null {
   return spaced && !spaced.certain ? fixupUrl(spaced.escaped) : null;
 }
 
+// Same language as /^([a-z][a-z0-9+.-]*:\/\/|\/[^\s/])/i
+function startsWithAddressHead(input: string): boolean {
+  const end = schemeEnd(input);
+  if (end !== -1 && input.startsWith("//", end + 1)) return true;
+  return input.charCodeAt(0) === 47 && input.length > 1 && input[1] !== "/" && !isSpaceCode(input.charCodeAt(1));
+}
+
+// Index of the first ? or #, or the length when neither occurs.
+function pathEnd(rest: string): number {
+  for (let i = 0; i < rest.length; i++) {
+    const c = rest.charCodeAt(i);
+    if (c === 63 || c === 35) return i;
+  }
+  return rest.length;
+}
+
 function fixup(raw: string): string | null {
   const trimmed = raw.trim();
   const spaced = spacedAddress(trimmed);
   const input = spaced?.certain ? spaced.escaped : trimmed;
-  if (!input || (/\s/.test(input) && !/^([a-z][a-z0-9+.-]*:\/\/|\/[^\s/])/i.test(input))) return null;
-  if (/^(about|data|mailto|tel|sms|facetime|view-source):/i.test(input)) return input;
+  if (!input || (hasSpace(input) && !startsWithAddressHead(input))) return null;
 
-  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(input)?.[1]?.toLowerCase();
-  if (scheme && KNOWN_SCHEMES.has(scheme) && (input.slice(scheme.length + 1).startsWith("//") || !/^\d/.test(input.slice(scheme.length + 1)))) {
-    return scheme + input.slice(scheme.length).replace(/\s/g, "%20");
+  const end = schemeEnd(input);
+  const scheme = end === -1 ? undefined : input.slice(0, end).toLowerCase();
+  if (scheme && PASSTHROUGH_SCHEMES.has(scheme)) return input;
+  if (scheme && KNOWN_SCHEMES.has(scheme) && (input.startsWith("//", end + 1) || !isDigit(input.charCodeAt(end + 1)))) {
+    return scheme + input.slice(end).replace(/\s/g, "%20");
   }
-  if (scheme && !KNOWN_SCHEMES.has(scheme) && input.slice(scheme.length + 1).startsWith("//")) return input;
+  if (scheme && !KNOWN_SCHEMES.has(scheme) && input.startsWith("//", end + 1)) return input;
   if (input.startsWith("/") && !input.startsWith("//")) return `file://${input.replace(/\s/g, "%20")}`;
 
   if (!/[.:/?#[]/.test(input)) return input.toLowerCase() === "localhost" ? `http://${input}` : null;
@@ -156,25 +233,47 @@ function fixup(raw: string): string | null {
   if (numeric && !name.includes(".")) return null;
   const dotted = name.includes(".") && !numeric && name.charCodeAt(0) !== 91;
   const tld = dotted ? name.slice(name.lastIndexOf(".") + 1) : "";
-  const rest = input.slice(host.authority.length);
   const special = name === "localhost" || name.charCodeAt(0) === 91 || numeric;
-  const proto = isLocalHost(name) ? "http" : "https";
-  if (special || (dotted && (knownTld(tld) || tld.startsWith("xn--")))) return `${proto}://${input}`;
+  const proto = () => (isLocalHost(name) ? "http" : "https");
+  if (special || (dotted && (knownTld(tld) || tld.startsWith("xn--")))) return `${proto()}://${input}`;
+
+  const rest = input.slice(host.authority.length);
   if (!host.port && !rest.includes("/") && !rest.includes("?") && !rest.includes("#")) return null;
-  const path = /^[^?#]*/.exec(rest)![0];
-  const query = /\?[^#]*/.exec(rest)?.[0] ?? "";
-  const fragment = /#.*/.exec(rest)?.[0] ?? "";
-  const parts = (host.port ? 1 : 0) + (path ? 1 : 0) + (query.length > 1 ? 1 : 0) + (fragment.length > 1 ? 1 : 0);
-  return host.port || path.endsWith("/") || parts > 1 ? `${proto}://${input}` : null;
+  const path = rest.slice(0, pathEnd(rest));
+  const qi = rest.indexOf("?");
+  const hi = rest.indexOf("#");
+  // Whitespace never reaches this point, so /\?[^#]*/ and /#.*/ read to the end of the input.
+  const hasQuery = qi !== -1 && qi + 1 < rest.length && rest.charCodeAt(qi + 1) !== 35;
+  const hasFragment = hi !== -1 && hi + 1 < rest.length;
+  const parts = (host.port ? 1 : 0) + (path ? 1 : 0) + (hasQuery ? 1 : 0) + (hasFragment ? 1 : 0);
+  return host.port || path.endsWith("/") || parts > 1 ? `${proto()}://${input}` : null;
 }
 
 const SURROGATE_PAIR_OR_LONE = /[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g;
 
-const wellFormed = (text: string) => text.replace(SURROGATE_PAIR_OR_LONE, (unit) => (unit.length === 2 ? unit : "\uFFFD"));
+function hasSurrogate(text: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c >= 0xd800 && c <= 0xdfff) return true;
+  }
+  return false;
+}
 
+const wellFormed = (text: string) => (hasSurrogate(text) ? text.replace(SURROGATE_PAIR_OR_LONE, (unit) => (unit.length === 2 ? unit : "\uFFFD")) : text);
+
+// Same result as template.replace(/%s/g, q) with no regex. encodeURIComponent output never holds a "$".
 export function searchUrlFor(template: string, query: string): string {
   const q = encodeURIComponent(wellFormed(query.trim()));
-  return template.includes("%s") ? template.replace(/%s/g, q) : template + q;
+  let at = template.indexOf("%s");
+  if (at === -1) return template + q;
+  let out = "";
+  let from = 0;
+  while (at !== -1) {
+    out += template.slice(from, at) + q;
+    from = at + 2;
+    at = template.indexOf("%s", from);
+  }
+  return out + template.slice(from);
 }
 
 export function resolveInput(raw: string, search: string): string {
