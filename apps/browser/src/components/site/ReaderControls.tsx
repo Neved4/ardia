@@ -7,7 +7,7 @@ import { Box, Button, MenuRow } from "../ui";
 import { useTheme } from "../ui/theme";
 import type { ToolbarPalette } from "../ui/toolbarColors";
 
-export const readerButtonShown = (state: { active: boolean; available: boolean } | undefined, quiet: boolean) => !!state && (state.active || (state.available && !quiet));
+const readerButtonShown = (state: { active: boolean; available: boolean } | undefined, quiet: boolean) => !!state && (state.active || (state.available && !quiet));
 
 export const useReaderButtonShown = (tabId: string, quiet: boolean) => useReader((s) => readerButtonShown(s[tabId], quiet));
 
