@@ -7,4 +7,3 @@ export function runsJavaScript(input: string, settings: Settings): boolean {
   return [input, resolved].some((url) => /^javascript:/i.test(asChromiumSeesIt(url)));
 }
 
-export const JAVASCRIPT_FROM_APPLE_EVENTS_REFUSED = { refused: "javaScriptFromAppleEvents" } as const;

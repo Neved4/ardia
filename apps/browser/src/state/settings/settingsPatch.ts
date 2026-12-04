@@ -10,7 +10,7 @@ export function checkedSettingsPatch<P extends object>(patch: P, specs: Specs): 
   return { patch: Object.fromEntries(entries.filter(([key]) => !rejected.includes(key))) as P, rejected };
 }
 
-export const keptSettingsPatch = <P extends object>(patch: P, specs: Specs): P => checkedSettingsPatch(patch, specs).patch;
+const keptSettingsPatch = <P extends object>(patch: P, specs: Specs): P => checkedSettingsPatch(patch, specs).patch;
 
 type FrameSettings = { pageFrameZeroInFullScreen: boolean; pageFrameZeroWhenTabsHidden: boolean };
 

@@ -81,10 +81,6 @@ export function chooseSidebarSide(side: "left" | "right") {
   useBrowser.getState().updateSettings({ sidebarSide: side });
 }
 
-export function toggleSidebarSide() {
-  chooseSidebarSide(useBrowser.getState().settings.sidebarSide === "right" ? "left" : "right");
-}
-
 export function chooseInterfaceScale(scale: number) {
   useBrowser.getState().updateSettings({ interfaceScale: steppedInterfaceScale(scale) });
 }

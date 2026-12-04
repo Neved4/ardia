@@ -34,7 +34,7 @@ export const hoursFromMinutes = (minutes: number | null): number | null => (minu
 
 const renamed = (keys: unknown) => (Array.isArray(keys) ? keys.map((k) => (k === LEGACY_CLEAN_UP_KEY ? CLEAN_UP_KEY : k)) : keys);
 
-export function settingsWithCleanUpMinutes(settings: unknown): unknown {
+function settingsWithCleanUpMinutes(settings: unknown): unknown {
   if (!isFields(settings) || !(LEGACY_CLEAN_UP_KEY in settings)) return settings;
   const { [LEGACY_CLEAN_UP_KEY]: hours, ...rest } = settings;
   const minutes = minutesFromHours(hours);

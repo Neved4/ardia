@@ -85,7 +85,7 @@ export const shortcutItems: Resource<[], MenuShortcut[]> = resource(
   },
 );
 
-export function noteMenuShortcuts(items: readonly MenuShortcut[], consent: ConsentToken | null) {
+function noteMenuShortcuts(items: readonly MenuShortcut[], consent: ConsentToken | null) {
   noteShortcutList("menuSync", consent);
   setMenuBarShortcuts(items);
   store(shortcutItems, [], offered(items));
@@ -106,7 +106,7 @@ export function readMenuShortcuts(sent: Promise<unknown>, consent: ConsentToken 
 export const engineVersion = resource("engineInfo", () => engineInfo().catch(() => null));
 const defaultProfile = () => engineProfile(useBrowser.getState(), currentSettings().defaultProfileId);
 
-export function paneNeeds(pane: SettingsPane, profileId: string | null): Needed[] {
+function paneNeeds(pane: SettingsPane, profileId: string | null): Needed[] {
   const profile = profileId ? engineProfile(useBrowser.getState(), profileId) : defaultProfile();
   switch (pane) {
     case "general":

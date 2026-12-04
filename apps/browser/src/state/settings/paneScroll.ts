@@ -1,8 +1,8 @@
 import type { ConsentToken } from "../telemetry/choice";
 import { rememberSettingsScrollOffset, settingsPageKey, type SettingsPlace } from "./settingsWindows";
 
-export const SCROLL_SETTLE_MS = 250;
-export const REVEAL_MARGIN = 16;
+const SCROLL_SETTLE_MS = 250;
+const REVEAL_MARGIN = 16;
 
 export type RestoreOutcome = "applied" | "clamped" | "unreachable";
 

@@ -5,7 +5,7 @@ import { ctrlTabUpgrade } from "../commands/ctrlTabKeys";
 import type { ShortcutOverrides } from "../commands/shortcuts";
 import type { Settings, SettingsMeta } from "./settings";
 
-export const TAB_SWITCHER_MODES_APPLIED = "tabSwitcherOrder:fromShortcuts";
+const TAB_SWITCHER_MODES_APPLIED = "tabSwitcherOrder:fromShortcuts";
 
 const isOverrides = (v: unknown): v is ShortcutOverrides => isFields(v) && Object.values(v).every(isStringList);
 

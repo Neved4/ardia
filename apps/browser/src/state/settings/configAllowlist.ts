@@ -1,6 +1,6 @@
 import type { SettingKey } from "./settings";
 
-export const CONFIG_SETTING_KEYS: readonly SettingKey[] = [
+const CONFIG_SETTING_KEYS: readonly SettingKey[] = [
   "warnBeforeQuitting", "warnBeforeClosingWindow", "restoreSession", "separateDownloadFolders", "searchEngine", "searchSuggestions", "commandBarHistory", "showSelectionSearch", "blockNotificationRequests",
   "tabLayout", "autoHideTabs", "sidebarSide", "hideToolbarWhileScrolling", "newTabPosition", "newTabButtonPosition", "tabStripMode", "showTabMenuButton", "appLinksFirst", "newTabOpens",
   "warnBeforeClosingLastTab", "afterClosingTab", "tabSwitcherOrder", "tabSwitcherView", "keepTopAppsRunning", "undoReopensClosedTab", "warnBeforeMovingTabsToProfile", "shareTabsAcrossWindows", "tabReorderHaptics", "swipeBetweenTabs",

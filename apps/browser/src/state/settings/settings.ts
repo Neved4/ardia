@@ -274,7 +274,7 @@ function validateCustomEngine(settings: Settings, input: EngineInput, ignoreId?:
   return validateEngine(input, searchEngines(settings), ignoreId);
 }
 
-export function writableSettingsPatch(raw: Partial<Settings>): { patch: Partial<Settings>; rejected: string[] } {
+function writableSettingsPatch(raw: Partial<Settings>): { patch: Partial<Settings>; rejected: string[] } {
   const { patch, rejected } = checkedSettingsPatch(raw, SETTING_SPECS);
   return { patch: "customSearchEngines" in patch ? { ...patch, customSearchEngines: customEnginesFrom(patch.customSearchEngines) } : patch, rejected };
 }

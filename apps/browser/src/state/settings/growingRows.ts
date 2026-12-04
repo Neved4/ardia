@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { create } from "zustand";
 
-export const ROW_PAGE = 100;
+const ROW_PAGE = 100;
 const NEAR_END = 600;
 
 const useScrollEnds = create<{ reached: number }>()(() => ({ reached: 0 }));

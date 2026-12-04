@@ -21,7 +21,7 @@ type Target = { id: string; pane: SettingsPane; section: string };
 
 export type RevealRequest = { id: string; at: number; token: number; target: SettingsPlace; consent: ConsentToken | null };
 
-export const REVEAL_MEASURE_MS = 1000;
+const REVEAL_MEASURE_MS = 1000;
 
 let revealTokens = 0;
 
@@ -96,7 +96,7 @@ export const moveSettingsSelection = (step: number, count: number) =>
 
 export const selectSettingsResult = (index: number) => useSettingsSearch.setState({ selected: index });
 
-export const revealSettingRow = (id: string, consent: ConsentToken | null) => useSettingsSearch.setState(requestReveal(id, consent));
+const revealSettingRow = (id: string, consent: ConsentToken | null) => useSettingsSearch.setState(requestReveal(id, consent));
 
 useSettingsNav.subscribe((nav) => {
   const { reveal } = useSettingsSearch.getState();
@@ -111,7 +111,7 @@ export function dropReveal(token: number) {
   if (useSettingsSearch.getState().reveal?.token === token) useSettingsSearch.setState({ reveal: null });
 }
 
-export function finishReveal(token: number, flashId: string, missed: boolean): boolean {
+function finishReveal(token: number, flashId: string, missed: boolean): boolean {
   const request = useSettingsSearch.getState().reveal;
   if (request?.token !== token) return false;
   if (missed) noteSettingsRevealMiss(request.consent);
