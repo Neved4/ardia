@@ -154,7 +154,7 @@ function abandonedNewTabs(s: BrowserState, windowId: string): string[] {
   return out.length >= w.tabIds.length ? out.slice(0, w.tabIds.length - 1) : out;
 }
 
-export function recentTabIds(s: BrowserState, windowId: string, now = Date.now(), staleAfterMs = CLEAN_UP_AFTER_MS): string[] {
+function recentTabIds(s: BrowserState, windowId: string, now = Date.now(), staleAfterMs = CLEAN_UP_AFTER_MS): string[] {
   const current = activeTabId(s, windowId);
   const open = viewTabIds(s, windowId).map((id) => s.tabs[id]!).filter((t) => !isAsleep(t) || t.id === current);
   const available = new Map(open.map((t) => [t.id, t]));

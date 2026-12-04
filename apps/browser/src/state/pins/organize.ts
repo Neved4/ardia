@@ -51,12 +51,7 @@ export function rowAwayTitle(t: TitledTab): AwayTitle | null {
   return away?.pinned ? { pinned: null, page: tabTitle(t), renamed: true } : away;
 }
 
-export const awayTitleText = (away: AwayTitle) => (away.pinned ? `${away.pinned} / ${away.page}` : `/ ${away.page}`);
-
-export function pinAwareTooltip(t: TitledTab): string {
-  const away = awayTitle(t);
-  return away ? `${awayTitleText(away)}\n${t.url}` : tabTooltip(t);
-}
+const awayTitleText = (away: AwayTitle) => (away.pinned ? `${away.pinned} / ${away.page}` : `/ ${away.page}`);
 
 export function onUrlChange(s: BrowserState, tab: Tab, url: string): Partial<Tab> {
   return inPinnedContainer(s, tab.id) ? { pinnedUrl: pinHome({ ...tab, url }, true) } : {};

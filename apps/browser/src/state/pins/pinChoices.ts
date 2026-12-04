@@ -29,7 +29,7 @@ export function notePinChoices(choices: PinChoices) {
 
 const choiceStamp = (choice: unknown) => (typeof choice === "number" ? new Clock("", null, () => choice).tick() : choice);
 
-export function stampedPinChoices(saved: unknown): PinChoices {
+function stampedPinChoices(saved: unknown): PinChoices {
   if (!isFields(saved)) return {};
   const byProfile = Object.entries(saved).map(([profileId, mine]) => [
     profileId,
@@ -47,7 +47,7 @@ export function sessionWithPinChoiceStamps(doc: SavedObject): SavedObject {
   return { ...doc, pinChoices: stampedPinChoices(doc.pinChoices) };
 }
 
-export const isPinChoices = (saved: unknown): saved is PinChoices => isFields(saved) && everyChoice(saved, isString);
+const isPinChoices = (saved: unknown): saved is PinChoices => isFields(saved) && everyChoice(saved, isString);
 
 export function pinChoicesFromDisk(saved: unknown = {}): PinChoices {
   if (isPinChoices(saved)) return saved;

@@ -30,7 +30,7 @@ export function noteRemotePinDeletion(profileId: string) {
   remotePinDeletions.set(profileId, (remotePinDeletions.get(profileId) ?? 0) + 1);
 }
 
-export const unpinnedTabIds = (s: BrowserState, windowId: string): string[] => viewTabIds(s, windowId).filter((id) => !inPinnedContainer(s, id));
+const unpinnedTabIds = (s: BrowserState, windowId: string): string[] => viewTabIds(s, windowId).filter((id) => !inPinnedContainer(s, id));
 
 function withSplitPanes(s: BrowserState, ids: string[]): Set<string> {
   const out = new Set(ids);

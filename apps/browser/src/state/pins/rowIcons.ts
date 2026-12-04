@@ -7,7 +7,7 @@ export const NO_ROW_ICON = symbolIcon("ardia:no-icon");
 
 export const drawnIcon = (icon: string | null | undefined): string | null => (icon && icon !== NO_ROW_ICON ? icon : null);
 
-export const isTextOnlyRow = (t: Pick<Tab, "pin" | "customIcon"> | undefined): boolean => !!t && isPinnedRow(t) && t.customIcon === NO_ROW_ICON;
+const isTextOnlyRow = (t: Pick<Tab, "pin" | "customIcon"> | undefined): boolean => !!t && isPinnedRow(t) && t.customIcon === NO_ROW_ICON;
 
 export const hidesRowIcon = (t: Pick<Tab, "pin" | "customIcon" | "url" | "pinnedUrl"> | undefined, badged = false): boolean => !!t && !badged && isTextOnlyRow(t) && !awayFromPin(t);
 

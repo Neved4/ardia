@@ -58,7 +58,7 @@ const isUnpinnedTab = (t: Tab | undefined) => !!t && !t.pin && !t.liveItem;
 const isLoose = (s: Pick<BrowserState, "tabs" | "groups">, id: string, scope: TidyScope) =>
   scope === "pins" ? isPinnedRow(s.tabs[id]) : isUnpinnedTab(s.tabs[id]) && !innermostGroupOf(s.groups, id);
 
-export function tidyPlan(s: Pick<BrowserState, "tabs" | "groups" | "windows" | "splits">, windowId: string, profileId?: string, scope: TidyScope = "pins"): TidyPlan | null {
+function tidyPlan(s: Pick<BrowserState, "tabs" | "groups" | "windows" | "splits">, windowId: string, profileId?: string, scope: TidyScope = "pins"): TidyPlan | null {
   const w = s.windows[windowId];
   if (!isRegularWindow(w)) return null;
   const profile = profileId ?? w.profileId;
@@ -115,7 +115,7 @@ export function canTidy(s: Pick<BrowserState, "tabs" | "groups" | "windows" | "s
   return can;
 }
 
-export const TIDY_TABS_AFTER = 6;
+const TIDY_TABS_AFTER = 6;
 
 function unpinnedTabCount(s: BrowserState, tabIds: string[], profileId: string): number {
   const inPinnedGroup = new Set(Object.values(s.groups).flatMap((g) => (g.pinned ? g.tabIds : [])));

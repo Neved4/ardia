@@ -15,7 +15,7 @@ const inactiveForMs = (s: BrowserState) => {
   return minutes === null ? null : minutes * 60_000;
 };
 
-export function nextAutoCleanUpAt(s: BrowserState, now = Date.now(), sweptAt = -Infinity): number | null {
+function nextAutoCleanUpAt(s: BrowserState, now = Date.now(), sweptAt = -Infinity): number | null {
   const after = inactiveForMs(s);
   if (after === null) return null;
   let next = now + Math.min(after, RECHECK_MS);
@@ -77,9 +77,3 @@ export function startAutoCleanUp() {
   schedule();
 }
 
-export function stopAutoCleanUp() {
-  unsubscribe?.();
-  unsubscribe = null;
-  if (timer) clearTimeout(timer);
-  timer = null;
-}
