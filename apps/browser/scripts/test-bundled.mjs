@@ -1,0 +1,69 @@
+// Runs node:test files that import the store graph. The graph reaches native and
+// React Native modules that Node's type stripping cannot load, so each entry is
+// bundled with esbuild and those modules are stubbed. Missing named exports are
+// discovered from the bundler's errors and added to the stubs until it builds.
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join, resolve } from "node:path";
+
+const STUB = /^@ardia\/(shell|ardiacore)(\/.*)?$|^(expo|expo-.*|react-native|react-native-macos)(\/.*)?$/;
+const MISSING = /No matching export in "stub:([^"]+)" for import "([^"]+)"/;
+const dir = mkdtempSync(join(tmpdir(), "ardia-bundled-"));
+
+async function bundle(entry) {
+  const { build } = await import("esbuild");
+  const names = new Map();
+  for (let round = 0; round < 500; round++) {
+    const plugin = {
+      name: "native-stubs",
+      setup(b) {
+        b.onResolve({ filter: STUB }, (a) => ({ path: a.path, namespace: "stub" }));
+        b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => {
+          const exports = [...(names.get(a.path) ?? [])].map((n) => `export const ${n} = P;`).join("\n");
+          const contents = `const P = new Proxy(function () {}, { get: () => P, apply: () => P, construct: () => P });\nexport default P;\n${exports}`;
+          return { contents, loader: "js" };
+        });
+      },
+    };
+    try {
+      const result = await build({
+        entryPoints: [entry],
+        bundle: true,
+        platform: "node",
+        format: "esm",
+        write: false,
+        jsx: "automatic",
+        logLevel: "silent",
+        banner: { js: "globalThis.__DEV__ = false;" },
+        plugins: [plugin],
+      });
+      const out = join(dir, basename(entry).replace(/\.mjs$/, ".bundle.mjs"));
+      writeFileSync(out, result.outputFiles[0].text);
+      return out;
+    } catch (error) {
+      let added = 0;
+      for (const message of error.errors ?? []) {
+        const hit = MISSING.exec(message.text);
+        if (!hit) continue;
+        const set = names.get(hit[1]) ?? new Set();
+        if (!set.has(hit[2])) {
+          set.add(hit[2]);
+          names.set(hit[1], set);
+          added++;
+        }
+      }
+      if (!added) throw new Error(error.errors?.map((e) => e.text).join("\n") ?? String(error));
+    }
+  }
+  throw new Error(`stub discovery did not converge for ${entry}`);
+}
+
+const entries = process.argv.slice(2).map((f) => resolve(f));
+let failed = false;
+for (const entry of entries) {
+  const out = await bundle(entry);
+  const run = spawnSync(process.execPath, ["--no-warnings", "--test", "--test-timeout=1800000", out], { stdio: "inherit" });
+  if (run.status !== 0) failed = true;
+}
+process.exit(failed ? 1 : 0);
