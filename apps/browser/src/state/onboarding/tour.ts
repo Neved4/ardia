@@ -38,7 +38,7 @@ export type TourStop = {
   pad?: number;
 };
 
-export const sidebarStopBody = (keys: string | undefined) =>
+const sidebarStopBody = (keys: string | undefined) =>
   `${keys ? `${keys} hides the sidebar` : "Hide Tabs hides the sidebar"}. Move the pointer to the window's left edge to peek at your tabs while it's hidden.`;
 
 const TOUR_STOPS: TourStop[] = [

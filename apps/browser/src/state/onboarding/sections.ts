@@ -7,7 +7,7 @@ export type OnboardingSection = { step: Exclude<OnboardingStep, "intro">; sub: n
 
 export type SectionMove = "wheel" | "key" | "click";
 
-export function onboardingSections(): OnboardingSection[] {
+function onboardingSections(): OnboardingSection[] {
   return activeSteps().flatMap((step) => (step === "intro" ? [] : questionsFor(step).map((q, sub) => ({ step, sub, id: q.id }))));
 }
 
@@ -44,10 +44,6 @@ export function useSections(): OnboardingSection[] {
 
 export function goToSection(section: OnboardingSection) {
   goToStep(section.step, section.sub);
-}
-
-export function backOneSection() {
-  previousStep();
 }
 
 export const currentPlace = () => {
