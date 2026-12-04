@@ -51,3 +51,13 @@ Note: the single-word check is for one phrase. The 8-bit checksum means a random
 | Local seal round-trips under the local scope | src/keys.rs `seal_local`, `open_local` | unit | `local_seal_round_trips_under_the_local_scope` |
 
 Note: one fixed entropy is used. The tests do not vary the key.
+
+## ardia-sync-core: sealed passwords (SyncKeys::seal_password / open_password)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| A password round-trips for its origin and username (empty, long and non-ASCII included) | packages/core-rs/crates/ardia-sync-core/src/keys.rs `seal_password`, `open_password` | unit over 4 inputs | tests/invariants_password.rs `a_password_round_trips_for_its_origin_and_username` |
+| A different origin or username is refused with Authentication | src/keys.rs `password_associated_data`, `open_password` | unit + mutation-checked (dropping the username from the associated data fails 1 test) | `a_different_origin_or_username_is_refused` |
+| Sealing the same password for the same site is deterministic; a different password seals differently | src/keys.rs `seal_password` (synthetic nonce) | unit | `sealing_the_same_password_for_the_same_site_is_deterministic` |
+
+Note: determinism is a property of the chosen design (synthetic nonce), so an equal ciphertext for equal inputs is intended here and is not a leak in this scheme.
