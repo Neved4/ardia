@@ -476,6 +476,7 @@ version = "0.3.0"
 dependencies = [
  "libc",
  "parking_lot",
+ "proptest",
  "regex",
  "serde",
  "serde_json",
