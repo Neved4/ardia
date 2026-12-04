@@ -91,7 +91,7 @@ const FIELD = { marginHorizontal: space.ml, marginBottom: space.ml } as const;
 
 let cached: { query: string; unshown: ReadonlySet<string>; keywords: string; results: SettingsHit[] } = { query: "", unshown: new Set(), keywords: "", results: [] };
 
-export function settingsResults(query: string, unshown: ReadonlySet<string>): SettingsHit[] {
+function settingsResults(query: string, unshown: ReadonlySet<string>): SettingsHit[] {
   const extra = officialKeywords(currentPlugins());
   const keywords = JSON.stringify(extra);
   if (cached.query !== query || cached.unshown !== unshown || cached.keywords !== keywords) {
@@ -242,7 +242,7 @@ function CommandKeyRow({ hit, selected, rank }: { hit: CommandKeyHit; selected: 
   );
 }
 
-export function CommandKeyLine({ title, keys, color }: { title: string; keys: string; color: string }) {
+function CommandKeyLine({ title, keys, color }: { title: string; keys: string; color: string }) {
   return (
     <View style={KEY_LINE}>
       <Text lines={1} color={color} style={KEY_LINE_TITLE}>

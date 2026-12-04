@@ -109,27 +109,6 @@ export function FilterLists({ blocker, refresh }: { blocker: ContentBlockerState
   );
 }
 
-export function FilterListsSheet() {
-  const [blocker, refresh] = useContentBlocker();
-  return (
-    <Sheet size="l" onClose={closeSettingsSheet}>
-      <DialogTitle subtitle={setting("general.filterLists").description}>Advanced Ad Block Settings</DialogTitle>
-      <ScrollView style={LISTS}>
-        <FilterLists blocker={blocker} refresh={refresh} />
-      </ScrollView>
-      <DialogActions
-        note={
-          <Text size="caption" tone="textTertiary">
-            {blockerVersionNote(blocker)}
-          </Text>
-        }
-      >
-        <Button title="Done" kind="primary" onPress={closeSettingsSheet} />
-      </DialogActions>
-    </Sheet>
-  );
-}
-
 function CustomLists({ blocker, refresh }: { blocker: ContentBlockerState | null; refresh: () => void }) {
   const [typed, setTyped] = useState("");
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);

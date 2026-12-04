@@ -1,7 +1,7 @@
 import { ink, radius } from "../../ui/tokens";
 
 export const SYNC_CODE_SIZE = 176;
-export const SYNC_CODE_QUIET = 16;
+const SYNC_CODE_QUIET = 16;
 
 const FRAME_SIZE = SYNC_CODE_SIZE + SYNC_CODE_QUIET * 2;
 

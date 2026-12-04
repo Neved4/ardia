@@ -7,7 +7,7 @@ import { Row } from "../Form";
 
 type StoredPlugin = { title: string; installed: boolean } | null;
 
-export function managerPopUp(plugins: readonly ManagerPlugin[], stored: PasswordManagerChoice | undefined, effective: PasswordManagerChoice, storedPlugin: StoredPlugin): { value: PasswordManagerChoice; options: Option<PasswordManagerChoice>[] } {
+function managerPopUp(plugins: readonly ManagerPlugin[], stored: PasswordManagerChoice | undefined, effective: PasswordManagerChoice, storedPlugin: StoredPlugin): { value: PasswordManagerChoice; options: Option<PasswordManagerChoice>[] } {
   const offPlugin = stored !== undefined && stored !== effective && choicePlugin(stored) !== null ? stored : null;
   return {
     value: offPlugin ?? effective,
@@ -33,7 +33,7 @@ function useStoredPlugin(stored: PasswordManagerChoice | undefined): StoredPlugi
   return name && title ? { title, installed } : null;
 }
 
-export function unavailableNote(stored: PasswordManagerChoice | undefined, effective: PasswordManagerChoice, storedPlugin: StoredPlugin): string | null {
+function unavailableNote(stored: PasswordManagerChoice | undefined, effective: PasswordManagerChoice, storedPlugin: StoredPlugin): string | null {
   if (!stored || !choicePlugin(stored) || stored === effective || !storedPlugin) return null;
   if (!storedPlugin.installed) return `${storedPlugin.title} isn't installed, so this profile uses Ardia. Pick another password manager, or install it again.`;
   return `${storedPlugin.title} is off, so this profile uses Ardia until you turn it back on in Plugins or pick another password manager.`;

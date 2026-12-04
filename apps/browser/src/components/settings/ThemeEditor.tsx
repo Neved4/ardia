@@ -50,7 +50,7 @@ function useLiveTheme(profileId: string, theme: ProfileTheme | null | undefined,
   return { theme: dragging ? draft.theme : (theme ?? null), dragging, change, cancel: () => gesture.current!.cancel(), begin: () => gesture.current!.begin(target) };
 }
 
-export function useThemeDraft(profileId: string, apply: (theme: ProfileTheme | null, final: boolean) => void) {
+function useThemeDraft(profileId: string, apply: (theme: ProfileTheme | null, final: boolean) => void) {
   const profile = useProfile(profileId, (p) => p);
   const color = profile?.color ?? "plum";
   const live = useLiveTheme(profileId, profile?.theme, `${profileId}:${color}`, () => `${profileId}:${showingPreset(profileId)}`, apply);
@@ -253,7 +253,7 @@ function ThemeStops({ theme, onChange, onReset, resetLabel, onBegin, start }: { 
   );
 }
 
-export function ThemeEditor({
+function ThemeEditor({
   theme,
   full,
   onChange,

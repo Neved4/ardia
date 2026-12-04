@@ -62,7 +62,7 @@ function fold(raw: string): Folded {
 
 const normalize = (text: string) => fold(text).text;
 
-export function editDistance(a: string, b: string, limit: number): number {
+function editDistance(a: string, b: string, limit: number): number {
   if (Math.abs(a.length - b.length) > limit) return limit + 1;
   let prev2: number[] = [];
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);

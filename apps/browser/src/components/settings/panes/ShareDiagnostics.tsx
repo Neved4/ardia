@@ -160,25 +160,6 @@ function WhatsSentGroups() {
   );
 }
 
-export function WhatsSentSheet() {
-  useEffect(() => void refreshLegacyInstalls(), []);
-  return (
-    <Sheet size="l" onClose={closeSettingsSheet}>
-      <DialogTitle subtitle={`Only while “${SHARING_COPY.toggle}” is on, except what’s under “Even with sharing off”, “${SHARING_COPY.keptOnThisMac}” and “${PLUGIN_SENT_COPY.addedTitle}”.`}>{SHARING_COPY.whatsSent}</DialogTitle>
-      <WhatsSentGroups />
-      <DialogActions
-        note={
-          <Text size="caption" tone="textTertiary" style={FOOTNOTE()}>
-            {SHARING_COPY.footnote}
-          </Text>
-        }
-      >
-        <Button title="Done" kind="primary" onPress={closeSettingsSheet} />
-      </DialogActions>
-    </Sheet>
-  );
-}
-
 const SENT_GROUP = { marginTop: space.l } as const;
 const SENT_TITLE = { marginBottom: space.s, paddingHorizontal: space.xxs } as const;
 const ITEM = perLook(() => ({ lineHeight: proseLineHeight.small }) as const);

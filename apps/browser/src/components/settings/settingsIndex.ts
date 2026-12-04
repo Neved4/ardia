@@ -38,7 +38,7 @@ export type SettingEntry = Searchable & { id: SettingId; pane: SettingsPane; sec
 
 export const paneTitle = (pane: SettingsPane) => PANE_LOOKS[pane].title;
 
-export const SETTINGS: SettingEntry[] = SETTINGS_PANES.flatMap((pane) =>
+const SETTINGS: SettingEntry[] = SETTINGS_PANES.flatMap((pane) =>
   SECTIONS[pane].flatMap(({ section, rows }) =>
     Object.entries(rows).map(([key, row]) => ({
       ...row,
