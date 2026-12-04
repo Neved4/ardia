@@ -225,3 +225,40 @@ Findings from the attempt, for the record:
 - Probe output showed hypotheses 0 and 1 scoring 1 and hypothesis 2 scoring 0 with the corrected extractor in the earlier probe; the final restore still matched the native value.
 
 Conclusion: the cut-point search is not verified by source-level tests in this session. Verifying it needs a case whose outcome depends on the chosen cut and not on the native write, which is not yet built.
+
+## packages/phone (look budget rules, lookBudgetRules.ts)
+
+`lookBudgetRules.ts` holds the pure rules behind the phone's look budget: judging a frame sample, degrading the look after two over-budget measurements, retrying a probe, and reading stored state. It has no imports, so it runs under `node --test` with no native module. The wrapper `lookBudget.ts` (native module, React hook, lab logging) is not covered. Tests: `packages/phone/src/lookBudgetRules.invariants.test.ts` (23 tests, `npm test` in packages/phone).
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| A conclusive sample has at least 20 frames, or at least 3 frames and is over budget | src/lookBudgetRules.ts `judge` | seeded (500 samples) | "a conclusive over-budget judgement is never counted without the conclusive frame count it needs" |
+| A sample is over budget exactly when it is conclusive and busy above 1/3, or cannot keep up | `judge` | seeded (500 samples) | "a judgement is over budget exactly when it is conclusive and busy above the limit or cannot keep up" |
+| Over budget implies conclusive; conclusive implies no foreign frames and no dropped reports | `judge` | seeded (500) + mutation-checked (dropping the foreign-frame check fails 2 tests) | "over-budget implies conclusive, and conclusive implies no foreign frames and no dropped reports" |
+| Adding work to every frame never turns an over-budget sample into an in-budget one | `judge` | seeded (500) | "adding work to every frame never turns an over-budget judgement into an in-budget one" |
+| Missed share is in [0, 1]; stretched frames never exceed frames judged | `judge` | seeded (500) | "the missed share stays in [0, 1]..." |
+| An inconclusive judgement returns the state unchanged | `record` | unit over 5 start states x 3 inconclusive judgements | "an inconclusive judgement leaves the state exactly as it was" |
+| A conclusive in-budget judgement records a pass from any state, with apply full | `record` | unit over 5 start states | "a conclusive within-budget judgement records a pass from any state, with apply full" |
+| One over-budget measurement from a fresh state only arms the second check | `record` | unit + mutation-checked (degrading on the first over sample fails 2 tests) | "one over-budget measurement from a fresh state only arms the second check" |
+| Two over-budget measurements in a row degrade the look; an in-budget one between them prevents it | `record` | unit | "two over-budget measurements in a row degrade..." and "an in-budget measurement between two over-budget ones prevents degrading" |
+| Along any sequence of records and refreshes: degraded implies fail; pass implies full; state tracks the version | `record`, `refresh` | seeded (300 trajectories x 60 steps); not mutation-checked on its own | "along any sequence of measurements and refreshes..." |
+| A version change re-arms a pass and restores a degraded look to full | `refresh` | unit | "a version change re-arms a passing look..." |
+| For an unchanged version, refresh changes nothing until a degraded look has waited out retryAfterMs | `refresh` | unit + mutation-checked (ignoring the interval fails 1 test) | "for an unchanged version, refresh changes nothing until..." |
+| Refresh of no stored state gives the initial state for the version | `refresh` | unit | "refresh of no stored state starts from the initial state" |
+| Mode is "neither" whenever the look is degraded; otherwise blur and motion follow the system flags exactly | `mode` | exhaustive (2 x 2 flags x 2 build states) + mutation-checked (ignoring the degraded motion case fails 1 test) | "mode is degraded whatever the system asks for..." |
+| Stored state reads back to the state it was written from | `parseState` | seeded (100 trajectories x 20 steps) | "stored state reads back to the same state it was written from" |
+| Stored state with a bad apply, verdict or version type, or invalid JSON, is refused without throwing | `parseState` | unit (11 inputs) | "stored state with an unknown apply, verdict or version type..." |
+| Unknown stored fields are dropped | `parseState` | unit | "stored state drops fields it does not know..." |
+| The probe arms a measurement only while idle and wanted; re-arming cancels the earlier timer | `createBudgetProbe` `update` | deterministic harness + mutation-checked (not cancelling the timer fails 1 test) | "a measurement is armed only while idle and wanted..." |
+| At most one sample is in flight; re-arming cancels it and its late result is discarded | `createBudgetProbe` | deterministic harness | "at most one sample is in flight..." |
+| A clean sample is recorded once and no later measurement is armed | `createBudgetProbe` | deterministic harness | "a clean sample is recorded once..." |
+| A sample with foreign frames is retried after 1 s of quiet, at most triesPerShow (4) times | `createBudgetProbe` | deterministic harness + mutation-checked (one extra try fails 1 test) | "a sample with foreign frames is retried after a quiet second..." |
+| A null sample records nothing and arms no retry | `createBudgetProbe` | deterministic harness | "a null sample records nothing and arms no retry" |
+
+Not covered: `lookBudget.ts` (the native `ArdiaPhoneLook` module, the stored-state write path, the React hook and the lab log text). The frame samples come from the native sampler, which cannot run on this Linux host, so the rules are tested with synthetic samples only.
+
+Observed, not tested: `refresh` measures the 30-day retry with `Date.now()`. Setting the wall clock back delays the retry by the same amount. The effect is that a degraded look stays degraded longer; it does not make the look wrong.
+
+Observed, not tested: from a passing state, one over-budget sample sets `pendingOver`, so a second over-budget sample then degrades. The probe never runs while the verdict is pass, so the app does not reach this through its own flow; only direct calls to `record` do.
+
+Typecheck: `packages/phone` `tsc --noEmit -p .` reports no errors in these files. Two errors remain in `completingField.tsx` and `materialSearchBar.tsx` (react-native's `TextInputInstance` type), which this work does not touch. The test file needs `/// <reference types="node" />` because the base tsconfig sets `"types": []`.
