@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "typecheck": "tsrs -p .",
-    "test": "node --experimental-strip-types --no-warnings --test src/state/telemetry/countFor.test.mjs"
+    "test": "node --experimental-strip-types --no-warnings --test src/state/telemetry/countFor.test.mjs src/state/history/historyChanges.test.mjs"
   },
   "dependencies": {
     "@ardia/core": "workspace:*",
