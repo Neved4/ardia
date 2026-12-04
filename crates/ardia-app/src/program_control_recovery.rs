@@ -227,6 +227,134 @@ fn an_engine_without_a_control_server_leaves_control_on() {
 }
 
 #[test]
+#[cfg(unix)]
+fn approving_a_control_plugin_after_a_self_stop_turns_control_on_as_the_persons_choice() {
+    let _scope = crate::control_scope::ControlScope::isolated();
+    let dir = tempfile::tempdir().expect("data");
+    write_plugin(dir.path(), "ctl", ASKS_CONTROL);
+    let run = launch(dir.path(), true, |app| {
+        person(app, true);
+        app_off(app);
+    });
+    assert!(!run.control_on());
+    assert!(!run.app.user_turned_control_off());
+    run.counts();
+    run.approve("ctl");
+    assert!(run.control_on());
+    assert!(
+        !run.inferred(),
+        "approving the plugin is the person's own On"
+    );
+    let counts = run.counts();
+    assert_eq!(count(&counts, "cli_control_restore_tries_approval"), 1);
+    assert_eq!(count(&counts, "cli_control_restored"), 0);
+    run.engine_says("on", None);
+    assert_eq!(
+        count(&run.counts(), "cli_control_restored"),
+        1,
+        "the server coming back after the try is counted"
+    );
+}
+
+#[test]
+#[cfg(unix)]
+fn approving_a_control_plugin_leaves_an_off_the_person_chose_alone() {
+    let _scope = crate::control_scope::ControlScope::isolated();
+    let dir = tempfile::tempdir().expect("data");
+    write_plugin(dir.path(), "ctl", ASKS_CONTROL);
+    let run = launch(dir.path(), true, |app| person(app, false));
+    assert!(run.app.user_turned_control_off());
+    run.counts();
+    run.approve("ctl");
+    assert!(!run.control_on());
+    assert_eq!(
+        count(&run.counts(), "cli_control_restore_tries_approval"),
+        0
+    );
+}
+
+#[test]
+#[cfg(unix)]
+fn a_launch_after_a_self_stop_asks_for_control_again_once() {
+    let _scope = crate::control_scope::ControlScope::isolated();
+    let dir = tempfile::tempdir().expect("data");
+    approved_session(dir.path());
+    let run = launch(dir.path(), true, app_off);
+    assert!(run.control_on(), "the relaunch asks the engine again");
+    assert!(
+        run.inferred(),
+        "the app turned it back on, the person didn't"
+    );
+    let counts = run.counts();
+    assert_eq!(
+        [
+            count(&counts, "cli_control_restore_tries_launch"),
+            count(&counts, "cli_control_restore_tries_approval"),
+            count(&counts, "cli_control_restored"),
+        ],
+        [1, 0, 0],
+        "a try, and no claim yet that the engine came back"
+    );
+    run.engine_says("on", None);
+    assert_eq!(count(&run.counts(), "cli_control_restored"), 1);
+    run.engine_says("off", Some(DEADLINE));
+    assert!(!run.control_on());
+    assert!(run.inferred());
+    run.rescan();
+    assert!(
+        !run.control_on(),
+        "one retry per launch, so a failing start can't loop"
+    );
+}
+
+#[test]
+#[cfg(unix)]
+fn a_launch_leaves_an_off_the_person_chose_alone() {
+    let _scope = crate::control_scope::ControlScope::isolated();
+    let dir = tempfile::tempdir().expect("data");
+    approved_session(dir.path());
+    let run = launch(dir.path(), true, |app| person(app, false));
+    assert!(run.app.user_turned_control_off());
+    assert!(!run.control_on());
+    assert_eq!(count(&run.counts(), "cli_control_restore_tries_launch"), 0);
+}
+
+#[test]
+#[cfg(unix)]
+fn the_launch_retry_waits_until_a_plugin_that_asks_for_control_is_active() {
+    let _scope = crate::control_scope::ControlScope::isolated();
+    let dir = tempfile::tempdir().expect("data");
+    approved_session(dir.path());
+    let ctl = dir.path().join("config/plugins/ctl");
+    let parked = dir.path().join("parked-ctl");
+    std::fs::rename(&ctl, &parked).expect("park the plugin");
+    write_plugin(dir.path(), "notes", ASKS_NOTHING);
+    let run = launch(dir.path(), true, app_off);
+    assert!(
+        !run.control_on(),
+        "nothing active asks for control on the first pass"
+    );
+    run.counts();
+    let service = run.app.plugin_service().expect("plugins");
+    ardia_telemetry::counts::counting_under(None, || service.rescan());
+    std::fs::rename(&parked, &ctl).expect("bring the plugin back");
+    run.rescan();
+    assert!(
+        run.control_on(),
+        "control comes back once the plugin is active"
+    );
+    let mut tries = 0;
+    for _ in 0..50 {
+        tries += count(&run.counts(), "cli_control_restore_tries_launch");
+        if tries > 0 {
+            break;
+        }
+        run.pump();
+    }
+    assert_eq!(tries, 1, "the launch retry is counted once control is back");
+}
+
+#[test]
 fn an_app_write_keeps_the_persons_choice_apart() {
     let _scope = crate::control_scope::ControlScope::isolated();
     let dir = tempfile::tempdir().expect("data");
