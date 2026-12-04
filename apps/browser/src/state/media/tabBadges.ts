@@ -26,7 +26,7 @@ const watchTabBadges: KeyedWatch = (tabId, listener) => {
   return () => stops.forEach((stop) => stop());
 };
 
-export const tabHasBadges = (tabId: string): boolean =>
+const tabHasBadges = (tabId: string): boolean =>
   !!usePages.getState().pages[tabId]?.mediaAccess || !!useMedia.getState().sharedTabs[tabId] || !!peekOpenedFrom(useBrowser.getState(), tabId);
 
 export const useTabHasBadges = (tabId: string): boolean => useKeyed(watchTabBadges, tabId, () => tabHasBadges(tabId));

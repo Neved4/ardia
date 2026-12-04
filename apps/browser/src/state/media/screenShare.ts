@@ -49,7 +49,7 @@ function refreshSharedTabs() {
   useMedia.setState({ sharedTabs: next });
 }
 
-export function noteTabShare(capturerTabId: string, capturedTabId: string, origin: string) {
+function noteTabShare(capturerTabId: string, capturedTabId: string, origin: string) {
   useMedia.setState((m) => ({ tabShares: { ...m.tabShares, [capturerTabId]: { capturedTabId, origin, dismissed: {} } } }));
 }
 

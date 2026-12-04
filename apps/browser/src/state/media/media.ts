@@ -111,7 +111,7 @@ export function positionOf(session: Pick<Session, "playbackState" | "position" |
 
 const LOOP_RESTART_MIN_SECONDS = 1;
 
-export const isLoopRestart = (before: NowPlaying | undefined, after: NowPlaying) =>
+const isLoopRestart = (before: NowPlaying | undefined, after: NowPlaying) =>
   !!before && !!after.loop && before.playbackState === "playing" && after.position + LOOP_RESTART_MIN_SECONDS < before.position + ((after.timestamp - before.timestamp) / 1000) * (before.playbackRate || 1);
 
 export function useTicker(active: boolean, ms = 500) {
@@ -174,7 +174,7 @@ function wakeToPlay(tabId: string) {
   void handle.reload().catch(finish);
 }
 
-export function resumeCommands(before: Session | undefined, after: NowPlaying | null): [MediaCommand, number?][] {
+function resumeCommands(before: Session | undefined, after: NowPlaying | null): [MediaCommand, number?][] {
   if (after?.playbackState === "playing") return [];
   const at = before ? positionOf(before) : 0;
   const sameMedia = !after || (!!before?.title && before.title === after.title);
@@ -216,7 +216,7 @@ function isTabShown(s: BrowserState, tabId: string, profileId?: string): boolean
   return active === tabId || peekTabId(s, windowId) === tabId || !!splitTabIdsOf(splitOf(s, active))?.includes(tabId);
 }
 
-export function hasPlayer(m: Pick<Store, "sessions" | "dismissed">, tabId: string): boolean {
+function hasPlayer(m: Pick<Store, "sessions" | "dismissed">, tabId: string): boolean {
   const session = m.sessions[tabId];
   return !!session && session.controllable && !m.dismissed[tabId] && !!session.playedAt && session.playbackState !== "none";
 }
@@ -250,7 +250,7 @@ useMedia.subscribe((m, prev) => {
   if (m.sessions !== prev.sessions) noteLeftPaused();
 });
 
-export function playerTabFor(m: Pick<Store, "sessions" | "dismissed">, tabIds: string[], current?: string): string | undefined {
+function playerTabFor(m: Pick<Store, "sessions" | "dismissed">, tabIds: string[], current?: string): string | undefined {
   const eligible = (id: string) => hasPlayer(m, id);
   if (current && tabIds.includes(current) && eligible(current)) return current;
   let best: Session | undefined;
@@ -343,7 +343,7 @@ export const dismissPlayer = (tabId: string) => useMedia.setState((m) => ({ dism
 
 const NO_HIDDEN: string[] = [];
 
-export function hiddenPlayerTabs(s: BrowserState, windowId: string, profileId: string, sessions: string[]): string[] {
+function hiddenPlayerTabs(s: BrowserState, windowId: string, profileId: string, sessions: string[]): string[] {
   const w = s.windows[windowId];
   if (!sessions.length || !w) return NO_HIDDEN;
   const across = s.settings.playingNowAcrossProfiles;
@@ -358,7 +358,7 @@ export const sidebarPlayerCandidates = (m: Pick<Store, "leftPaused">, hidden: st
 
 export const pinnedWithMediaControls = (s: BrowserState, tabId: string | undefined) => !!tabId && !!s.tabs[tabId]?.pin && s.settings.sidebarMediaControls;
 
-export function usePinnedWithMediaControls(tabId: string | undefined): boolean {
+function usePinnedWithMediaControls(tabId: string | undefined): boolean {
   const read = () => pinnedWithMediaControls(useBrowser.getState(), tabId);
   const byTab = useKeyed(watchTabRecord, tabId, read);
   const bySetting = useKeyed(watchSettings, tabId == null ? null : ALL, read);
