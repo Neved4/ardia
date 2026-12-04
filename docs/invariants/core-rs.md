@@ -28,3 +28,13 @@ Mutation finding: removing the explicit small-order guard in `rustcrypto.rs` doe
 | The in-place open gives the same plaintext as the one-shot open | same, `aes256gcm_open_in_place` | seeded (40 inputs) | `the_in_place_open_matches_the_one_shot_open` |
 
 Note: these are crate-level checks on the RustCrypto backend only. The BoringSSL backend (Chromium build) is not tested here.
+
+## ardia-sync-core: recovery phrase
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| entropy(phrase(e)) == e for every entropy tried | packages/core-rs/crates/ardia-sync-core/src/phrase.rs `phrase`, `entropy` | seeded (500 entropies, not all 2^256) | tests/invariants_phrase.rs `phrase_then_entropy_round_trips_for_many_entropies` |
+| A phrase with the wrong word count is refused with WordCount | src/phrase.rs `entropy` | unit | `a_phrase_with_the_wrong_word_count_is_refused` |
+| Replacing any one word with a different word is refused | src/phrase.rs `entropy` (checksum) | exhaustive over all 24 positions for one phrase + mutation-checked (disabling the checksum fails 1 test) | `replacing_any_one_word_with_a_different_word_is_refused` |
+
+Note: the single-word check is for one phrase. The 8-bit checksum means a random multi-word change is caught with probability about 255/256, not always, so the "always" claim is only for single-word changes on the phrase tested.
