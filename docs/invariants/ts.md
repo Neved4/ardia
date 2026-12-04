@@ -171,3 +171,14 @@ Note: the test does not cover positionBetween's inverted-range throw directly, a
 `records.ts` holds only type declarations (DeviceTabs, SendRecord, BookmarkValue, HistoryValue). It has no runtime logic, so there is no runtime invariant to test. Its shape is covered by the typechecker. `tsc --noEmit -p packages/sync` exits 0 after this work.
 
 A typecheck run found one error in this work's own `compaction.invariants.test.ts` (reading `s` on a union). The runtime test had passed, because `node --test` strips types without checking them. The test was corrected to read a typed view of the entry. This is recorded so the typecheck result is not overstated: the runtime tests and the typecheck are separate checks.
+
+## packages/sync (extensions: ids and keys)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| A 32-letter id in a-p is a valid extension id (seeded) | packages/sync/src/extensions.ts `isValidExtensionId` | seeded (200 ids) | packages/sync/src/extensions.invariants.test.ts "a 32-letter id in a-p is valid, across many seeded ids" |
+| Ids outside the 32-letter a-p form are refused (wrong length, uppercase, digit, prefix) | src/extensions.ts `isValidExtensionId` | unit over 7 bad forms + mutation-checked (loosening the pattern to any 32 characters fails 1 test) | "ids outside the 32-letter a-p form are refused" |
+| The state key and the approval key for one id never collide | src/extensions.ts `extensionKey`, `extensionApprovalKey` | seeded (100 ids) | "the state key and the approval key for one id never collide" |
+| The keys start with their prefixes and carry the id | src/extensions.ts `extensionKey`, `extensionApprovalKey` | unit | "the keys start with their prefixes and contain the id" |
+
+Note: the reconcile logic in extensions.ts (the adapter that changes live extension state) is not covered; it depends on a host and is only partly testable here.
