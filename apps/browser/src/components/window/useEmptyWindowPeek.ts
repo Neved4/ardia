@@ -5,7 +5,7 @@ import { noteSidebarEmptyWindowPeek } from "../../state/telemetry/usage";
 
 type Peek = { live: boolean; show: () => void; hide: () => void };
 
-export function emptyWindowPeekCount() {
+function emptyWindowPeekCount() {
   let asked = false;
   return {
     ask: (wanted: boolean) => void (asked = wanted),

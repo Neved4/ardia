@@ -42,7 +42,7 @@ export const overlayBits = (on: Partial<Record<Overlay, boolean>>): number => {
   return bits;
 };
 
-export const overlayCount = (bits: number): number => {
+const overlayCount = (bits: number): number => {
   let count = 0;
   for (let rest = bits; rest; rest &= rest - 1) count++;
   return count;
@@ -50,7 +50,7 @@ export const overlayCount = (bits: number): number => {
 
 type ShownOverlays = { previous: number; atShow: number; opened: number };
 
-export function nextShownOverlays(was: ShownOverlays | null, shown: number): ShownOverlays {
+function nextShownOverlays(was: ShownOverlays | null, shown: number): ShownOverlays {
   if (!was) return { previous: shown, atShow: overlayCount(shown), opened: 0 };
   return { previous: shown, atShow: 0, opened: overlayCount(shown & ~was.previous) };
 }
@@ -76,7 +76,7 @@ const noteShownOverlays = (atShow: number, opened: number, consent: ConsentToken
   for (let i = 0; i < opened; i++) notePageOverlay("paneOverlayOpened", consent);
 };
 
-export function useShownOverlaysCount(shown: number, note: typeof noteShownOverlays = noteShownOverlays) {
+function useShownOverlaysCount(shown: number, note: typeof noteShownOverlays = noteShownOverlays) {
   const committed = useRef<ShownOverlays | null>(null);
   const consent = consentToken();
   useEffect(() => {

@@ -32,14 +32,12 @@ export const windowColors = (dark: boolean): WindowColors => (dark ? DARK : LIGH
 
 export const SWIPE_CONFIRMED_WASH = "rgba(255,255,255,0.4)";
 
-export const DEV_ERROR = {
+const DEV_ERROR = {
   background: "#1b1416",
   text: "#ff8a8a",
   get fontSize() { return font.body.fontSize; },
   get fontFamily() { return monoFace().fontFamily; },
 } as const;
-
-export const NATIVE_SKEW_PAD_TOP = 48;
 
 export const SHADOWS = {
   status: { color: ink.black, opacity: { dark: 0.3, light: 0.1 }, radius: 6, offset: [0, 2] },

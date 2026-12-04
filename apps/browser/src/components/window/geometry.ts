@@ -98,7 +98,7 @@ export function toolbarGeometry(o: GeometryOptions): ToolbarGeometry {
   return g;
 }
 
-export function toolbarLeadingCorner(geometry: ToolbarGeometry, row: { button: number; buttonRadius: number; center: number }): { button: "sidebar" | "back"; radius: number } | { button: null } {
+function toolbarLeadingCorner(geometry: ToolbarGeometry, row: { button: number; buttonRadius: number; center: number }): { button: "sidebar" | "back"; radius: number } | { button: null } {
   if (!geometry.leadingAtCardCorner) return { button: null };
   const button = geometry.sidebarButton === null ? "back" : "sidebar";
   const center = button === "sidebar" ? geometry.sidebarButton! : geometry.back;

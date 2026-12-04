@@ -6,14 +6,7 @@ import { TRAFFIC_LIGHTS_WIDTH, WINDOW_CHROME, type WindowChrome } from "../../li
 export const easeOutCubic = (u: number) => 1 - (1 - u) ** 3;
 export const easeInOutCubic = (u: number) => (u < 0.5 ? 4 * u ** 3 : 1 - (-2 * u + 2) ** 3 / 2);
 
-export function springAt(t: number, { response, damping }: SpringSpec): number {
-  if (t <= 0) return 0;
-  const omega = (2 * Math.PI) / response;
-  const wd = omega * Math.sqrt(1 - damping * damping);
-  return 1 - Math.exp(-damping * omega * t) * (Math.cos(wd * t) + ((damping * omega) / wd) * Math.sin(wd * t));
-}
-
-export function cubicBezier(x1: number, y1: number, x2: number, y2: number): (u: number) => number {
+function cubicBezier(x1: number, y1: number, x2: number, y2: number): (u: number) => number {
   const at = (a: number, b: number, s: number) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
   return (u) => {
     if (u <= 0) return 0;
@@ -31,17 +24,17 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number): (u:
 
 const slideCurve = cubicBezier(...DOCK_SLIDE_CURVE);
 
-export const slideAt = (seconds: number) => slideCurve((seconds * 1000) / DOCK_SLIDE.duration);
+const slideAt = (seconds: number) => slideCurve((seconds * 1000) / DOCK_SLIDE.duration);
 
 export const sidebarCardGap = (inset: number) => Math.max(0, inset - layout.sidebarInset);
 
 export const dockedCardInset = (sidebarWidth: number, inset: number) => sidebarWidth + sidebarCardGap(inset);
 
-export const cardInsetAt = (dock: number, sidebarWidth: number, inset: number) => inset + (dockedCardInset(sidebarWidth, inset) - inset) * dock;
+const cardInsetAt = (dock: number, sidebarWidth: number, inset: number) => inset + (dockedCardInset(sidebarWidth, inset) - inset) * dock;
 
 const FULL_SCREEN_TOGGLE_X = 29;
 
-export const headerToggleXFor = (chrome: WindowChrome): number => (chrome.leadingWidth ? 70.75 + 27 + chrome.leadingWidth - TRAFFIC_LIGHTS_WIDTH : FULL_SCREEN_TOGGLE_X);
+const headerToggleXFor = (chrome: WindowChrome): number => (chrome.leadingWidth ? 70.75 + 27 + chrome.leadingWidth - TRAFFIC_LIGHTS_WIDTH : FULL_SCREEN_TOGGLE_X);
 export const HEADER_TOOLS = {
   get toggleX() {
     return headerToggleXFor(WINDOW_CHROME);
@@ -54,8 +47,6 @@ export function headerToggleXIn({ windowFullScreen, pageFullScreen, controlsRow 
   if (windowFullScreen || (chrome.leadingButtons.length && (controlsRow || pageFullScreen))) return FULL_SCREEN_TOGGLE_X;
   return headerToggleXFor(chrome);
 }
-
-export const headerToggleRightEdge = (toggleX: number) => toggleX + HEADER_TOOLS.plate / 2;
 
 export type HeaderButton = "back" | "forward" | "reload";
 

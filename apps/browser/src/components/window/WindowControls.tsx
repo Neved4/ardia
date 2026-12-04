@@ -81,7 +81,7 @@ export const controlsShown = windowControlsDrawn() || windowButtonsChoosable;
 const pressOf = (button: WindowButton, windowId: string, onMenu: (() => void) | undefined): (() => void) =>
   button === "menu" ? (onMenu ?? (() => {})) : button === "minimize" ? () => minimizeWindow(windowId) : button === "maximize" ? () => toggleWindowMaximized(windowId) : () => closeFromWindowControls(windowId);
 
-export const useControlsShown = (): boolean => {
+const useControlsShown = (): boolean => {
   useWindowChrome();
   return windowControlsDrawn();
 };
