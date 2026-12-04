@@ -291,3 +291,7 @@ Note: the counterexample names describe the behaviour the test expects. A review
 ## packages/sync (sharedFolders.ts)
 
 `sharedFolders.ts` holds type declarations, the `SHARED_FOLDER_REFUSED` string constant, and an `requireOptionalNativeModule` handle. It has no runtime logic, so no runtime invariant is tested here. The refusal and write rules live in the native module (`ArdiaSharedFolders`), which runs only on Apple platforms. Status: not verified from TypeScript; native rules not covered.
+
+## packages/phone (pages.ts)
+
+`pages.ts` is mostly a pass-through bridge to the native `ArdiaPhonePageView` module, which cannot load on this Linux host. Its only logic outside the bridge is two fallbacks, read from source: `capabilities()` returns a not-ready value (`ready: false`, no zoom levels, no private pages) when the native call throws, and `captureOffscreen()` returns null when the native call throws or returns nothing. Status: both fallbacks are read from source only, not tested. Testing them needs the native module mocked at the `requireNativeModule` boundary, which this work has not done. The remaining functions forward calls and are not verified here.
