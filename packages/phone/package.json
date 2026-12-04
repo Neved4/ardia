@@ -6,7 +6,8 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "scripts": {
-    "typecheck": "tsrs -p ."
+    "typecheck": "tsrs -p .",
+    "test": "node --test \"src/**/*.test.ts\""
   },
   "peerDependencies": {
     "expo": "*",
