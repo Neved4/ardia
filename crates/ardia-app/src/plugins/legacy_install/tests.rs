@@ -239,7 +239,11 @@ fn a_lock_is_free_once_its_holder_drops_it_even_when_a_child_was_forked_meanwhil
     assert!(child > 0);
     drop(held);
     let again = lock(&entry, &managed);
-    assert_ne!(again.outcome, Adoption::Busy, "the forked child kept the lock");
+    assert_ne!(
+        again.outcome,
+        Adoption::Busy,
+        "the forked child kept the lock"
+    );
     unsafe {
         libc::kill(child, libc::SIGKILL);
         libc::waitpid(child, std::ptr::null_mut(), 0);
