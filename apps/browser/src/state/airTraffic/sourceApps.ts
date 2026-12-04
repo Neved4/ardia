@@ -4,7 +4,7 @@ import { sourceAppOf, type SourceApp } from "./rules";
 
 export const LINK_SOURCES_DOC = "link-sources.json";
 const LINK_SOURCES_VERSION = 1;
-export const MAX_RECENT_APPS = 20;
+const MAX_RECENT_APPS = 20;
 const MIGRATIONS: Migrations = { 0: unchanged };
 
 const COMMON_APPS: readonly SourceApp[] = [

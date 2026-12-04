@@ -72,11 +72,6 @@ export type RuleDraft = Omit<AirTrafficRule, "id">;
 
 type RuleAdded = { id: string } | { refused: "full" | "exists" | "unsaved" };
 
-export function addAirTrafficRule(draft: RuleDraft, id = newRuleId()): string | null {
-  const added = tryAddAirTrafficRule(draft, id);
-  return "id" in added ? added.id : null;
-}
-
 export function tryAddAirTrafficRule(draft: RuleDraft, id = newRuleId()): RuleAdded {
   const rules = currentAirTraffic().rules;
   if (rules.length >= MAX_AIR_TRAFFIC_RULES) return { refused: "full" };
@@ -128,6 +123,3 @@ export function noteLinkSource(source: LinkSource) {
   write(LINK_SOURCES_DOC, recentAppsJson(recentApps));
 }
 
-export function resetAirTrafficForTests(config: AirTrafficConfig = NO_AIR_TRAFFIC, recentApps: readonly SourceApp[] = []) {
-  useAirTraffic.setState({ loaded: true, config, recentApps });
-}

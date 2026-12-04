@@ -6,7 +6,7 @@ import { parseSaved, unchanged, versionedJson, type Migrations } from "../../lib
 import { urlParts } from "../../lib/urlParts";
 
 export const AIR_TRAFFIC_DOC = "air-traffic.json";
-export const AIR_TRAFFIC_VERSION = 2;
+const AIR_TRAFFIC_VERSION = 2;
 export const MAX_AIR_TRAFFIC_RULES = 100;
 const MIGRATIONS: Migrations = { 0: unchanged, 1: unchanged };
 
@@ -109,7 +109,7 @@ function specOf(pattern: string): MatchSpec | null {
   return compiled.get(pattern)!;
 }
 
-export function linkMatches(when: LinkCondition, url: string): boolean {
+function linkMatches(when: LinkCondition, url: string): boolean {
   if (when.kind === "any") return true;
   if (when.kind === "contains" || when.kind === "equals") return textMatches(when.kind, when.text, url);
   if (when.kind === "pattern" && isWildcardPattern(when.pattern)) return wildcardMatches(when.pattern, url);
