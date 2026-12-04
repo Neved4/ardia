@@ -9,7 +9,7 @@ import { passwordAppPairing } from "./passwordAppPairing";
 import { pairingToastActions } from "./pairingToast";
 import { extensionProfile, useExtensions } from "./store";
 
-export const ONE_PASSWORD_EXTENSION_IDS: ReadonlySet<string> = new Set([
+const ONE_PASSWORD_EXTENSION_IDS: ReadonlySet<string> = new Set([
   "aeblfdkhhhdcdjpifhhbdiojplfjncoa",
   "khgocmkkpikpnmmkgmdnfckapcdkgfaf",
   "gejiddohjgogedgjnonbofjigllpkmbf",

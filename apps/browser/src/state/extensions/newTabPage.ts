@@ -12,7 +12,7 @@ export type NewTabChoice = { url: string | undefined; via: "address" | "override
 let listsByProfile: Lists = {};
 const waiters: { profile: string; at: number; done: () => void }[] = [];
 
-export const LIST_WAIT_MS = 3000;
+const LIST_WAIT_MS = 3000;
 const MAX_WAITERS = 32;
 const EXTENSION_ID = /^[a-p]{32}$/;
 const EXTENSION_ADDRESS = /^chrome-extension:\/\/([a-p]{32})(?:[/?#]|$)/;
@@ -31,7 +31,7 @@ export function setExtensionNewTabLists(lists: Lists, now = Date.now()) {
   }
 }
 
-export function extensionNewTabPage(ext: NewTabCandidate): string | undefined {
+function extensionNewTabPage(ext: NewTabCandidate): string | undefined {
   const path = ext.newTabPage;
   if (ext.enabled !== true || typeof ext.id !== "string" || !EXTENSION_ID.test(ext.id) || typeof path !== "string") return undefined;
   const relative = path.replace(/^\/+/, "");
@@ -43,7 +43,7 @@ export function extensionNewTabPage(ext: NewTabCandidate): string | undefined {
 
 const rankOf = (ext: NewTabCandidate) => (typeof ext.newTabRank === "number" && Number.isFinite(ext.newTabRank) ? ext.newTabRank : -1);
 
-export function chromeNewTabOverride(list: readonly NewTabCandidate[]): string | undefined {
+function chromeNewTabOverride(list: readonly NewTabCandidate[]): string | undefined {
   let best: { url: string; rank: number } | undefined;
   for (const ext of list) {
     const url = extensionNewTabPage(ext);

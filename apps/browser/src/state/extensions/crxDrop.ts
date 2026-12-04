@@ -4,7 +4,7 @@ import { extensionProfile } from "./store";
 import { showToast } from "../app/toasts";
 import { focusedWindowOf } from "../windows/ui";
 
-export function crxPath(url: string): string | null {
+function crxPath(url: string): string | null {
   const encoded = /^file:\/\/(\/[^/?#][^?#]*)$/i.exec(url)?.[1];
   if (!encoded) return null;
   try {
@@ -18,7 +18,7 @@ export function crxPath(url: string): string | null {
 const toast = (windowId: string, message: string) =>
   showToast(windowId, "Couldn't add the extension", message, { icon: "puzzlepiece.extension" });
 
-export function takesCrxDrops(windowId: string): boolean {
+function takesCrxDrops(windowId: string): boolean {
   const w = useBrowser.getState().windows[windowId];
   return !!w && w.kind !== "private";
 }

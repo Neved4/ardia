@@ -8,7 +8,7 @@ const reported = new Set<string>();
 
 const DISABLE_REASONS = ["user", "permissions", "corrupted", "developer", "unsupported", "policy", "external", "reload", "other"] as const;
 
-export const LOAD_HEALTH_DOC = "extensions-load-health.json";
+const LOAD_HEALTH_DOC = "extensions-load-health.json";
 const LOAD_HEALTH_VERSION = 2;
 
 type LastLoad = { dropped: number; enabled: number };
@@ -64,7 +64,7 @@ function rememberLoad(profile: string, load: LastLoad, consent: ConsentToken | n
   } catch {}
 }
 
-export const loadChange = (last: LastLoad | null, dropped: number) => ({
+const loadChange = (last: LastLoad | null, dropped: number) => ({
   dropped_new: last ? Math.max(0, dropped - last.dropped) : 0,
   enabled_last_launch: last ? last.enabled : -1,
 });
