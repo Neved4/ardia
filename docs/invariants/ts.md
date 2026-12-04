@@ -21,3 +21,18 @@ Verification: fixed-seed property tests run with `node --test` (not proofs). Mut
 | calculate refuses an empty or over-200-character expression | src/calculator.ts `calculate` | unit | "calculate refuses an empty or over-long expression" |
 | calculate refuses a date and a dotted version number | src/calculator.ts `calculate` | unit | "calculate refuses a date and a dotted version number" |
 | A plain sum evaluates to its exact value | src/calculator.ts `calculate`, `evaluate` | unit | "a plain sum evaluates to its exact value" |
+
+## packages/hostapi (schema invariants)
+
+Existing suite: `node --test generate.test.mjs hosts.test.mjs` in packages/hostapi, 55 tests, all passing after `pnpm install` (a missing `typescript` module had made `hosts.test.mjs` fail to load before the install). These are the repo's own tests, reused as evidence rather than rewritten.
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| Every generated file matches the schema byte for byte | packages/hostapi/generate.mjs | existing test (repo) | generate.test.mjs "every generated file matches the schema byte for byte" |
+| The manifest lists every schema call with its service and each host's binding | packages/hostapi/generate.mjs | existing test (repo) | generate.test.mjs "the manifest lists every schema call with its service and each host's binding" |
+| A call the desktop host does not route is refused, never routed by default | packages/hostapi | existing test (repo) | generate.test.mjs "a call that doesn't say whether the desktop host routes it is refused, never routed by default" |
+| An event forwarded by no host is never routed by default; each engine topic maps to one event | packages/hostapi | existing test (repo) | generate.test.mjs "a host forwards each engine topic as one event, so two events never claim the same topic" |
+| Hand-written module files are never overwritten by --write | packages/hostapi | existing test (repo) | generate.test.mjs "--write deletes or overwrites a module domain's file only when it still holds what the generator wrote" |
+| The real bootstrap keeps every deadline it had before the schema owned them | packages/hostapi | existing test (repo) | generate.test.mjs "the real bootstrap keeps every deadline it had before the schema owned them" |
+
+These rows are existing repo tests, not new proofs. I have not run mutation checks on them.
