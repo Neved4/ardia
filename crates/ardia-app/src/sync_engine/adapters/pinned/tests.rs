@@ -1321,3 +1321,34 @@ fn cleaning_up_a_tab_shared_across_windows_sends_no_close_for_its_other_copy() {
         "no copy of a cleaned-up tab goes out as a close"
     );
 }
+
+#[test]
+fn a_pin_from_another_mac_with_a_non_web_address_never_takes_that_address() {
+    for address in ["javascript:alert(1)", "file:///etc/hosts", "chrome://settings"] {
+        let folder = Folder::default();
+        let mut data = base_state("wA", "https://a-home.example/");
+        pin_tab(&mut data, "wA", "pin-remote", address, Some(TabPin::Row));
+        let mut a = Device::new("devA", data);
+        let mut b = Device::new("devB", base_state("wB", "https://b-home.example/"));
+        for _ in 0..3 {
+            a.sync(&folder);
+            b.sync(&folder);
+        }
+        let key = a.pins_by_key().keys().next().unwrap().clone();
+        for t in b.state().tabs.values() {
+            assert!(
+                !t.url.starts_with(address) && t.pinned_url.as_deref() != Some(address),
+                "{address} loaded on the receiving Mac"
+            );
+        }
+        assert!(b.pins_by_key().contains_key(&key), "{address} pin kept here");
+        a.sync(&folder);
+        b.sync(&folder);
+        a.sync(&folder);
+        assert_eq!(
+            a.pins_by_key()[&key].pinned_url.as_deref(),
+            Some(address),
+            "{address} pin still on the device that made it"
+        );
+    }
+}

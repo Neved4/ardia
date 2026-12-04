@@ -42,10 +42,19 @@ fn text(v: &Value, key: &str) -> Option<String> {
     v.get(key).and_then(Value::as_str).map(str::to_owned)
 }
 
+fn web_address(u: String) -> String {
+    let lower = u.get(..8).unwrap_or(&u).to_ascii_lowercase();
+    if lower.starts_with("http://") || lower.starts_with("https://") {
+        u
+    } else {
+        String::new()
+    }
+}
+
 fn pin_value(v: &Value) -> PinValue {
     PinValue {
         g: text(v, "g"),
-        u: text(v, "u").unwrap_or_default(),
+        u: web_address(text(v, "u").unwrap_or_default()),
         t: text(v, "t"),
         i: text(v, "i"),
         ti: text(v, "ti").unwrap_or_default(),
