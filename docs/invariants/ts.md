@@ -204,3 +204,11 @@ Note: hand-picked malformed cases, one per rule. Not an exhaustive fuzz of the f
 | Recovery with no journalled batches returns the extraction unchanged and leaves the base store alone | packages/sync/src/applyRecovery.ts `recoverBatches` | seeded (100 base stores) + mutation-checked (rewriting the base store on the empty-journal path fails 1 test) | packages/sync/src/applyRecovery.invariants.test.ts "recovery with no journalled batches returns the extraction and changes nothing" |
 
 Not covered: the cut-point search (`tryHypothesis`, `valueAt`, `chainsOf`) and the journal-driven restore. Those need a crafted journal and a live extraction to test meaningfully, and this check does not exercise them. Crash recovery is therefore only partly verified here.
+
+## packages/sync (crash recovery, cut-point search)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| For a two-batch journal where only the first step landed, recovery restores the value that matches it ("b"), not the first or last | packages/sync/src/applyRecovery.ts `recoverBatches` | end-to-end outcome on one crafted journal (passes). NOT mutation-checked: restricting the search to hypothesis 0 still passes, because the native value is written directly on that path too. So this does not prove the search runs. | packages/sync/src/applyRecovery.cutpoint.invariants.test.ts "the cut-point search restores the value that matches the landed step, not the first or last" |
+
+Gap, stated plainly: a test that only checks the final value cannot tell a real cut-point search from a path that writes the native value directly. A discriminating case is needed, where the first hypothesis and the correct one give different restores, and the test must fail when the search is disabled. That case is not yet built, so the cut-point search is not verified.
