@@ -61,3 +61,12 @@ Note: one fixed entropy is used. The tests do not vary the key.
 | Sealing the same password for the same site is deterministic; a different password seals differently | src/keys.rs `seal_password` (synthetic nonce) | unit | `sealing_the_same_password_for_the_same_site_is_deterministic` |
 
 Note: determinism is a property of the chosen design (synthetic nonce), so an equal ciphertext for equal inputs is intended here and is not a leak in this scheme.
+
+## ardia-sync-core: base32 tags and vault file names
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| base32 output has length ceil(bits/5) and uses only the 32-letter alphabet, for lengths 0..=64 | packages/core-rs/crates/ardia-sync-core/src/base32.rs `base32_encode` | exhaustive over lengths 0..=64 (seeded bytes) | tests/invariants_names.rs `base32_output_has_the_expected_length_and_alphabet` |
+| A 16-byte tag encodes to TAG_LENGTH and is accepted by is_tag | src/base32.rs `base32_encode`, `is_tag` | seeded (200 inputs) | `a_16_byte_tag_encodes_to_the_fixed_tag_length_and_is_a_tag` |
+| A generated file name classifies back to its id | src/vault.rs `file_name`, `classify` | unit | `a_generated_file_name_classifies_back_to_its_id` |
+| A name that is not a tag is never classified as a file | src/vault.rs `classify` | unit + mutation-checked (accepting any .nns name fails 1 test) | `names_that_are_not_tags_are_never_files` |
