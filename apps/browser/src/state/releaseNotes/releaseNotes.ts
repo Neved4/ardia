@@ -62,23 +62,6 @@ type State = {
 
 const useReleaseNotes = create<State>()(() => ({ pending: null, page: null }));
 
-export function trackAppVersion(): boolean {
-  const version = systemInfo().appVersion;
-  if (!version) return false;
-  const saved = readSaved();
-  const updated = saved ? saved.lastVersion !== version : hasSavedSession();
-  let pending = saved?.pending ?? null;
-  if (__DEV__) {
-    if (devTestValue("whatsNew") === "1") pending = { version, since: Date.now() };
-  } else if (updated) {
-    pending = notesFor(version) ? { version, since: Date.now() } : null;
-  }
-  if (pending && Date.now() - pending.since > POSTCARD_SECONDS * 1000) pending = null;
-  save({ lastVersion: version, pending });
-  useReleaseNotes.setState({ pending });
-  return updated;
-}
-
 export function usePendingReleaseNotes(): ReleaseNotes | null {
   const version = useReleaseNotes((s) => s.pending?.version);
   return version ? notesFor(version) : null;

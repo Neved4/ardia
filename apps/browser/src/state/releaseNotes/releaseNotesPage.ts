@@ -12,8 +12,3 @@ export function openReleaseNotesPage(windowId?: string | null) {
   if (url) openUrls([url], windowId);
 }
 
-export function openReleaseNotesAfterUpdate() {
-  const info = systemInfo();
-  if (!info.forceReleaseNotes && (__DEV__ || info.isolatedInstance !== false)) return;
-  openReleaseNotesPage();
-}
