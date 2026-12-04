@@ -287,3 +287,7 @@ Typecheck: `packages/phone` `tsc --noEmit -p .` reports no errors in these files
 Run: `npm test` in packages/phone runs 37 tests, 35 pass, 2 skipped (the gated counterexamples). With `ARDIA_COUNTEREXAMPLES=1` both counterexamples fail as shown above.
 
 Note: the counterexample names describe the behaviour the test expects. A reviewer who wants a fix must decide the intended semantics first; this work reports the failures only.
+
+## packages/sync (sharedFolders.ts)
+
+`sharedFolders.ts` holds type declarations, the `SHARED_FOLDER_REFUSED` string constant, and an `requireOptionalNativeModule` handle. It has no runtime logic, so no runtime invariant is tested here. The refusal and write rules live in the native module (`ArdiaSharedFolders`), which runs only on Apple platforms. Status: not verified from TypeScript; native rules not covered.
