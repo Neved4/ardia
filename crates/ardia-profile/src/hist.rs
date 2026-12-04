@@ -292,4 +292,18 @@ mod tests {
     fn a_histogram_is_small() {
         assert!(std::mem::size_of::<Histogram>() <= 600);
     }
+    #[test]
+    fn every_value_below_two_pow_twenty_lies_in_the_bucket_that_names_it() {
+        let mut last = 0;
+        for us in 0..(1u64 << 20) {
+            let index = bucket_of(us);
+            assert!(index >= last, "bucket_of falls at {us}");
+            last = index;
+            let (low, high) = bucket_range(index);
+            assert!(
+                low <= us && us < high,
+                "{us} is outside bucket {index}: {low}..{high}"
+            );
+        }
+    }
 }

@@ -198,4 +198,15 @@ mod tests {
         }
         assert_eq!(field_name("window.open.main"), "window_open_main");
     }
+    #[test]
+    fn telemetry_field_names_stay_unique_after_dots_become_underscores() {
+        let mut seen = std::collections::HashSet::new();
+        for span in Span::ALL {
+            assert!(
+                seen.insert(field_name(span.name())),
+                "{} collides",
+                span.name()
+            );
+        }
+    }
 }
