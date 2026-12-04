@@ -295,6 +295,7 @@ WatchStart StartWatch(const std::string& data_directory, const Hook& arm, const 
   WatchStart start{Signature(data_directory), false};
   if (between) between();
   if (arm) arm();
+  start.moved = Signature(data_directory) != start.signature;
   return start;
 }
 
