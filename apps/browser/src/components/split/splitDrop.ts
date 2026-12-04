@@ -7,14 +7,14 @@ export const PANE_SIDES: readonly PaneDropSide[] = [...DROP_SIDES, "center"];
 
 const EDGE_BAND = { share: 0.25, min: 48, max: 180 } as const;
 const HELD_SLACK = 16;
-export const DROP_PREVIEW_INSET = 6;
+const DROP_PREVIEW_INSET = 6;
 
-export const isVerticalSplitSide = (side: PaneDropSide): boolean => side === "top" || side === "bottom";
+const isVerticalSplitSide = (side: PaneDropSide): boolean => side === "top" || side === "bottom";
 
 const edgeBand = (length: number) => Math.min(EDGE_BAND.max, Math.max(EDGE_BAND.min, length * EDGE_BAND.share), length / 2);
 const contains = (r: Rect, x: number, y: number) => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height;
 
-export function paneSideAt(pane: Rect, px: number, py: number, sides: readonly PaneDropSide[] = DROP_SIDES, held: PaneDropSide | null = null): PaneDropSide | null {
+function paneSideAt(pane: Rect, px: number, py: number, sides: readonly PaneDropSide[] = DROP_SIDES, held: PaneDropSide | null = null): PaneDropSide | null {
   const depth: Record<SplitSide, number> = { left: px - pane.x, right: pane.x + pane.width - px, top: py - pane.y, bottom: pane.y + pane.height - py };
   let best: { side: SplitSide; reach: number } | null = null;
   for (const side of sides) {

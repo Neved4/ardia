@@ -10,7 +10,7 @@ import { dragGesture } from "../sidebar/dragGesture";
 
 const CLICK_AFTER_DRAG_MS = 300;
 
-export function usePaneDrag(tabId: string) {
+function usePaneDrag(tabId: string) {
   const view = useRef<View>(null);
   const latest = useRef(tabId);
   latest.current = tabId;
