@@ -262,3 +262,28 @@ Observed, not tested: `refresh` measures the 30-day retry with `Date.now()`. Set
 Observed, not tested: from a passing state, one over-budget sample sets `pendingOver`, so a second over-budget sample then degrades. The probe never runs while the verdict is pass, so the app does not reach this through its own flow; only direct calls to `record` do.
 
 Typecheck: `packages/phone` `tsc --noEmit -p .` reports no errors in these files. Two errors remain in `completingField.tsx` and `materialSearchBar.tsx` (react-native's `TextInputInstance` type), which this work does not touch. The test file needs `/// <reference types="node" />` because the base tsconfig sets `"types": []`.
+
+## packages/phone (system look store and normalizeState)
+
+`systemLookRules.ts` (the store that reports reduce-motion and reduce-transparency and tells listeners about changes) and `normalize.ts` (native page state to `PageState`) are pure and run under `node --test`. Tests: `src/systemLookRules.invariants.test.ts` and `src/normalize.invariants.test.ts`.
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| The store reports the value read at creation, or all-off when nothing is known | src/systemLookRules.ts `createSystemLookStore` | unit | "get reports the value read at creation, or the all-off default..." |
+| A listener is told once per distinct change, never for an unchanged value | `set` | unit + mutation-checked (removing the dedupe fails 1 test) | "a listener is told once per distinct change..." |
+| Watching starts with the first subscriber and stops with the last; a new subscriber watches again | `subscribe` | unit + mutation-checked (stopping on any unsubscribe fails 1 test) | "watching starts with the first subscriber..." |
+| Calling an unsubscribe handle twice is harmless | `subscribe` return | unit | "calling an unsubscribe handle twice is harmless" |
+| A value read later is applied; a failed later read leaves the value unchanged | `refresh` | unit | "refresh applies a value read later..." |
+| After any sequence of watch events and resumes, `get` equals the latest reported value | store as a whole | seeded (200 seeds x 40 steps) | "after any sequence of watch events and resumes..." |
+| COUNTEREXAMPLE: a shared listener function subscribed twice loses its notifications after one unsubscribe | `subscribe` (listeners is a Set keyed by function) | **counterexample**, gated behind `ARDIA_COUNTEREXAMPLES=1`. Repro: subscribe `f` twice, call the first handle, emit a change: `f` is not called. Minimal cause: the Set holds one entry per function, and the first unsubscribe deletes it. | "COUNTEREXAMPLE: an unsubscribe handle removes only its own listener..." |
+| COUNTEREXAMPLE: an older later-read resolving after a newer synchronous read overwrites the newer value | `refresh` | **counterexample**, gated behind `ARDIA_COUNTEREXAMPLES=1`. Repro: refresh while the read is null (later read pending), set the value, refresh again (applied), then resolve the older request with a different value: the store takes the older value. The `.then(set)` has no sequence check. | "COUNTEREXAMPLE: a later read issued before a newer synchronous read..." |
+| Defaults apply only where native omits a field; no defaulted field is ever undefined | `normalizeState` | seeded (300) + unit | "a field native omits takes its default..." and "the defaulted fields are never undefined..." |
+| The private flag comes from native when set, else from the argument | `normalizeState` | unit + mutation-checked (ignoring native's value fails 1 test) | "the private flag comes from native when native sets it..." |
+| `document` is kept only when it is a number | `normalizeState` | unit | "document is kept only when it is a number" |
+| Required fields pass through unchanged | `normalizeState` | unit | "the required fields pass through unchanged" |
+| Normalizing a normalized state changes nothing (idempotent) | `normalizeState` | seeded (300) | "normalizing an already normalized state changes nothing" |
+| A default changed (security) is caught | `normalizeState` | mutation-checked (changing the security default fails 1 test) | (the security default test above) |
+
+Run: `npm test` in packages/phone runs 37 tests, 35 pass, 2 skipped (the gated counterexamples). With `ARDIA_COUNTEREXAMPLES=1` both counterexamples fail as shown above.
+
+Note: the counterexample names describe the behaviour the test expects. A reviewer who wants a fix must decide the intended semantics first; this work reports the failures only.
