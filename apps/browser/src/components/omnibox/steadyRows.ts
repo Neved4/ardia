@@ -5,7 +5,7 @@ type SteadyList<V> = { key: string; value: V };
 
 const sameRows = <T,>(a: T[], b: T[], rowKey: (row: T) => string) => a.length === b.length && a.every((row, i) => rowKey(row) === rowKey(b[i]!));
 
-export function steadyRows<T, V extends { items: T[] }>(shown: SteadyList<V> | null, value: V, key: string, holding: boolean, rowKey: (row: T) => string): SteadyList<V> {
+function steadyRows<T, V extends { items: T[] }>(shown: SteadyList<V> | null, value: V, key: string, holding: boolean, rowKey: (row: T) => string): SteadyList<V> {
   if (holding && shown && shown.key === key && shown.value.items.length > 0 && !sameRows(shown.value.items, value.items, rowKey)) return shown;
   return { key, value };
 }

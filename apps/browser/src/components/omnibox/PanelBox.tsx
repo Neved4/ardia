@@ -4,7 +4,7 @@ import { Surface } from "../ui";
 import { noteCommandBarOpenRelayout } from "../../state/telemetry/inlineCompletionCounts";
 import { consentOrNow } from "../../state/telemetry/countFor";
 
-export const OPEN_SETTLE_MS = 250;
+const OPEN_SETTLE_MS = 250;
 
 export function PanelBox({
   frame,
@@ -26,7 +26,7 @@ export function PanelBox({
   );
 }
 
-export function openRelayoutWatch(now: () => number = Date.now) {
+function openRelayoutWatch(now: () => number = Date.now) {
   const openedAt = now();
   const consent = consentOrNow(undefined);
   let width: number | null = null;

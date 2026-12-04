@@ -19,7 +19,7 @@ export type FieldChange =
 export type Selection = { start: number; end: number };
 export type EditContext = { before: Selection; after: Selection };
 
-export function fieldChange(typed: string, shown: string, next: string, pending: readonly PendingInline[], edit?: EditContext): FieldChange {
+function fieldChange(typed: string, shown: string, next: string, pending: readonly PendingInline[], edit?: EditContext): FieldChange {
   const i = pending.findIndex((p) => next === p.typed + p.completion && (p.orphaned || p.typed === typed));
   if (i >= 0) {
     const { typed: t, completion, orphaned } = pending[i]!;

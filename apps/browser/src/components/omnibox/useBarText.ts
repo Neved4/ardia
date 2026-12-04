@@ -3,7 +3,7 @@ import { savedNtpQuery } from "../../state/omnibox/barState";
 import { barReducer, editsDraft, initialBar, selectionTracker, type BarEvent } from "./barText";
 import { cancelLateNewTabOverride } from "../../state/tabs/newTabHome";
 
-export const cancelsLateOverride = (hero: boolean, tabId: string, dispatch: (e: BarEvent) => void) => (e: BarEvent) => {
+const cancelsLateOverride = (hero: boolean, tabId: string, dispatch: (e: BarEvent) => void) => (e: BarEvent) => {
   if (hero && editsDraft(e)) cancelLateNewTabOverride(tabId);
   dispatch(e);
 };

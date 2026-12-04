@@ -20,7 +20,7 @@ export function traceOmnibox(entry: OmniboxTrace) {
   if (__DEV__ && trace) trace.push(entry);
 }
 
-export const omniboxDrivers = {
+const omniboxDrivers = {
   get: (id: string) => drivers.get(id),
   ids: () => [...drivers.keys()],
   trace: {

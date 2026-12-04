@@ -8,7 +8,7 @@ export type Held = { items: Suggestion[]; typed: string; scope: SearchScope | nu
 
 const rowIdentity = (row: Suggestion) => ("tabId" in row && row.tabId ? `tab:${row.tabId}` : suggestionKey(row));
 
-export function heldIndex(prev: Held | null, items: Suggestion[], typed: string, scope: SearchScope | null, selectedIndex: number): number {
+function heldIndex(prev: Held | null, items: Suggestion[], typed: string, scope: SearchScope | null, selectedIndex: number): number {
   if (!prev?.key || prev.items === items || prev.typed !== typed || prev.scope !== scope) return selectedIndex;
   const current = items[selectedIndex];
   if (current && rowIdentity(current) === prev.key) return selectedIndex;
@@ -16,13 +16,13 @@ export function heldIndex(prev: Held | null, items: Suggestion[], typed: string,
   return at >= 0 ? at : selectedIndex;
 }
 
-export function heldKey(items: Suggestion[], selectedIndex: number, typed: string): string | null {
+function heldKey(items: Suggestion[], selectedIndex: number, typed: string): string | null {
   const current = items[selectedIndex];
   if (!current) return null;
   return selectedIndex === 0 && typed.trim() ? null : rowIdentity(current);
 }
 
-export const followedRow = (prev: Held | null, index: number): Held | null => (prev ? { ...prev, key: heldKey(prev.items, index, prev.typed) } : prev);
+const followedRow = (prev: Held | null, index: number): Held | null => (prev ? { ...prev, key: heldKey(prev.items, index, prev.typed) } : prev);
 
 export function useHeldSelection(items: Suggestion[], typed: string, scope: SearchScope | null, selectedIndex: number, dispatch: (e: BarEvent) => void, rows: { held: boolean; release: () => void }) {
   const held = useRef<Held | null>(null);

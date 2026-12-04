@@ -1,6 +1,6 @@
 import type { Selection } from "./inline";
 
-export const REVERT_WINDOW_MS = 3000;
+const REVERT_WINDOW_MS = 3000;
 
 type RevertWatch = {
   first: string | null;

@@ -13,7 +13,7 @@ const RECENT = 4;
 
 type Visited = { url: string; lastVisit: number };
 
-export function recentPages<H extends Visited>(history: readonly H[], shownUrl: string, count: number): H[] {
+function recentPages<H extends Visited>(history: readonly H[], shownUrl: string, count: number): H[] {
   const shown = shownUrl ? withoutFragment(shownUrl) : null;
   const top: { key: string; row: H }[] = [];
   for (const row of history) {
