@@ -1334,20 +1334,45 @@ const KNOWN_SCHEMES = new Set([
 ]);
 
 const NON_SEARCH_EXTRA_SCHEMES = new Set(["javascript", "vbscript", "edge"]);
-const SCHEME_HEAD = /^([a-z][a-z0-9+.-]*):/i;
+const PASSTHROUGH_SCHEMES = new Set(["about", "data", "mailto", "tel", "sms", "facetime", "view-source"]);
+
+// Character tests as code unit ranges. Each matches the regex it replaces for every UTF-16 code unit.
+const isAsciiLetter = (c        ) => (c >= 97 && c <= 122) || (c >= 65 && c <= 90);
+const isDigit = (c        ) => c >= 48 && c <= 57;
+const isSchemeChar = (c        ) => isAsciiLetter(c) || isDigit(c) || c === 43 || c === 46 || c === 45;
+const isLabelChar = (c        ) => isAsciiLetter(c) || isDigit(c) || c === 45 || c >= 0xa1;
+const isSpaceCode = (c        ) =>
+  c === 32 || (c >= 9 && c <= 13) || c === 0xa0 || c === 0x1680 || (c >= 0x2000 && c <= 0x200a) ||
+  c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f || c === 0x3000 || c === 0xfeff;
+
+function hasSpace(text        )          {
+  for (let i = 0; i < text.length; i++) if (isSpaceCode(text.charCodeAt(i))) return true;
+  return false;
+}
+
+// The index of the colon that ends a leading scheme, or -1. Same language as /^[a-z][a-z0-9+.-]*:/i.
+function schemeEnd(input        )         {
+  if (!isAsciiLetter(input.charCodeAt(0))) return -1;
+  let i = 1;
+  while (isSchemeChar(input.charCodeAt(i))) i++;
+  return input.charCodeAt(i) === 58 ? i : -1;
+}
 
 function hasKnownScheme(input        )          {
-  const m = SCHEME_HEAD.exec(input);
-  if (!m) return false;
-  const scheme = m[1] .toLowerCase();
-  return input.startsWith("://", scheme.length) || KNOWN_SCHEMES.has(scheme) || NON_SEARCH_EXTRA_SCHEMES.has(scheme);
+  const end = schemeEnd(input);
+  if (end === -1) return false;
+  const scheme = input.slice(0, end).toLowerCase();
+  return input.startsWith("://", end) || KNOWN_SCHEMES.has(scheme) || NON_SEARCH_EXTRA_SCHEMES.has(scheme);
 }
 
 const LOCAL_TLDS = new Set(["meta", "local", "localhost", "test", "internal", "lan"]);
 let registries                         ;
 const knownTld = (tld        ) => LOCAL_TLDS.has(tld) || (registries ??= new Set(PSL_TLDS.split(/\s+/))).has(tld);
 
-const isIPv4 = (host        ) => /^(\d{1,3}\.){3}\d{1,3}$/.test(host) && host.split(".").every((octet) => Number(octet) <= 255);
+const LOCAL_SUFFIXES = [".local", ".localhost", ".test", ".internal", ".lan", ".home.arpa"];
+
+const isIPv4 = (host        ) =>
+  isDigit(host.charCodeAt(0)) && /^(\d{1,3}\.){3}\d{1,3}$/.test(host) && host.split(".").every((octet) => Number(octet) <= 255);
 
 function isLocalHost(host        )          {
   return (
@@ -1355,27 +1380,59 @@ function isLocalHost(host        )          {
     !host.includes(".") ||
     host.startsWith("[") ||
     isIPv4(host) ||
-    /\.(local|localhost|test|internal|lan|home\.arpa)$/.test(host)
+    LOCAL_SUFFIXES.some((suffix) => host.endsWith(suffix))
   );
 }
 
-const LABEL_CHARS = /^[a-z0-9\u00a1-\uffff-]+$/i;
-const isLabel = (part        ) => LABEL_CHARS.test(part) && part[0] !== "-" && !part.endsWith("-");
-const isTld = (part        ) => (isLabel(part) && !/^\d/.test(part)) || /^xn--[a-z0-9-]+$/i.test(part);
+function isLabel(part        )          {
+  const last = part.length - 1;
+  if (last < 0 || part.charCodeAt(0) === 45 || part.charCodeAt(last) === 45) return false;
+  for (let i = 0; i <= last; i++) if (!isLabelChar(part.charCodeAt(i))) return false;
+  return true;
+}
+
+function everyLabel(s        )          {
+  for (let start = 0; ; ) {
+    const dot = s.indexOf(".", start);
+    if (!isLabel(s.slice(start, dot === -1 ? undefined : dot))) return false;
+    if (dot === -1) return true;
+    start = dot + 1;
+  }
+}
+
+const XN_TLD = /^xn--[a-z0-9-]+$/i;
+const isTld = (part        ) => (isLabel(part) && !isDigit(part.charCodeAt(0))) || XN_TLD.test(part);
 
 function isHostName(name        )          {
-  if (name.toLowerCase() === "localhost" || /^\[[0-9a-f:.]+\]$/i.test(name) || isIPv4(name)) return true;
-  const labels = name.split(".");
-  return labels.length === 1 ? isLabel(name) : labels.slice(0, -1).every(isLabel) && isTld(labels.at(-1) );
+  if (name.toLowerCase() === "localhost" || (name.charCodeAt(0) === 91 && /^\[[0-9a-f:.]+\]$/i.test(name)) || isIPv4(name)) return true;
+  const dot = name.lastIndexOf(".");
+  return dot === -1 ? isLabel(name) : everyLabel(name.slice(0, dot)) && isTld(name.slice(dot + 1));
 }
 
                                                                    
 
+// Index of the first / ? or #, or -1.
+function firstDelimiter(input        )         {
+  for (let i = 0; i < input.length; i++) {
+    const c = input.charCodeAt(i);
+    if (c === 47 || c === 63 || c === 35) return i;
+  }
+  return -1;
+}
+
+// True when text from colon on is :1 to :5 digits, the same as /^:\d{1,5}$/.
+function isPortSuffix(authority        , colon        )          {
+  const digits = authority.length - colon - 1;
+  if (digits < 1 || digits > 5) return false;
+  for (let i = colon + 1; i < authority.length; i++) if (!isDigit(authority.charCodeAt(i))) return false;
+  return true;
+}
+
 function matchHost(input        )                   {
-  const end = input.search(/[/?#]/);
+  const end = firstDelimiter(input);
   const authority = end === -1 ? input : input.slice(0, end);
   const colon = authority.lastIndexOf(":");
-  const port = colon !== -1 && /^:\d{1,5}$/.test(authority.slice(colon)) ? authority.slice(colon) : "";
+  const port = colon !== -1 && isPortSuffix(authority, colon) ? authority.slice(colon) : "";
   const bare = port ? authority.slice(0, colon) : authority;
   const name = bare.endsWith(".") ? bare.slice(0, -1) : bare;
   return isHostName(name) ? { authority, name, port } : null;
@@ -1394,7 +1451,10 @@ function withoutJavaScriptScheme(text        )         {
 
 function fixupUrl(raw        )                {
   const url = fixup(raw);
-  return url && !isJavaScriptUrl(url) ? toAppUrl(url) : null;
+  if (!url) return null;
+  // An http or https address is never a script address and maps to itself, so the two checks below are skipped.
+  if (url.startsWith("http://") || url.startsWith("https://")) return url;
+  return isJavaScriptUrl(url) ? null : toAppUrl(url);
 }
 
                                                            
@@ -1402,9 +1462,9 @@ function fixupUrl(raw        )                {
 const WIKI_HOST = /(^|\.)(wikipedia|wiktionary|wikimedia|wikiquote|wikibooks|wikisource|wikinews|wikiversity|wikivoyage|wikidata|mediawiki)\.org$/;
 
 function spacedAddress(input        )                       {
-  if (!input.includes(" ") || /[^\S ]/.test(input)) return null;
-  const end = input.search(/[/?#]/);
-  if (end <= 0 || input.slice(0, end).includes(" ") || input.startsWith("/ ", end)) return null;
+  if (!input.includes(" ")) return null;
+  const end = firstDelimiter(input);
+  if (end <= 0 || input.slice(0, end).includes(" ") || input.startsWith("/ ", end) || /[^\S ]/.test(input)) return null;
   const host = matchHost(input);
   if (!host) return null;
   const name = host.name.toLowerCase();
@@ -1444,18 +1504,35 @@ function spacedAddressGuess(raw        )                {
   return spaced && !spaced.certain ? fixupUrl(spaced.escaped) : null;
 }
 
+// Same language as /^([a-z][a-z0-9+.-]*:\/\/|\/[^\s/])/i
+function startsWithAddressHead(input        )          {
+  const end = schemeEnd(input);
+  if (end !== -1 && input.startsWith("//", end + 1)) return true;
+  return input.charCodeAt(0) === 47 && input.length > 1 && input[1] !== "/" && !isSpaceCode(input.charCodeAt(1));
+}
+
+// Index of the first ? or #, or the length when neither occurs.
+function pathEnd(rest        )         {
+  for (let i = 0; i < rest.length; i++) {
+    const c = rest.charCodeAt(i);
+    if (c === 63 || c === 35) return i;
+  }
+  return rest.length;
+}
+
 function fixup(raw        )                {
   const trimmed = raw.trim();
   const spaced = spacedAddress(trimmed);
   const input = spaced?.certain ? spaced.escaped : trimmed;
-  if (!input || (/\s/.test(input) && !/^([a-z][a-z0-9+.-]*:\/\/|\/[^\s/])/i.test(input))) return null;
-  if (/^(about|data|mailto|tel|sms|facetime|view-source):/i.test(input)) return input;
+  if (!input || (hasSpace(input) && !startsWithAddressHead(input))) return null;
 
-  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(input)?.[1]?.toLowerCase();
-  if (scheme && KNOWN_SCHEMES.has(scheme) && (input.slice(scheme.length + 1).startsWith("//") || !/^\d/.test(input.slice(scheme.length + 1)))) {
-    return scheme + input.slice(scheme.length).replace(/\s/g, "%20");
+  const end = schemeEnd(input);
+  const scheme = end === -1 ? undefined : input.slice(0, end).toLowerCase();
+  if (scheme && PASSTHROUGH_SCHEMES.has(scheme)) return input;
+  if (scheme && KNOWN_SCHEMES.has(scheme) && (input.startsWith("//", end + 1) || !isDigit(input.charCodeAt(end + 1)))) {
+    return scheme + input.slice(end).replace(/\s/g, "%20");
   }
-  if (scheme && !KNOWN_SCHEMES.has(scheme) && input.slice(scheme.length + 1).startsWith("//")) return input;
+  if (scheme && !KNOWN_SCHEMES.has(scheme) && input.startsWith("//", end + 1)) return input;
   if (input.startsWith("/") && !input.startsWith("//")) return `file://${input.replace(/\s/g, "%20")}`;
 
   if (!/[.:/?#[]/.test(input)) return input.toLowerCase() === "localhost" ? `http://${input}` : null;
@@ -1466,25 +1543,47 @@ function fixup(raw        )                {
   if (numeric && !name.includes(".")) return null;
   const dotted = name.includes(".") && !numeric && name.charCodeAt(0) !== 91;
   const tld = dotted ? name.slice(name.lastIndexOf(".") + 1) : "";
-  const rest = input.slice(host.authority.length);
   const special = name === "localhost" || name.charCodeAt(0) === 91 || numeric;
-  const proto = isLocalHost(name) ? "http" : "https";
-  if (special || (dotted && (knownTld(tld) || tld.startsWith("xn--")))) return `${proto}://${input}`;
+  const proto = () => (isLocalHost(name) ? "http" : "https");
+  if (special || (dotted && (knownTld(tld) || tld.startsWith("xn--")))) return `${proto()}://${input}`;
+
+  const rest = input.slice(host.authority.length);
   if (!host.port && !rest.includes("/") && !rest.includes("?") && !rest.includes("#")) return null;
-  const path = /^[^?#]*/.exec(rest) [0];
-  const query = /\?[^#]*/.exec(rest)?.[0] ?? "";
-  const fragment = /#.*/.exec(rest)?.[0] ?? "";
-  const parts = (host.port ? 1 : 0) + (path ? 1 : 0) + (query.length > 1 ? 1 : 0) + (fragment.length > 1 ? 1 : 0);
-  return host.port || path.endsWith("/") || parts > 1 ? `${proto}://${input}` : null;
+  const path = rest.slice(0, pathEnd(rest));
+  const qi = rest.indexOf("?");
+  const hi = rest.indexOf("#");
+  // Whitespace never reaches this point, so /\?[^#]*/ and /#.*/ read to the end of the input.
+  const hasQuery = qi !== -1 && qi + 1 < rest.length && rest.charCodeAt(qi + 1) !== 35;
+  const hasFragment = hi !== -1 && hi + 1 < rest.length;
+  const parts = (host.port ? 1 : 0) + (path ? 1 : 0) + (hasQuery ? 1 : 0) + (hasFragment ? 1 : 0);
+  return host.port || path.endsWith("/") || parts > 1 ? `${proto()}://${input}` : null;
 }
 
 const SURROGATE_PAIR_OR_LONE = /[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g;
 
-const wellFormed = (text        ) => text.replace(SURROGATE_PAIR_OR_LONE, (unit) => (unit.length === 2 ? unit : "\uFFFD"));
+function hasSurrogate(text        )          {
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c >= 0xd800 && c <= 0xdfff) return true;
+  }
+  return false;
+}
 
+const wellFormed = (text        ) => (hasSurrogate(text) ? text.replace(SURROGATE_PAIR_OR_LONE, (unit) => (unit.length === 2 ? unit : "\uFFFD")) : text);
+
+// Same result as template.replace(/%s/g, q) with no regex. encodeURIComponent output never holds a "$".
 function searchUrlFor(template        , query        )         {
   const q = encodeURIComponent(wellFormed(query.trim()));
-  return template.includes("%s") ? template.replace(/%s/g, q) : template + q;
+  let at = template.indexOf("%s");
+  if (at === -1) return template + q;
+  let out = "";
+  let from = 0;
+  while (at !== -1) {
+    out += template.slice(from, at) + q;
+    from = at + 2;
+    at = template.indexOf("%s", from);
+  }
+  return out + template.slice(from);
 }
 
 function resolveInput(raw        , search        )         {
@@ -2039,42 +2138,99 @@ __define("packages/core/src/fuzzy.ts", function (exports, __require) {
 
 const words = (text        ) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 
-function isSubsequence(needle        , haystack        )          {
-  let from = 0;
-  for (let i = 0; i < needle.length; i++) {
-    const at = haystack.indexOf(needle[i] , from);
-    if (at < 0) return false;
-    from = at + 1;
+const isAlnum = (c        ) => (c >= 97 && c <= 122) || (c >= 48 && c <= 57);
+
+// Start offsets of each [a-z0-9] run in an already lowercased text, without allocating substrings.
+function wordStarts(t        , out          )         {
+  let n = 0;
+  let prev = false;
+  for (let p = 0; p < t.length; p++) {
+    const on = isAlnum(t.charCodeAt(p));
+    if (on && !prev) out[n++] = p;
+    prev = on;
   }
-  return true;
+  return n;
+}
+
+// Greedy subsequence over the alphanumeric characters of t. Tokens are always [a-z0-9]+.
+function isSubsequenceOfAlnum(token        , t        )          {
+  let k = 0;
+  for (let p = 0; p < t.length && k < token.length; p++) {
+    const c = t.charCodeAt(p);
+    if (c === token.charCodeAt(k) && isAlnum(c)) k++;
+  }
+  return k === token.length;
+}
+
+                                                     
+
+function makePlan(q        )       {
+  return { q, tokens: words(q) };
+}
+
+let memoRaw                    ;
+let memoPlan                  ;
+
+function planFor(query        )       {
+  if (query !== memoRaw || !memoPlan) {
+    memoRaw = query;
+    memoPlan = makePlan(query.trim().toLowerCase());
+  }
+  return memoPlan;
+}
+
+let scratch           = [];
+
+// Score a lowercased text whose word starts are known. Mirrors the reference rules exactly.
+function scoreLowered(plan      , t        , starts                   , wc        )         {
+  if (t === plan.q) return 1000;
+  let score = t.startsWith(plan.q) ? 200 : 0;
+  const tokens = plan.tokens;
+  for (let k = 0; k < tokens.length; k++) {
+    const token = tokens[k] ;
+    let i = 0;
+    while (i < wc && !t.startsWith(token, starts[i] )) i++;
+    if (i < wc) {
+      score += 60 + token.length * 4 - i * 2;
+    } else if (token.length >= 3 && t.includes(token)) {
+      score += 25 + token.length;
+    } else if (token.length >= 2 && isSubsequenceOfAlnum(token, t)) {
+      score += 8;
+    } else {
+      return 0;
+    }
+  }
+  return score - wc;
 }
 
 function fuzzyScore(query        , text        )         {
-  const q = query.trim().toLowerCase();
+  const plan = planFor(query);
+  if (!plan.q) return 0;
   const t = text.toLowerCase();
-  if (!q) return 0;
-  if (t === q) return 1000;
-  const tw = words(t);
-  let score = t.startsWith(q) ? 200 : 0;
-  for (const token of words(q)) {
-    const i = tw.findIndex((w) => w.startsWith(token));
-    if (i >= 0) score += 60 + token.length * 4 - i * 2;
-    else if (token.length >= 3 && t.includes(token)) score += 25 + token.length;
-    else if (token.length >= 2 && isSubsequence(token, t.replace(/[^a-z0-9]/g, ""))) score += 8;
-    else return 0;
-  }
-  return score - tw.length;
+  if (t === plan.q) return 1000;
+  const wc = wordStarts(t, scratch);
+  return scoreLowered(plan, t, scratch, wc);
 }
 
-                                                               
+                                                            
 
 function nameOf(text        )       {
   const lower = text.toLowerCase();
-  return { lower, words: words(lower) };
+  const starts           = [];
+  const wc = wordStarts(lower, starts);
+  return { lower, starts, wc };
 }
 
-                                                                                                                   
+                                                                                                                                          
 const prepared = new WeakMap                                        ();
+
+function sameKeywords(p          , keywords                               )          {
+  if (p.keywords !== keywords) return false;
+  if (!keywords) return true;
+  if (keywords.length !== p.kw.length) return false;
+  for (let k = 0; k < keywords.length; k++) if (keywords[k] !== p.kw[k]) return false;
+  return true;
+}
 
 function preparedNames(actions                            )             {
   let list = prepared.get(actions);
@@ -2082,36 +2238,30 @@ function preparedNames(actions                            )             {
   for (let a = 0; a < actions.length; a++) {
     const action = actions[a] ;
     let p = list[a];
-    if (!p || p.action !== action || p.title !== action.title || p.keywords !== action.keywords) {
-      p = list[a] = { action, title: action.title, keywords: action.keywords, names: [action.title, ...(action.keywords ?? [])].map(nameOf) };
+    if (!p || p.action !== action || p.title !== action.title || !sameKeywords(p, action.keywords)) {
+      const kw = action.keywords ?? [];
+      p = list[a] = {
+        action,
+        title: action.title,
+        keywords: action.keywords,
+        kw: [...kw],
+        names: [action.title, ...kw].map(nameOf),
+      };
     }
   }
   list.length = actions.length;
   return list;
 }
 
-function scoreName(q        , tokens                   , n      )         {
-  const t = n.lower;
-  if (t === q) return 1000;
-  const tw = n.words;
-  let score = t.startsWith(q) ? 200 : 0;
-  for (const token of tokens) {
-    let i = 0;
-    while (i < tw.length && !tw[i] .startsWith(token)) i++;
-    if (i < tw.length) score += 60 + token.length * 4 - i * 2;
-    else if (token.length >= 3 && t.includes(token)) score += 25 + token.length;
-    else if (token.length >= 2 && isSubsequence(token, (n.plain ??= t.replace(/[^a-z0-9]/g, "")))) score += 8;
-    else return 0;
-  }
-  return score - tw.length;
-}
-
 function matchActions                           (query        , actions              , limit = 3)                   {
   const q = query.trim().toLowerCase().replace(/\s+/g, " ");
   if (q.length < 2) return [];
-  const tokens = words(q);
+  const plan = makePlan(q);
   const names = preparedNames(actions);
-  const hits                   = [];
+  const cap = Math.trunc(limit);
+  // Top-k keeps the first `cap` hits in score order. Ties keep action order, as a stable sort would.
+  const top                   = [];
+  const all                   = [];
   for (let a = 0; a < actions.length; a++) {
     const list = names[a] .names;
     let score = -Infinity;
@@ -2119,12 +2269,23 @@ function matchActions                           (query        , actions         
     for (let i = 0; i < list.length; i++) {
       const n = list[i] ;
       if (n.lower === q) exact = true;
-      const s = scoreName(q, tokens, n) - (i > 0 ? 5 : 0);
+      const s = scoreLowered(plan, n.lower, n.starts, n.wc) - (i > 0 ? 5 : 0);
       if (s > score) score = s;
     }
-    if (score > 0) hits.push({ action: actions[a] , score, exact });
+    if (score <= 0) continue;
+    const hit                 = { action: actions[a] , score, exact };
+    if (!(cap >= 1)) {
+      all.push(hit);
+      continue;
+    }
+    let at = top.length;
+    while (at > 0 && top[at - 1] .score < score) at--;
+    if (at >= cap) continue;
+    top.splice(at, 0, hit);
+    if (top.length > cap) top.length = cap;
   }
-  return hits.sort((a, b) => b.score - a.score).slice(0, limit);
+  if (!(cap >= 1)) return all.sort((x, y) => y.score - x.score).slice(0, limit);
+  return top;
 }
 
 });
@@ -3077,12 +3238,9 @@ const DAY = 86_400_000;
 const lowerOrigin = (url        ) => url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, (origin) => origin.toLowerCase());
 const withoutFragment = (url        ) => url.replace(/#.*$/, "");
 function withoutLead(listed                   , lead                   )           {
+  const inLead = new Set        (lead);
   const rest           = [];
-  for (const x of listed) {
-    let inLead = false;
-    for (const y of lead) if (y === x) inLead = true;
-    if (!inLead) rest[rest.length] = x;
-  }
+  for (const x of listed) if (!inLead.has(x)) rest.push(x);
   return rest;
 }
 
@@ -3195,13 +3353,8 @@ function buildSuggestions(raw        , source                  , options        
       const base = c.logVisits - age + (c.bookmarked ? 20 : 0);
       const upper = m + base - derank + 7;
       const belowTop = !bound && top.floor >= upper;
-      let cannotLead                     ;
-      if (belowTop && !tabTop.takes(m, upper)) {
-        cannotLead = !completes || (inline !== null && inline.s >= upper) || c.visits <= 0 || !c.text.shownLower.startsWith(q);
-        if (cannotLead) continue;
-      }
       const tabId = c.tabId ?? (c.openIn === tabsNow.mark ? c.openTabId : undefined);
-      if (belowTop && !tabId && (cannotLead ?? (!completes || (inline !== null && inline.s >= upper) || c.visits <= 0 || !c.text.shownLower.startsWith(q)))) continue;
+      if (belowTop && (!tabId || !tabTop.takes(m, upper)) && (!completes || c.visits <= 0 || (inline !== null && inline.s >= upper) || !c.text.shownLower.startsWith(q))) continue;
       const s = m + (base + (tabId ? 6 : 0)) - derank;
       let r                    ;
       if (top.floor < s || top.items.length < limit + 1) {
@@ -3346,7 +3499,7 @@ __define("packages/core/src/candidatePool.ts", function (exports, __require) {
   __export(exports, "savedVisit", () => savedVisit);
   __export(exports, "savedBookmark", () => savedBookmark);
   __export(exports, "tabsOver", () => tabsOver);
-const { logVisits, pageText, pageTexts, tabPageText, withRootSlash } = __require("packages/core/src/pageText.ts");
+const { logVisits, pageText, pageTexts, tabPageText } = __require("packages/core/src/pageText.ts");
                                                         
 
                                                       
@@ -3375,13 +3528,17 @@ const { logVisits, pageText, pageTexts, tabPageText, withRootSlash } = __require
                                                                                      
                                                                                          
 
-                                                                                                                                            
+// Rows are treated as immutable (pageText caches per row). Arrays are checked by length, so appending or
+// removing rows rebuilds the index on the next call instead of serving a stale pool.
+                                                                                                                                                            
                 
                      
                                  
                     
                                 
                                      
+                        
+                          
                         
                          
                     
@@ -3393,9 +3550,28 @@ const NO_BOOKMARKS                         = [];
 const historyCandidates = new WeakMap                       ();
 const SLICE_CHECK = 64;
 
+// Same result as withRootSlash in pageText.ts (add "/" after a bare http(s) host), without a regex.
+function schemeEnd(url        )         {
+  if (url.length < 7) return 0;
+  if ((url.charCodeAt(0) | 32) !== 104 || (url.charCodeAt(1) | 32) !== 116 || (url.charCodeAt(2) | 32) !== 116 || (url.charCodeAt(3) | 32) !== 112) return 0;
+  const s = (url.charCodeAt(4) | 32) === 115 ? 5 : 4;
+  return url.startsWith("://", s) ? s + 3 : 0;
+}
+
+function rootSlashed(url        )         {
+  const start = schemeEnd(url);
+  if (start === 0) return url;
+  for (let i = start; i < url.length; i++) {
+    const c = url.charCodeAt(i);
+    if (c === 47) return url;
+    if (c === 63 || c === 35) return url.slice(0, i) + "/" + url.slice(i);
+  }
+  return url + "/";
+}
+
 function baseFor(bookmarks                        )               {
   let base = bases.get(bookmarks);
-  if (!base) bases.set(bookmarks, (base = { list: [], byKey: new Map(), byDocument: new Map(), cursor: 0, done: false }));
+  if (!base || base.length !== bookmarks.length) bases.set(bookmarks, (base = { list: [], byKey: new Map(), byDocument: new Map(), cursor: 0, done: false, length: bookmarks.length }));
   return base;
 }
 
@@ -3425,7 +3601,7 @@ function advance(b         , bookmarks                        , deadline        
     const text = pageText(h);
     if (!b.byKey.has(text.key)) {
       const mark = base.byKey.get(text.key);
-      const named = mark?.title && mark.text.titleLower !== text.titleLower && withRootSlash(mark.url) === withRootSlash(h.url) ? mark.text : undefined;
+      const named = mark?.title && mark.text.titleLower !== text.titleLower && rootSlashed(mark.url) === rootSlashed(h.url) ? mark.text : undefined;
       let c = historyCandidates.get(h);
       if (!c || c.bookmarked !== !!mark || c.named !== named) {
         c = { url: h.url, title: named ? mark .title : h.title, pageTitle: named ? h.title : undefined, favicon: h.favicon, visits: h.visits, lastVisit: h.lastVisit, logVisits: logVisits(h.visits), bookmarked: !!mark, text, named };
@@ -3455,7 +3631,9 @@ function builderFor(history                       , bookmarks                   
   let byBookmarks = builders.get(history);
   if (!byBookmarks) builders.set(history, (byBookmarks = new WeakMap()));
   let b = byBookmarks.get(bookmarks);
-  if (!b) byBookmarks.set(bookmarks, (b = { base: baseFor(bookmarks), history, list: [], byKey: new Map(), byDocument: new Map(), historyCursor: 0, bookmarkCursor: 0, pool: null }));
+  if (!b || b.historyLength !== history.length || b.bookmarksLength !== bookmarks.length) {
+    byBookmarks.set(bookmarks, (b = { base: baseFor(bookmarks), history, historyLength: history.length, bookmarksLength: bookmarks.length, list: [], byKey: new Map(), byDocument: new Map(), historyCursor: 0, bookmarkCursor: 0, pool: null }));
+  }
   return b;
 }
 
@@ -3480,23 +3658,24 @@ function prepareSuggestions(source                  , deadline        )         
   return advance(b, bookmarks, deadline);
 }
 
-const exactIndexes = new WeakMap                                                          ();
+const exactIndexes = new WeakMap                                                                                     ();
 
 function exactRows                             (rows                )                   {
-  let index = exactIndexes.get(rows)                                ;
-  if (!index) {
-    index = new Map();
+  let entry = exactIndexes.get(rows);
+  if (!entry || entry.length !== rows.length) {
+    const index = new Map             ();
     for (const row of rows) {
-      const key = withRootSlash(row.url);
+      const key = rootSlashed(row.url);
       if (!index.has(key)) index.set(key, row);
     }
-    exactIndexes.set(rows, index);
+    entry = { length: rows.length, index };
+    exactIndexes.set(rows, entry);
   }
-  return index;
+  return entry.index                    ;
 }
 
-const savedVisit = (history                       , url        )                         => exactRows(history).get(withRootSlash(url));
-const savedBookmark = (bookmarks                        , url        )                          => exactRows(bookmarks).get(withRootSlash(url));
+const savedVisit = (history                       , url        )                         => exactRows(history).get(rootSlashed(url));
+const savedBookmark = (bookmarks                        , url        )                          => exactRows(bookmarks).get(rootSlashed(url));
 
                                              
                                                                                                                                                                                
@@ -3755,7 +3934,8 @@ function narrowing(pool      , q        , tokens                   )            
     if (!q.startsWith(last.q)) continue;
     const i = last.tokens.length - 1;
     const word = last.tokens[i] ;
-    if (i === 0 || word === tokens[i] || word.length >= 3) return last;
+    const next = tokens[i];
+    if (i === 0 || word === next || word.length >= 3 || (next !== undefined && next.length < 3)) return last;
   }
   return null;
 }
