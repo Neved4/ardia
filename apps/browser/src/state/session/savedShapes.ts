@@ -12,7 +12,7 @@ const LISTED_FROM_TABLES = Symbol("listedFromTables");
 const ROWS_MISFILED = Symbol("rowsMisfiled");
 const filedUnder = (key: string, row: unknown) => isFields(row) && row.id === key;
 const misfiledTable = (table: SavedObject) => Object.entries(table).some(([key, row]) => isFields(row) && !filedUnder(key, row));
-export const tableRows = (table: SavedObject): unknown[] => {
+const tableRows = (table: SavedObject): unknown[] => {
   const entries = Object.entries(table);
   const filed = new Set(entries.filter(([key, row]) => filedUnder(key, row)).map(([key]) => key));
   return entries.filter(([key, row]) => filedUnder(key, row) || !(isFields(row) && isString(row.id) && filed.has(row.id))).map(([, row]) => row);
@@ -20,7 +20,7 @@ export const tableRows = (table: SavedObject): unknown[] => {
 export const sessionRowsMisfiled = (doc: SavedObject) =>
   (doc as { [ROWS_MISFILED]?: true })[ROWS_MISFILED] === true || SESSION_ROWS.some((key) => isFields(doc[key]) && misfiledTable(doc[key] as SavedObject));
 export const sessionRowTables = (doc: SavedObject) => (doc as { [LISTED_FROM_TABLES]?: true })[LISTED_FROM_TABLES] === true || SESSION_ROWS.some((key) => isFields(doc[key]));
-export const sessionRowLists = (doc: SavedObject) => SESSION_ROWS.some((key) => Array.isArray(doc[key]));
+const sessionRowLists = (doc: SavedObject) => SESSION_ROWS.some((key) => Array.isArray(doc[key]));
 export const sessionWithListedRows = (doc: SavedObject): SavedObject =>
   SESSION_ROWS.some((key) => isFields(doc[key]))
     ? {

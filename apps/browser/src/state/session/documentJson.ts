@@ -49,8 +49,8 @@ export function doc<F extends Record<string, Field<Key, unknown>>>(name: string,
   return built;
 }
 
-export const savedDocumentJson = (name: string, s: BrowserState) => documents.get(name)!.json(s);
-export const savedDocumentValue = (name: string, s: BrowserState) => documents.get(name)!.value(s);
+const savedDocumentJson = (name: string, s: BrowserState) => documents.get(name)!.json(s);
+const savedDocumentValue = (name: string, s: BrowserState) => documents.get(name)!.value(s);
 
 const objectJson = (members: readonly [string, string | undefined][]) =>
   `{${members.flatMap(([key, json]) => (json === undefined ? [] : [`${JSON.stringify(key)}:${json}`])).join(",")}}`;
@@ -81,7 +81,7 @@ function onlyCosmetic(a: Tab, b: Tab): boolean {
   return true;
 }
 
-export function cosmeticTabsChange(before: Record<string, Tab>, after: Record<string, Tab>): boolean {
+function cosmeticTabsChange(before: Record<string, Tab>, after: Record<string, Tab>): boolean {
   const was = Object.keys(before);
   const now = Object.keys(after);
   if (was.length !== now.length) return false;

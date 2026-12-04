@@ -163,12 +163,12 @@ export function keepAsideGate(
   return writeGate(keep, saveAgain, noted.failed);
 }
 
-export const DAILY_BACKUP = "session-backup-";
-export const MIGRATION_BACKUP = "session-premigration-";
+const DAILY_BACKUP = "session-backup-";
+const MIGRATION_BACKUP = "session-premigration-";
 const DAILY_BACKUPS_KEPT = 7;
 const MIGRATION_BACKUPS_KEPT = 3;
-export const BACKUP_EVERY_MS = 24 * 60 * 60_000;
-export const BACKUP_RETRY_MS = 5 * 60_000;
+const BACKUP_EVERY_MS = 24 * 60 * 60_000;
+const BACKUP_RETRY_MS = 5 * 60_000;
 const CREATE_ATTEMPTS = 5;
 
 type BackupName = { name: string; seq: number };
@@ -191,7 +191,7 @@ function backupNames(prefix: string): BackupName[] {
   });
 }
 
-export const backupJson = (at: number, sessionJson: string) => `{"backupAt":${Math.round(at)},"session":${sessionJson}}`;
+const backupJson = (at: number, sessionJson: string) => `{"backupAt":${Math.round(at)},"session":${sessionJson}}`;
 
 function readBackup({ name, seq }: BackupName): BackupFile | null {
   let text: unknown = null;

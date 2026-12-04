@@ -8,7 +8,7 @@ import type { ParkedPins } from "../browser/types";
 import { consentToken } from "../telemetry/client";
 import { noteSessionPinBackup, noteSessionPinBackupFailure } from "../telemetry/sessionWrites";
 
-export const PINS_BACKUP_DOCUMENT = "pins-backup.json";
+const PINS_BACKUP_DOCUMENT = "pins-backup.json";
 const PINS_BACKUP_VERSION = 1;
 const MAX_PIN_BACKUPS = 20;
 
@@ -79,7 +79,7 @@ function pinsOf(s: PinState, profileIds: string[]): Record<string, ParkedPins> {
   return pins;
 }
 
-export function parsePinBackups(json: string | null | undefined): PinBackup[] {
+function parsePinBackups(json: string | null | undefined): PinBackup[] {
   try {
     const raw: unknown = json ? JSON.parse(json) : null;
     if (!isFields(raw) || !Array.isArray(raw.backups)) return [];
