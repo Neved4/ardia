@@ -16,7 +16,7 @@ export type LocalFolder = {
 
 const linkName = (t: Tab, known: string | undefined) => t.customTitle?.trim() || known || t.title.trim() || displayHostOf(pinHomeOf(t)) || "Link";
 
-export const groupName = (g: TabGroup) => g.name.trim() || "Folder";
+const groupName = (g: TabGroup) => g.name.trim() || "Folder";
 
 export function knownNames(base: BaseEntry[], into = new Map<string, string>()): Map<string, string> {
   for (const b of base) {

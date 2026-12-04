@@ -46,7 +46,7 @@ const isLinkFile = (file: string) => file.toLowerCase().endsWith(LINK_EXTENSION)
 
 export const nameOfFile = (file: string, kind: "link" | "dir") => (kind === "link" && isLinkFile(file) ? file.slice(0, -LINK_EXTENSION.length) : file);
 
-export function cleanName(name: string, fallback: string): string {
+function cleanName(name: string, fallback: string): string {
   const cleaned = name
     .replace(/[/:]/g, "-")
     .replace(/\s+/g, " ")
@@ -56,7 +56,7 @@ export function cleanName(name: string, fallback: string): string {
   return capBytes(cleaned || fallback, MAX_NAME_BYTES).trim() || fallback;
 }
 
-export const fileNameFor = (name: string, kind: "link" | "dir") => (kind === "link" ? `${cleanName(name, "Link")}${LINK_EXTENSION}` : cleanName(name, "Folder"));
+const fileNameFor = (name: string, kind: "link" | "dir") => (kind === "link" ? `${cleanName(name, "Link")}${LINK_EXTENSION}` : cleanName(name, "Folder"));
 
 export function uniqueFileName(name: string, kind: "link" | "dir", taken: Set<string>): string {
   const first = fileNameFor(name, kind);

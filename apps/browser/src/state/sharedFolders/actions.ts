@@ -38,7 +38,7 @@ async function chooseParent(windowId: string): Promise<string | null> {
   return confirmed ? pickFolder(null, "Use Folder") : null;
 }
 
-export function withSharedGroup(s: BrowserState, windowId: string, name: string): [BrowserState, string] {
+function withSharedGroup(s: BrowserState, windowId: string, name: string): [BrowserState, string] {
   const w = s.windows[windowId];
   if (!isRegularWindow(w)) return [s, ""];
   const profileId = w.profileId;

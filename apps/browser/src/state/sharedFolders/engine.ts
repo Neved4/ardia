@@ -170,24 +170,3 @@ const syncAllFolders = () => boundFolders().forEach(({ profileId, key }) => sche
 
 let checkTimer: ReturnType<typeof setTimeout> | undefined;
 
-export function startSharedFolders() {
-  if (!sharedFoldersAvailable()) return;
-  guardGroupClose(confirmRemovingShared);
-  keepGroupsOpen((groupId) => !!sharedFolderOfGroup(store(), groupId));
-  saveBeforeQuit(saveFoldersNow);
-  watchBound();
-  useSharedFolders.subscribe((s, prev) => {
-    if (s.folders !== prev.folders) watchBound();
-  });
-  onSharedFolderChange((paths) => {
-    for (const { profileId, key, folder } of boundFolders()) if (paths.includes(folder.path)) schedule(profileId, key, REMOTE_SETTLE_MS);
-  });
-  useBrowser.subscribeTo(["tabs", "groups", "windows", "ui"], (s, prev) => {
-    if (s.tabs === prev.tabs && s.groups === prev.groups && s.windows === prev.windows && s.ui.focusOrder === prev.ui.focusOrder) return;
-    if (!boundFolders().length) return;
-    clearTimeout(checkTimer);
-    checkTimer = setTimeout(checkLocal, LOCAL_SETTLE_MS);
-  });
-  setInterval(syncAllFolders, POLL_MS);
-  syncAllFolders();
-}
