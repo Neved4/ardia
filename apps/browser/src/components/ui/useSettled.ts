@@ -13,7 +13,7 @@ type Settler<T> = {
   interval: number;
 };
 
-export function createSettler<T>(apply: (value: T) => void, interval = SETTLE_MS, now: () => number = Date.now): Settler<T> {
+function createSettler<T>(apply: (value: T) => void, interval = SETTLE_MS, now: () => number = Date.now): Settler<T> {
   let last = -Infinity;
   let pending: { value: T } | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;

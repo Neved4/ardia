@@ -8,7 +8,7 @@ export function useKeyDownEvents(base: readonly ExtraKey[] | undefined, extra: r
   return useMemo(() => (extra?.length ? [...(base ?? []), ...extra] : base ? [...base] : undefined), [base, extra]);
 }
 
-export const HELD_ESCAPE_GAP_MS = 1200;
+const HELD_ESCAPE_GAP_MS = 1200;
 
 const ESCAPE_UP = [{ key: "Escape" }];
 
@@ -30,18 +30,18 @@ const MODIFIER_KEYS = new Set([
   "SymbolLock",
 ]);
 
-export type HeldEscape = { downAt: number | null };
+type HeldEscape = { downAt: number | null };
 
-export const ESCAPE_RELEASED: HeldEscape = { downAt: null };
+const ESCAPE_RELEASED: HeldEscape = { downAt: null };
 
-export function escapeDown(state: HeldEscape, now: number, repeat?: boolean): { state: HeldEscape; held: boolean } {
+function escapeDown(state: HeldEscape, now: number, repeat?: boolean): { state: HeldEscape; held: boolean } {
   return {
     state: { downAt: now },
     held: typeof repeat === "boolean" ? repeat : state.downAt !== null && now - state.downAt < HELD_ESCAPE_GAP_MS,
   };
 }
 
-export function heldEscapeKeyDown(state: HeldEscape, key: string, now: number, repeat?: boolean): { state: HeldEscape; held: boolean } {
+function heldEscapeKeyDown(state: HeldEscape, key: string, now: number, repeat?: boolean): { state: HeldEscape; held: boolean } {
   if (key === "Escape") return escapeDown(state, now, repeat);
   if (MODIFIER_KEYS.has(key)) return { state, held: false };
   return { state: ESCAPE_RELEASED, held: false };
@@ -49,7 +49,7 @@ export function heldEscapeKeyDown(state: HeldEscape, key: string, now: number, r
 
 type KeyEventLike = { nativeEvent: { key: string; repeat?: boolean } };
 
-export function createHeldEscape(now: () => number = Date.now) {
+function createHeldEscape(now: () => number = Date.now) {
   let state = ESCAPE_RELEASED;
   const up = (e: KeyEventLike) => void (e.nativeEvent.key === "Escape" && (state = ESCAPE_RELEASED));
   return {
