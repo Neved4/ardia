@@ -70,3 +70,14 @@ Note: determinism is a property of the chosen design (synthetic nonce), so an eq
 | A 16-byte tag encodes to TAG_LENGTH and is accepted by is_tag | src/base32.rs `base32_encode`, `is_tag` | seeded (200 inputs) | `a_16_byte_tag_encodes_to_the_fixed_tag_length_and_is_a_tag` |
 | A generated file name classifies back to its id | src/vault.rs `file_name`, `classify` | unit | `a_generated_file_name_classifies_back_to_its_id` |
 | A name that is not a tag is never classified as a file | src/vault.rs `classify` | unit + mutation-checked (accepting any .nns name fails 1 test) | `names_that_are_not_tags_are_never_files` |
+
+## ardia-sync-core: base64 decoder (foundation_base64::decode)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| decode inverts the standard base64 encoder for every length 0..=64 and 8 seeded contents | packages/core-rs/crates/ardia-sync-core/src/foundation_base64.rs `decode` | exhaustive over lengths 0..=64 x 8 seeds (not all inputs) | tests/invariants_base64.rs `decode_inverts_the_standard_encoder_for_every_length_up_to_64` |
+| A character outside the alphabet is refused | src/foundation_base64.rs `decode` | unit over 5 characters | `a_character_outside_the_alphabet_is_refused` |
+| A single padded group with trailing text is refused (Q=Q=, QUI=A) | src/foundation_base64.rs `decode` | unit | `a_single_padded_group_with_trailing_text_is_refused` |
+| A two-character tail followed by trailing text is refused (QQ=A) | src/foundation_base64.rs `decode`, the `[first, second]` branch | COUNTEREXAMPLE (ignored). decode("QQ=A") returns Some([65, 0]). Repro: `cargo test -p ardia-sync-core --test invariants_base64 -- --ignored` | `two_character_tail_with_trailing_text_is_refused` (#[ignore]) |
+
+Cause: the two-character branch checks `only_padding(&tail[2..])` for the trailing text, but accepts tail `=A` when the trailing byte is not padding. QUI=A is refused, so the defect is limited to the two-character tail. Not fixed, per scope.
