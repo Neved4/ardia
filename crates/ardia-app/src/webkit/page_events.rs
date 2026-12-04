@@ -12,6 +12,33 @@ use serde_json::Value;
 use super::{certs, downloads, page};
 use crate::coordinator::AppCoordinator;
 
+#[derive(Clone, Debug, PartialEq)]
+pub enum PageEvent {
+    ExternalApp(Value),
+    ExternalAskDropped(String),
+    PopupBlocked {
+        id: String,
+        url: String,
+        origin: String,
+    },
+    Security(Value),
+}
+
+fn securities() -> &'static Mutex<HashMap<TabId, Value>> {
+    static MAP: OnceLock<Mutex<HashMap<TabId, Value>>> = OnceLock::new();
+    MAP.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+pub fn security_state(level: SecurityLevel) -> SecurityState {
+    match level {
+        SecurityLevel::Secure => SecurityState::Secure,
+        SecurityLevel::Insecure | SecurityLevel::Mixed => SecurityState::Insecure,
+        SecurityLevel::CertificateError => SecurityState::Dangerous,
+        SecurityLevel::Local => SecurityState::Internal,
+        SecurityLevel::None | SecurityLevel::Unknown => SecurityState::Unknown,
+    }
+}
+
 fn resources_dir() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     Some(exe.parent()?.parent()?.join("Resources"))
@@ -141,6 +168,12 @@ impl AppCoordinator {
                 let changed = self.bridge.lock().prompts.external_app(tab, &request);
                 if changed {
                     self.publish_prompts(tab);
+                }
+            }
+            PageEvent::ExternalAskDropped(id) => {
+                let owner = self.bridge.lock().prompts.settle_request(&id);
+                if let Some(owner) = owner {
+                    self.publish_prompts(&owner);
                 }
             }
             PageEvent::PopupBlocked { id, url, origin } => {
