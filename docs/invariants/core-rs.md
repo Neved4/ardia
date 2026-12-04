@@ -101,3 +101,13 @@ Cause: the two-character branch checks `only_padding(&tail[2..])` for the traili
 | A manifest over MAX_MANIFEST_BYTES is refused with TooLarge before any check | same | unit | `a_manifest_over_the_size_limit_is_refused_before_any_check` |
 
 Note: the key pair is generated from fixed seeds in the test. The shipped LINUX_UPDATE_PUBLIC_KEY is not used here, so this checks the verification logic, not the shipped key or its provenance.
+
+## ardia-update-core: signed Windows manifest
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| A Windows manifest signed by the expected key is accepted and parsed | packages/core-rs/crates/ardia-update-core/src/windows.rs `verify_windows_manifest` | unit with a generated key pair | tests/invariants_windows.rs `a_manifest_signed_by_the_expected_key_is_accepted` |
+| A tampered Windows manifest is refused with Signature | src/windows.rs `verify_windows_manifest` | unit (same signing path as the Linux test) | `a_tampered_manifest_is_refused_with_a_signature_error` |
+| An update whose build is not newer than the installed build is refused with NotNewer | src/windows.rs `verify_windows_update` | unit over installed builds 4800, 4801, 9000 + mutation-checked (dropping the build check fails 1 test) | `an_update_whose_build_is_not_newer_is_refused` |
+
+Note: as with the Linux manifest, the key pair is generated from a fixed seed. The shipped Windows update key is not exercised here.
