@@ -94,11 +94,12 @@ test("a fresh install is marked too, so a later synced on is never flipped", () 
   assert.ok(S().settingsMeta.inferred.includes(APPLIED));
 });
 
-test("0.2.47 (session version 11, which refuses a newer file) still opens what this build saves", () => {
-  assert.equal(SESSION_VERSION, 11);
+test("0.2.47 refuses this build's newer session, while this build opens what it saves", () => {
+  assert.equal(SESSION_VERSION, 12);
   load(doc(SESSION_VERSION, { ...DEFAULT_SETTINGS, [KEY]: true }, { chosen: [KEY], inferred: [] }));
   const saved = versionedJson(savedDocumentValue("session.json", S()), SESSION_VERSION);
-  assert.notEqual(parseSaved(saved, 11, SESSION_MIGRATIONS), null);
+  assert.notEqual(parseSaved(saved, SESSION_VERSION, SESSION_MIGRATIONS), null);
+  assert.equal(parseSaved(saved, 11, SESSION_MIGRATIONS), null);
   assert.equal(parseSaved(versionedJson({ tabs: [] }, 12), 11, SESSION_MIGRATIONS), null);
 });
 
