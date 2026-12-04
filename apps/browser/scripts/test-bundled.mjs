@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 // The test-native expo module maps native module names to the test implementations, so the
 // bundle uses it for expo-modules-core and routes @ardia/shell through it.
 const TEST_EXPO = fileURLToPath(new URL("../src/test-native/expo.ts", import.meta.url));
+const TEST_HISTORY = fileURLToPath(new URL("../src/test-native/history.ts", import.meta.url));
 const STUB = /^@ardia\/(shell|ardiacore)(\/.*)?$|^(expo|expo-.*|react-native|react-native-macos)(\/.*)?$/;
 const MISSING = /No matching export in "stub:([^"]+)" for import "([^"]+)"/;
 const dir = mkdtempSync(join(tmpdir(), "ardia-bundled-"));
@@ -30,6 +31,7 @@ async function bundle(entry) {
       name: "native-stubs",
       setup(b) {
         b.onResolve({ filter: /.*/ }, (a) => (a.path === TEST_EXPO ? { path: TEST_EXPO } : undefined));
+        b.onResolve({ filter: /(^|\/)platform\/history(\.ts)?$/ }, (a) => (a.path.includes("test-native") ? undefined : { path: TEST_HISTORY }));
       b.onResolve({ filter: /^expo-modules-core$/ }, () => ({ path: TEST_EXPO }));
       b.onResolve({ filter: STUB }, (a) => ({ path: a.path, namespace: "stub" }));
         b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => {
