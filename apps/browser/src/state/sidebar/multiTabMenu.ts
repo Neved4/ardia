@@ -38,7 +38,7 @@ function multiTabMenuFacts(s: BrowserState, windowId: string, ids: string[]) {
 
 type Facts = ReturnType<typeof multiTabMenuFacts>;
 
-export function multiTabMenuItems(s: BrowserState, windowId: string, ids: string[], f: Facts = multiTabMenuFacts(s, windowId, ids)): ChoiceItem<Destination>[] {
+function multiTabMenuItems(s: BrowserState, windowId: string, ids: string[], f: Facts = multiTabMenuFacts(s, windowId, ids)): ChoiceItem<Destination>[] {
   const n = ids.length;
   const groups = groupItems(s, windowId, undefined);
   const moveTo: ChoiceItem<Destination> = {

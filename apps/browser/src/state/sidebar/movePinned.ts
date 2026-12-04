@@ -93,6 +93,3 @@ function moveOutOfPinned(tabs: Tab[]) {
   }
 }
 
-export function forgetListSpots() {
-  listSpots.clear();
-}

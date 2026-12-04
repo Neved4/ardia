@@ -15,7 +15,7 @@ import { isWindowClosing } from "../windows/closingWindows";
 import { setSidebarUi, sidebarUi } from "./sidebarUi";
 
 const MOUNT_AFTER_MS = 70;
-export const SHOW_AFTER_MS = 140;
+const SHOW_AFTER_MS = 140;
 const SESSION_START = Date.now();
 const POINTER_POLL_MS = 50;
 let showTimer: ReturnType<typeof setTimeout> | undefined;

@@ -66,7 +66,7 @@ function chosenColor(choice: string): GroupColor | null {
   return color === NEUTRAL_CHOICE ? null : (color as GroupColor);
 }
 
-export function liveFolderMenuItems(folderId: string): MenuItem[] {
+function liveFolderMenuItems(folderId: string): MenuItem[] {
   const s = live();
   const folder = s.folders[folderId];
   if (!folder) return [];

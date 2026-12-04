@@ -51,7 +51,7 @@ export function sortableCount(s: BrowserState, target: SortTarget): number {
   return entriesOf(s, target)?.filter(sorts).length ?? 0;
 }
 
-export function sortPlan(s: BrowserState, target: SortTarget, key: SortKey): string[] | null {
+function sortPlan(s: BrowserState, target: SortTarget, key: SortKey): string[] | null {
   const entries = entriesOf(s, target);
   if (!entries || entries.filter(sorts).length < 2) return null;
   const after = sortedEntries(s, target.windowId, entries, key);

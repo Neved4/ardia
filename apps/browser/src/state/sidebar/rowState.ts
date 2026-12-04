@@ -41,7 +41,7 @@ export const markedEngine = (marks: number): PageEngine | null =>
 export const useIconMarks = (tabId: string | undefined, given: number | undefined): number =>
   useKeyed(watchTabState, given === undefined ? tabId : null, () => given ?? (tabId ? iconMarks(useBrowser.getState(), tabId) : 0));
 
-export const titleStruck = (strikeSleeping: boolean, sleeping: boolean, marks: number): boolean => strikeSleeping && (sleeping || !!(marks & FADED));
+const titleStruck = (strikeSleeping: boolean, sleeping: boolean, marks: number): boolean => strikeSleeping && (sleeping || !!(marks & FADED));
 
 export function useStruckTitle(tabId: string, marks?: number): boolean {
   const on = useSettings((s) => s.strikeSleepingTabs);
@@ -50,7 +50,7 @@ export function useStruckTitle(tabId: string, marks?: number): boolean {
   return titleStruck(on, sleeping, iconMarks);
 }
 
-export function rowFlags(s: BrowserState, windowId: string, tabId: string): number {
+function rowFlags(s: BrowserState, windowId: string, tabId: string): number {
   const tab = s.tabs[tabId];
   const live = shownLiveOf(s, tabId);
   let flags = iconMarks(s, tabId);

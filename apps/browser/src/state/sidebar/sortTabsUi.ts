@@ -8,7 +8,7 @@ import { showUndoToast } from "./undoToast";
 const SORT_TITLES: Record<SortKey, string> = { site: "By Site", title: "By Title" };
 const SORT_SYMBOLS: Record<SortKey, string> = { site: "globe", title: "textformat" };
 
-export const SORT_MENU_ID = "sortTabs";
+const SORT_MENU_ID = "sortTabs";
 
 const sortChoice = (key: SortKey) => `${SORT_MENU_ID}:${key}`;
 

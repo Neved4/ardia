@@ -49,7 +49,7 @@ type PageInstance = { state: TabPage | undefined; mount: object | undefined };
 
 export type TileDoubleClick = (wasShown: boolean) => void;
 
-export const DOUBLE_CLICK_MS = 500;
+const DOUBLE_CLICK_MS = 500;
 
 let lastPlainClick: { press: TabPress; endedAt: number; shown: boolean } | null = null;
 

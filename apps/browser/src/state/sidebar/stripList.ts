@@ -1,6 +1,6 @@
 export type ListSection = { kind: "playing" | "recent" | "all"; ids: string[] };
 
-export const RECENT_ROWS = 5;
+const RECENT_ROWS = 5;
 
 export function stripListSections(genius: boolean, order: readonly string[], playing: ReadonlySet<string>, lastActive: (id: string) => number, activeId: string): ListSection[] {
   const all: ListSection = { kind: "all", ids: [...order] };

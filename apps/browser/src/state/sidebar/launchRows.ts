@@ -7,9 +7,9 @@ import { jsStartedAt } from "../telemetry/jsStart";
 
 type LaunchRowsRelease = "loaded" | "nopage" | "deadline" | "scroll" | "drag" | "profile" | "reveal" | "late";
 
-export const HOLD_MS = 1000;
-export const HOLD_WITHOUT_PAGE_MS = 250;
-export const LATE_MS = 3000;
+const HOLD_MS = 1000;
+const HOLD_WITHOUT_PAGE_MS = 250;
+const LATE_MS = 3000;
 const MAX_REPORTED_ROWS = 5000;
 const MAX_REPORTED_MS = 60_000;
 
@@ -40,9 +40,9 @@ let now = () => Date.now();
 let restored: string[] | null = null;
 let jsStart = jsStartedAt;
 
-export const noteRestoredWindows = (windowIds: string[]) => void (restored = [...windowIds]);
+const noteRestoredWindows = (windowIds: string[]) => void (restored = [...windowIds]);
 
-export const noteRestoredWindowsNow = () => noteRestoredWindows(useBrowser.getState().windowOrder);
+const noteRestoredWindowsNow = () => noteRestoredWindows(useBrowser.getState().windowOrder);
 
 export function releaseLaunchRows(windowId: string, by: LaunchRowsRelease | null) {
   if (!windows.delete(windowId)) return;
@@ -133,7 +133,7 @@ export function noteLaunchRowsCancelled() {
 
 export const launchRowsSettled = () => !useLaunchRows.getState().started || (!windows.size && growing === 0);
 
-export function launchRowsReport(): { later: number; ms: number | null; release: LaunchRowsRelease | null } {
+function launchRowsReport(): { later: number; ms: number | null; release: LaunchRowsRelease | null } {
   const ms = laterRows && mountedAt !== null && startedAt !== null ? Math.max(0, Math.round(mountedAt - startedAt)) : null;
   return { later: Math.min(laterRows, MAX_REPORTED_ROWS), ms: ms !== null && ms < MAX_REPORTED_MS ? ms : null, release: firstRelease };
 }
@@ -143,14 +143,3 @@ export function launchRowsFields() {
   return { sidebar_rows_later: later, sidebar_rows_ms: ms, sidebar_rows_release: release };
 }
 
-export function resetLaunchRowsForTests(clock?: () => number) {
-  stopWatching();
-  windows.clear();
-  startedAt = mountedAt = null;
-  firstRelease = null;
-  laterRows = growing = cancelled = 0;
-  restored = null;
-  now = clock ?? (() => Date.now());
-  jsStart = now();
-  useLaunchRows.setState({ started: false, held: {} });
-}

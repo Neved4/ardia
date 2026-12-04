@@ -8,13 +8,13 @@ import { pagerFor } from "../windows/profilePager";
 
 type SharedSides = { before: boolean; after: boolean };
 
-export function sharedTileSides(s: Pick<BrowserState, "profiles" | "profileOrder">, slot: number): SharedSides {
+function sharedTileSides(s: Pick<BrowserState, "profiles" | "profileOrder">, slot: number): SharedSides {
   const id = s.profileOrder[slot];
   const neighbour = (other: string | undefined) => !!id && !!other && topAppsShared(s, id, other);
   return { before: neighbour(s.profileOrder[slot - 1]), after: neighbour(s.profileOrder[slot + 1]) };
 }
 
-export function sharedTilesMotion(pos: Animated.Value, slot: number, width: number, { before, after }: SharedSides) {
+function sharedTilesMotion(pos: Animated.Value, slot: number, width: number, { before, after }: SharedSides) {
   const inputRange = [slot - 1, slot, slot + 1];
   return {
     opacity: pos.interpolate({ inputRange, outputRange: [before ? 0 : 1, 1, after ? 0 : 1], extrapolate: "clamp" }),
@@ -27,7 +27,7 @@ const HANDOFF = 0.001;
 type PlayerShifts = { before: number; after: number };
 const NO_SHIFT: PlayerShifts = { before: 0, after: 0 };
 
-export function stationaryPlayerMotion(pos: Animated.Value, slot: number, width: number, { before, after }: SharedSides, shifts: PlayerShifts = NO_SHIFT) {
+function stationaryPlayerMotion(pos: Animated.Value, slot: number, width: number, { before, after }: SharedSides, shifts: PlayerShifts = NO_SHIFT) {
   const handoff = [slot - 1, slot - 0.5 - HANDOFF, slot - 0.5, slot + 0.5, slot + 0.5 + HANDOFF, slot + 1];
   const beforeShown = before ? 0 : 1;
   const afterShown = after ? 0 : 1;

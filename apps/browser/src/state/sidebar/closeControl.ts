@@ -24,7 +24,7 @@ function closeKeyControl({ icon, title }: { icon: CloseControl["icon"]; title: s
   return control;
 }
 
-export function tabCloseControl(s: BrowserState, tabId: string): CloseControl {
+function tabCloseControl(s: BrowserState, tabId: string): CloseControl {
   const kind = closeKind(s, tabId);
   return kind === "removePin" ? REMOVE_PIN : closeKeyControl(CLOSE_KEY_CONTROLS[kind], s);
 }
@@ -35,7 +35,7 @@ export const useTabCloseControlWhile = (tabId: string, live: boolean) => useBrow
 
 const openMembers = (s: BrowserState, groupId: string) => (s.groups[groupId]?.tabIds ?? []).flatMap((id) => openPages(s, id));
 
-export function groupCloseControl(s: BrowserState, groupId: string): CloseControl | null {
+function groupCloseControl(s: BrowserState, groupId: string): CloseControl | null {
   if (!s.groups[groupId]) return null;
   if (!rootOf(s.groups, groupId)?.pinned) return CLOSE_GROUP;
   return openMembers(s, groupId).length ? UNLOAD_GROUP : null;

@@ -70,7 +70,7 @@ export function removeFromFolder(tabId: string) {
   useBrowser.setState((s) => leaveTileFolder(s, [tabId]));
 }
 
-export function tileFolderContextItems(count: number): MenuItem[] {
+function tileFolderContextItems(count: number): MenuItem[] {
   return [
     { id: "rename", title: "Rename…", symbol: "pencil" },
     { separator: true },

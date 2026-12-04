@@ -31,11 +31,11 @@ export function entryHeight(s: BrowserState, windowId: string, profileId: string
   return GROUP_BORDER * 2 + SIDEBAR_ROW.height + membersHeight(s, windowId, profileId, groupId);
 }
 
-export function entriesHeight(s: BrowserState, windowId: string, profileId: string, entries: string[]): number {
+function entriesHeight(s: BrowserState, windowId: string, profileId: string, entries: string[]): number {
   return entries.reduce((sum, e) => sum + entryHeight(s, windowId, profileId, e) + SIDEBAR_ROW.gap, 0) - (entries.length ? SIDEBAR_ROW.gap : 0);
 }
 
-export function entriesWithin(s: BrowserState, windowId: string, profileId: string, entries: string[], height: number): number {
+function entriesWithin(s: BrowserState, windowId: string, profileId: string, entries: string[], height: number): number {
   let top = 0;
   let n = 0;
   while (n < entries.length && top < height) top += entryHeight(s, windowId, profileId, entries[n++]!) + SIDEBAR_ROW.gap;
@@ -43,16 +43,16 @@ export function entriesWithin(s: BrowserState, windowId: string, profileId: stri
 }
 
 const EAGER_FIRST_PAINT_ENTRIES = 64;
-export const FIRST_PAINT_HEIGHT = 2400;
+const FIRST_PAINT_HEIGHT = 2400;
 
-export function firstPaintEntries(s: BrowserState, windowId: string, profileId: string, entries: string[], lazy: boolean): number {
+function firstPaintEntries(s: BrowserState, windowId: string, profileId: string, entries: string[], lazy: boolean): number {
   if (!lazy) return EAGER_FIRST_PAINT_ENTRIES;
   return Math.max(1, entriesWithin(s, windowId, profileId, entries, windowRootSize(s, windowId)?.height ?? FIRST_PAINT_HEIGHT));
 }
 
 export const startsOffScreen = (lazy: boolean, current: boolean) => lazy && !current;
 
-export function rowSpan(
+function rowSpan(
   s: BrowserState,
   windowId: string,
   profileId: string,

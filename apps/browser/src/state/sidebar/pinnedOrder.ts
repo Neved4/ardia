@@ -10,7 +10,7 @@ import { mainWindowFor } from "../windows/small";
 import { sidebarEntries } from "./entries";
 import { entryId, entryKey, parseEntry } from "./entryKey";
 
-export function anchorKey(s: Pick<BrowserState, "tabs" | "groups" | "splits" | "windows">, entry: string): string {
+function anchorKey(s: Pick<BrowserState, "tabs" | "groups" | "splits" | "windows">, entry: string): string {
   const { kind, id } = parseEntry(entry);
   if (kind === "split") {
     const panes = splitTabIdsOf(s.splits[id]) ?? [];
@@ -24,7 +24,7 @@ export function anchorKey(s: Pick<BrowserState, "tabs" | "groups" | "splits" | "
 const foldersOf = (folders: Record<string, LiveFolder>, order: string[], profileId: string): LiveFolder[] =>
   order.map((id) => folders[id]).filter((f): f is LiveFolder => f?.profileId === profileId);
 
-export function withLiveFolders(entries: string[], keys: string[], folders: Pick<LiveFolder, "id" | "after">[]): string[] {
+function withLiveFolders(entries: string[], keys: string[], folders: Pick<LiveFolder, "id" | "after">[]): string[] {
   if (!folders.length) return entries;
   const known = new Set(keys);
   const at = (after: string | null) => folders.filter((f) => f.after === after).map((f) => entryKey("live", f.id));
@@ -34,7 +34,7 @@ export function withLiveFolders(entries: string[], keys: string[], folders: Pick
   return out;
 }
 
-export function liveAnchors(sequence: string[], keyOf: (entry: string) => string): { id: string; after: string | null }[] {
+function liveAnchors(sequence: string[], keyOf: (entry: string) => string): { id: string; after: string | null }[] {
   let after: string | null = null;
   const out: { id: string; after: string | null }[] = [];
   for (const entry of sequence) {
@@ -63,17 +63,6 @@ export function arrangeLive(sequence: string[]) {
   const s = useBrowser.getState();
   const profileId = sequence.flatMap((e) => live().folders[entryId(e, "live") ?? ""]?.profileId ?? [])[0];
   arrangeFolders(liveAnchors(sequence.filter((e) => stillPinned(s, e, profileId)), (e) => anchorKey(s, e)));
-}
-
-export function moveLiveFolder(windowId: string, folderId: string, delta: -1 | 1) {
-  const folder = live().folders[folderId];
-  if (!folder) return;
-  const sequence = pinnedSequence(useBrowser.getState(), live().folders, live().folderOrder, windowId, folder.profileId);
-  const i = sequence.indexOf(entryKey("live", folderId));
-  const j = i + delta;
-  if (i < 0 || j < 0 || j >= sequence.length) return;
-  [sequence[i], sequence[j]] = [sequence[j]!, sequence[i]!];
-  arrangeLive(sequence);
 }
 
 function keepLiveAnchors(s: BrowserState, prev: BrowserState) {

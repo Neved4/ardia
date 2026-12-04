@@ -39,7 +39,7 @@ export const LANDING = 2;
 export const SPLIT_LEFT = 4;
 export const SPLIT_RIGHT = 8;
 
-export const markOf = (m: DragMarks, key: string): number =>
+const markOf = (m: DragMarks, key: string): number =>
   (m.sources.has(key) ? SOURCE : 0) | (m.landing === key ? LANDING : 0) | (m.split?.key === key ? (m.split.side === "left" ? SPLIT_LEFT : SPLIT_RIGHT) : 0);
 
 const markWatches = new WeakMap<StoreApi<DragMarks>, KeyedWatch>();

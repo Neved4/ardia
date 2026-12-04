@@ -12,7 +12,7 @@ export const PINNED_FOLD_TITLES = { collapse: "Collapse Pinned Tabs", expand: "E
 
 export const pinnedCollapsed = (s: Pick<BrowserState, "profiles">, profileId: string): boolean => !!s.profiles[profileId]?.pinnedCollapsed;
 
-export function setPinnedCollapsed(profileId: string, collapsed: boolean) {
+function setPinnedCollapsed(profileId: string, collapsed: boolean) {
   const s = useBrowser.getState();
   if (!s.profiles[profileId] || pinnedCollapsed(s, profileId) === collapsed) return;
   updateProfile(profileId, { pinnedCollapsed: collapsed });
