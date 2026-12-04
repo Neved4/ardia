@@ -3,7 +3,7 @@
 // bundled with esbuild and those modules are stubbed. Missing named exports are
 // discovered from the bundler's errors and added to the stubs until it builds.
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
@@ -23,9 +23,35 @@ function copyFixtures(entry) {
   if (existsSync(src)) cpSync(src, join(dir, "fixtures"), { recursive: true });
 }
 
+// Named imports from the native packages are read from source up front. The bundler reports only
+// some of them as missing, and an unreported name is left undeclared in the bundle (ReferenceError).
+const SRC = fileURLToPath(new URL("../src", import.meta.url));
+const NATIVE_IMPORT = /(?:import|export)\s*(?:type\s+)?\{([^}]*)\}\s*from\s*["'](@ardia\/(?:shell|ardiacore))["']/g;
+function nativeNamesFromSource() {
+  const found = new Map();
+  const walk = (dir) => {
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      const at = join(dir, ent.name);
+      if (ent.isDirectory()) { if (ent.name !== "node_modules") walk(at); continue; }
+      if (!/\.(ts|tsx|mjs|js)$/.test(ent.name)) continue;
+      const text = readFileSync(at, "utf8");
+      for (const hit of text.matchAll(NATIVE_IMPORT)) {
+        const set = found.get(hit[2]) ?? new Set();
+        for (const spec of hit[1].split(",")) {
+          const name = spec.replace(/^\s*type\s+/, "").split(/\s+as\s+/)[0].trim();
+          if (name && name !== "default" && !name.startsWith("type ")) set.add(name);
+        }
+        found.set(hit[2], set);
+      }
+    }
+  };
+  walk(SRC);
+  return found;
+}
+
 async function bundle(entry) {
   const { build } = await import("esbuild");
-  const names = new Map();
+  const names = nativeNamesFromSource();
   for (let round = 0; round < 500; round++) {
     const plugin = {
       name: "native-stubs",
