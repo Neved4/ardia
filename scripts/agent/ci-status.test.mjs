@@ -530,3 +530,17 @@ test("a wait gives up with 124 at its deadline, and an unreachable GitHub answer
   assert.equal(failed.status, 2);
   assert.match(failed.stderr, /no fresh answer for #7 \(graphql: dial tcp: connection refused; runs: dial tcp: connection refused/);
 });
+
+// Seeded property: a new head never reads green from checks that were fetched before it
+// had time to settle. A PR whose head was first seen at the poll is not answered green
+// inside AC_CI_SETTLE seconds, however complete its rollup looks.
+for (let seed = 1; seed <= 10; seed++) {
+  test(`seed ${seed}: a head first seen now is not green inside the settle window`, (t) => {
+    const settle = 2 + (seed % 3);
+    const { dir, setPrs, run } = fixture(t);
+    const head = `${seed}`.padStart(8, "c").padEnd(40, "c");
+    setPrs(pr(40 + seed, { state: "SUCCESS", head, checks: [["build", "COMPLETED", "SUCCESS"]] }));
+    const early = run(["--wait", `${40 + seed}`, "--until", "green", "--deadline", "1"], { AC_CI_SETTLE: String(settle) });
+    assert.equal(early.status, 124, `seed ${seed}: answered green inside a ${settle}s settle window: ${early.stdout}${early.stderr}`);
+  });
+}
