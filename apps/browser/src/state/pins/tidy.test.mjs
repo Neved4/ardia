@@ -399,6 +399,7 @@ test("Undo of Tidy on tabs puts every tab back in its place and removes Tidy's g
 
 test("pinning a tab Tidy moved takes Undo away, so Undo can't unpin it", () => {
   reset();
+  S().updateSettings({ tidyTabs: true });
   const { w, ids: [f1, , f2] } = windowWith("https://figma.com/1", "https://github.com/1", "https://figma.com/2");
   tidyWithToast(w, "tabs");
   assert.equal(useToasts.getState().toasts[w]?.action?.title, "Undo");
