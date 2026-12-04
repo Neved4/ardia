@@ -7,16 +7,16 @@ import { consentToken } from "../telemetry/client";
 import type { ConsentToken } from "../telemetry/choice";
 import { downloadsIn } from "./downloadsSlice";
 
-export const hasClearableDownloads = (s: BrowserState, windowId: string) => downloadsIn(s, windowId).some((d) => d.state !== "downloading");
+const hasClearableDownloads = (s: BrowserState, windowId: string) => downloadsIn(s, windowId).some((d) => d.state !== "downloading");
 
-export function downloadsMenuItems(s: BrowserState, windowId: string): MenuItem[] {
+function downloadsMenuItems(s: BrowserState, windowId: string): MenuItem[] {
   return sections(
     [{ id: "downloads:show", title: "Show Downloads", symbol: "arrow.down.circle", ...menuShortcut("downloads", s) }],
     [{ id: "downloads:clear", title: "Clear Downloads", symbol: "xmark.circle", enabled: hasClearableDownloads(s, windowId) }],
   );
 }
 
-export function runDownloadsMenuChoice(windowId: string, choice: string | null, consent: ConsentToken | null) {
+function runDownloadsMenuChoice(windowId: string, choice: string | null, consent: ConsentToken | null) {
   const s = useBrowser.getState();
   if (choice === "downloads:show") {
     if (!s.windowUi[windowId]?.downloadsOpen) s.setDownloadsOpen(windowId, true);

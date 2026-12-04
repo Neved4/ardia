@@ -13,7 +13,7 @@ import { consentToken } from "../telemetry/client";
 
 type DownloadMenuState = { held: boolean; downloading: boolean; paused: boolean; opensWhenDone: boolean; fileExists: boolean };
 
-export function downloadMenuItems(d: DownloadMenuState): MenuItem[] {
+function downloadMenuItems(d: DownloadMenuState): MenuItem[] {
   const lead: MenuItem[] = d.held
     ? [
         { id: "keep", title: "Keep", symbol: "checkmark.circle" },

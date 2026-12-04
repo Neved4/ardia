@@ -21,7 +21,7 @@ export type DownloadsSlice = {
 
 const MAX_DOWNLOADS = 100;
 
-export function downloadEngineProfile(profile: string | undefined): string {
+function downloadEngineProfile(profile: string | undefined): string {
   const trimmed = (profile ?? "").replace(/[\\/]+$/, "");
   const slash = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
   const folder = slash < 0 ? trimmed : trimmed.slice(slash + 1);

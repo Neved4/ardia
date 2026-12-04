@@ -12,7 +12,7 @@ type OpenDownloadDeps = {
 
 const SYSTEM: OpenDownloadDeps = { open: openFile, reveal: revealFile };
 
-export const isArchive = (path: string) => ARCHIVE.test(path);
+const isArchive = (path: string) => ARCHIVE.test(path);
 
 export async function openDownload(path: string, deps: OpenDownloadDeps = SYSTEM, mayGoOn: () => boolean = () => true): Promise<boolean> {
   if (!PLATFORM_FEATURES.unpacksArchivesSilently || !isArchive(path)) return deps.open(path);
