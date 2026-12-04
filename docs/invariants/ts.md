@@ -36,3 +36,11 @@ Existing suite: `node --test generate.test.mjs hosts.test.mjs` in packages/hosta
 | The real bootstrap keeps every deadline it had before the schema owned them | packages/hostapi | existing test (repo) | generate.test.mjs "the real bootstrap keeps every deadline it had before the schema owned them" |
 
 These rows are existing repo tests, not new proofs. I have not run mutation checks on them.
+
+## packages/sync (HLC clock)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| Successive ticks are strictly increasing, including when the wall clock stands still or goes back | packages/sync/src/hlc.ts `Clock.tick` | seeded property (200 runs x 200 ticks) | packages/sync/src/hlc.invariants.test.ts "successive ticks are strictly increasing..." |
+| A tick after observing a remote stamp is strictly after that stamp | src/hlc.ts `Clock.observe`, `tick` | seeded property (200 runs) + mutation-checked (disabling `observe` fails 1 test) | "a tick after observing a remote stamp is strictly after that stamp" |
+| Observing an older stamp never moves the clock back | src/hlc.ts `Clock.observe` | unit | "observing an older stamp never moves the clock back" |
