@@ -2585,10 +2585,14 @@
   );
   for (const type of ["keydown", "mousedown", "touchstart"]) addEventListener(type, noteUndirectedInput, { passive: true, capture: true });
   addEventListener("mousemove", (e) => e.buttons && noteUndirectedInput(), { passive: true, capture: true });
-  const scrollTopOf = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop").get;
-  const scrollHeightOf = Object.getOwnPropertyDescriptor(Element.prototype, "scrollHeight").get;
-  const clientHeightOf = Object.getOwnPropertyDescriptor(Element.prototype, "clientHeight").get;
-  const clientWidthOf = Object.getOwnPropertyDescriptor(Element.prototype, "clientWidth").get;
+  const elementGetter = (name) => {
+    const get = Object.getOwnPropertyDescriptor(Element.prototype, name).get;
+    return (el) => apply(get, el, []);
+  };
+  const scrollTopOf = elementGetter("scrollTop");
+  const scrollHeightOf = elementGetter("scrollHeight");
+  const clientHeightOf = elementGetter("clientHeight");
+  const clientWidthOf = elementGetter("clientWidth");
   const measureScroll = guard(() => {
     const target = scrollTarget;
     scrollTarget = null;

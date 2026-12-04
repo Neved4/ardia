@@ -124,7 +124,19 @@ test("the selection report takes its text from the browser, not a page-replaced 
   assert.equal(report.text, "Select this sentence please.");
 });
 
-test("a scroll report does not use a scrollTop the page forged on the scrolling element", async (t) => {
+test("a scroll report reads the real scroll position, and ignores a scrollTop the page forged", async (t) => {
+  const { page, sent } = await open(
+    t,
+    `<div style="height: 5000px">tall</div>`,
+  );
+  await page.evaluate(() => window.scrollTo(0, 2000));
+  await page.waitForFunction(() => window.scrollY > 0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForFunction(() => window.scrollY === 0);
+  assert.ok(await waitFor(() => sent.some(([kind, data]) => kind === "scroll" && data.state === "top")), "a real scroll to the top was not reported");
+});
+
+test("a scroll report does not report the top while the page is scrolled down, when the page forged scrollTop", async (t) => {
   const { page, sent } = await open(
     t,
     `<div style="height: 5000px">tall</div>
@@ -134,7 +146,8 @@ test("a scroll report does not use a scrollTop the page forged on the scrolling 
   );
   await page.evaluate(() => window.scrollTo(0, 1000));
   await page.waitForFunction(() => window.scrollY > 0);
-  assert.ok(await waitFor(() => page.evaluate(() => window.scrollY > 0)), "the page did not scroll");
+  await page.evaluate(() => window.scrollTo(0, 2000));
+  await page.waitForFunction(() => window.scrollY === 2000);
   const tops = sent.filter(([kind, data]) => kind === "scroll" && data.state === "top");
   assert.deepEqual(tops, [], "the report said the page was at the top while it was scrolled down");
 });
