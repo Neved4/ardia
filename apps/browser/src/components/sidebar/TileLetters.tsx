@@ -9,7 +9,7 @@ import { cleanTileLetters, tileLetterOf, TILE_LETTERS_MAX } from "../../lib/tile
 import { consentToken } from "../../state/telemetry/choice";
 import { ICON_PICKER, ICON_PICKER_SHADOW } from "../iconPicker/tokens";
 
-export const TILE_LETTERS_WIDTH = 236;
+const TILE_LETTERS_WIDTH = 236;
 
 type Target = NonNullable<ReturnType<typeof useSidebarUi.getState>["tileLetters"]>;
 type Room = { width: number; height: number };
@@ -19,7 +19,7 @@ export function TileLetters({ windowId }: { windowId: string }) {
   return target ? <TileLettersPanel key={target.tabId} target={target} /> : null;
 }
 
-export function placeTileLetters(anchor: Target["anchor"], room: Room, height: number) {
+function placeTileLetters(anchor: Target["anchor"], room: Room, height: number) {
   const { anchorGap, windowMargin } = ICON_PICKER;
   const box = anchor ?? { x: room.width / 2, y: windowMargin, width: 0, height: 0 };
   const left = Math.max(windowMargin, Math.min(box.x + box.width / 2 - TILE_LETTERS_WIDTH / 2, room.width - windowMargin - TILE_LETTERS_WIDTH));
@@ -30,12 +30,12 @@ export function placeTileLetters(anchor: Target["anchor"], room: Room, height: n
   return { top, left };
 }
 
-export const lettersHint = (draft: string, siteLetter: string) => {
+const lettersHint = (draft: string, siteLetter: string) => {
   const shown = draft.trim() ? cleanTileLetters(draft) : null;
   return shown ? `The tile shows “${shown}”.` : `Up to ${TILE_LETTERS_MAX}. Leave it empty for the site’s letter${siteLetter ? `, “${siteLetter}”` : ""}.`;
 };
 
-export function TileLettersPanel({ target }: { target: Target }) {
+function TileLettersPanel({ target }: { target: Target }) {
   const theme = useTheme();
   const own = useTab(target.tabId, (t) => t?.tileLetters ?? "");
   const siteLetter = useTab(target.tabId, (t) => (t ? tileLetterOf(t.url, t.customTitle ?? t.title) : ""));

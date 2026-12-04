@@ -23,7 +23,7 @@ const REVEAL_AHEAD = 0.25;
 
 type FoldState = { open: Animated.Value; moving: boolean; finish: () => void };
 
-export const FoldSettling = createContext(false);
+const FoldSettling = createContext(false);
 
 type FoldStep = "rest" | "snap" | "move";
 type FoldMotion = { collapsed: boolean; step: FoldStep };

@@ -3,7 +3,7 @@ import type { StoreApi } from "zustand";
 import { dragMarksOf, type DragMarks, markDrag } from "../../state/sidebar/dragMarks";
 import { type Frame, inside, measure } from "./dragModel";
 
-export const PROFILE_HOLD_MS = 500;
+const PROFILE_HOLD_MS = 500;
 export const EDGE_HOLD_MS = 550;
 const EDGE_BAND = 16;
 

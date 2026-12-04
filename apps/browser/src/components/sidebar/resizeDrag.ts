@@ -9,21 +9,21 @@ type ResizeBounds = { min: number; max: number };
 const band = (over: number) => BAND * (1 - Math.exp(-over / BAND_SCALE));
 const unband = (stretch: number) => -BAND_SCALE * Math.log(1 - Math.min(stretch, BAND - 0.01) / BAND);
 
-export function rubberBand(width: number, { min, max }: ResizeBounds): number {
+function rubberBand(width: number, { min, max }: ResizeBounds): number {
   if (width > max) return max + band(width - max);
   if (width < min) return min - band(min - width);
   return width;
 }
 
-export function unstretch(width: number, { min, max }: ResizeBounds): number {
+function unstretch(width: number, { min, max }: ResizeBounds): number {
   if (width > max) return max + unband(width - max);
   if (width < min) return min - unband(min - width);
   return width;
 }
 
-export const clampWidth = (width: number, { min, max }: ResizeBounds) => Math.min(max, Math.max(min, width));
+const clampWidth = (width: number, { min, max }: ResizeBounds) => Math.min(max, Math.max(min, width));
 
-export const grabbedWidth = (width: number, direction: 1 | -1, pointerFromEdge: number) => width + direction * pointerFromEdge;
+const grabbedWidth = (width: number, direction: 1 | -1, pointerFromEdge: number) => width + direction * pointerFromEdge;
 
 export type ResizeDragOptions = ResizeBounds & {
   direction: 1 | -1;

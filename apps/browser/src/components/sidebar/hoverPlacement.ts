@@ -2,8 +2,8 @@ import type { SidebarSide } from "../../state/browser/model";
 import type { Anchor } from "../../state/sidebar/sidebarUi";
 import { space } from "../ui/tokens";
 
-export const HOVER_CARD_GAP = 8;
-export const HOVER_CARD_PAD = space.ml;
+const HOVER_CARD_GAP = 8;
+const HOVER_CARD_PAD = space.ml;
 export const HOVER_CARD_HEADER = 18;
 const WINDOW_MARGIN = 8;
 

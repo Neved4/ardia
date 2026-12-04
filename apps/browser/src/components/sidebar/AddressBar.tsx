@@ -38,7 +38,7 @@ const { edge: EDGE } = HEADER_TOOLS;
 const LIGHTS_Y = ARC_LIGHTS_CENTER[1];
 const PLATE = HEADER_TOOLS.plate;
 
-export function useHeaderToggleX(windowId: string): number {
+function useHeaderToggleX(windowId: string): number {
   useWindowChrome();
   const windowFullScreen = useWindowFullScreen(windowId);
   const pageFullScreen = !!useFullscreenTab(windowId);

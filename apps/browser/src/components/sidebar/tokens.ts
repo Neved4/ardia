@@ -233,7 +233,7 @@ type FolderStyle = Settings["folderStyle"];
 
 const FOLDER_NEUTRAL = { dark: "#FFFFFF", light: "#6E6E73" } as const;
 
-export const FOLDER_OUTLINE_CONTRAST = 3.3;
+const FOLDER_OUTLINE_CONTRAST = 3.3;
 
 const FOLDER_INK = {
   light: { outlineStart: 0.62, outlineEnd: 0.2, outlineChroma: 1, pastelChroma: 2, pastelChromaMax: 0.1, face: 0.94, faceChroma: 0.6, faceChromaMax: 0.05, insideTop: 0.3, insideBottom: 0.55 },

@@ -1,4 +1,4 @@
-export const FOLD_ROWS_PER_FRAME = 4;
+const FOLD_ROWS_PER_FRAME = 4;
 
 export type FoldMount = { collapsed: boolean; shown: number };
 

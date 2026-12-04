@@ -80,7 +80,7 @@ function useEntryNodes(entries: string[]) {
   };
 }
 
-export const GroupBlock = memo(function GroupBlock({
+const GroupBlock = memo(function GroupBlock({
   groupId,
   section,
   parentGroup,

@@ -9,7 +9,7 @@ import { seenSliding, type ListViewport } from "./listViewport";
 export type Section = { list: string[]; base: number };
 type GroupPlaces = { sections: Section[]; membersOf: (s: BrowserState, groupId: string) => string[]; membersTop: (members: string[]) => number; height: Height };
 
-export function groupMembersTop(s: BrowserState, groupId: string, places: GroupPlaces, depth = 0): number | null {
+function groupMembersTop(s: BrowserState, groupId: string, places: GroupPlaces, depth = 0): number | null {
   const key = entryKey("group", groupId);
   for (const section of places.sections) {
     const at = section.list.includes(key) ? offsets(s, section.list, places.height).at.get(key) : undefined;

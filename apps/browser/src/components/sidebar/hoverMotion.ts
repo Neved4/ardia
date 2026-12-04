@@ -6,7 +6,7 @@ import { hoverCardAt, hoverCardBox, type HoverCardFrame } from "./hoverPlacement
 import { SIDEBAR_MOTION } from "./tokens";
 import { whenRowsStill } from "../../state/sidebar/hover";
 
-export const HOVER_CARD_FADE_MS = SIDEBAR_MOTION.hoverCardFade;
+const HOVER_CARD_FADE_MS = SIDEBAR_MOTION.hoverCardFade;
 
 const fade = curve.fade;
 

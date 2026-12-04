@@ -11,11 +11,11 @@ const SCROLLED_PAST = 0.5;
 
 type ScrollSpan = { offset: number; viewport: number; content: number };
 
-export function scrolledPastTop(offset: number): boolean {
+function scrolledPastTop(offset: number): boolean {
   return offset >= SCROLLED_PAST;
 }
 
-export function hiddenBelow({ offset, viewport, content }: ScrollSpan): boolean {
+function hiddenBelow({ offset, viewport, content }: ScrollSpan): boolean {
   return viewport > 0 && offset + viewport < content - 1;
 }
 

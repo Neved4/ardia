@@ -27,7 +27,7 @@ const ACCENT_SHARE = 0.32;
 const ACCENT_MIN_CHROMA = 0.02;
 const PANE_CHROMA_MAX = 0.07;
 const PANE_CHROMA_PER_LIGHTNESS = 0.3;
-export const MIN_PANE_TEXT_CONTRAST = 4.5;
+const MIN_PANE_TEXT_CONTRAST = 4.5;
 
 const labOf = (color: string): Lab => {
   const [r, g, b] = parseColor(color);
@@ -38,7 +38,7 @@ const inGamut = (lab: Lab) => fromOklab(lab).every((v) => v >= -1e-4 && v <= 1 +
 
 const hexOf = (lab: Lab) => toHex(fromOklab(lab).map((v) => Math.min(1, Math.max(0, v)) * 255));
 
-export function toneStep(surface: string, accent: string, lightness: number): string {
+function toneStep(surface: string, accent: string, lightness: number): string {
   const [l, a, b] = labOf(surface);
   const [, pa, pb] = labOf(accent);
   const accentChroma = Math.hypot(pa, pb);
@@ -109,7 +109,7 @@ export function profileSurfaces(theme: Pick<Theme, "dark" | "windowTint" | "tabS
   return surfaces;
 }
 
-export function contrastRatio(text: string, fill: string): number {
+function contrastRatio(text: string, fill: string): number {
   const shown = over(hex(text), fill);
   const [x, y] = [luminance(shown), luminance(fill)];
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);

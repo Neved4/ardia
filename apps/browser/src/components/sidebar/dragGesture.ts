@@ -9,7 +9,7 @@ type DragGestureTarget = {
   end: (commit: boolean) => void;
 };
 
-export const leavesClickSlop = ({ dx, dy }: Travel) => Math.hypot(dx, dy) > TAB_CLICK_SLOP;
+const leavesClickSlop = ({ dx, dy }: Travel) => Math.hypot(dx, dy) > TAB_CLICK_SLOP;
 
 export function dragGesture(draggable: boolean, target: DragGestureTarget) {
   return {

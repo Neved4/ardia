@@ -5,7 +5,7 @@ export const SEARCH_MAX_ROWS = 10;
 export const SEARCH_SECTION_TOP = space.s;
 export const SEARCH_LABEL_PAD = space.xs;
 
-export const sectionHeading = () => SEARCH_SECTION_TOP + SEARCH_LABEL_PAD * 2 + sidebarLineHeight.caption;
+const sectionHeading = () => SEARCH_SECTION_TOP + SEARCH_LABEL_PAD * 2 + sidebarLineHeight.caption;
 
 export function listOffsetOf(sectionSizes: readonly number[], row: number): number {
   const heading = sectionHeading();

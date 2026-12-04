@@ -65,7 +65,7 @@ export type RowHoverCell = {
   refresh(): void;
 };
 
-export function rowHoverCell(windowId: string): RowHoverCell {
+function rowHoverCell(windowId: string): RowHoverCell {
   const cell: RowHoverCell = {
     hovered: false,
     plain: true,
@@ -83,7 +83,7 @@ export function rowHoverCell(windowId: string): RowHoverCell {
   return cell;
 }
 
-export const cellHovered = (cell: RowHoverCell) => cell.hovered && !rowsCovered(cell.windowId);
+const cellHovered = (cell: RowHoverCell) => cell.hovered && !rowsCovered(cell.windowId);
 
 export function useCellHovered(cell: RowHoverCell): boolean {
   const [, refresh] = useReducer((n: number) => n + 1, 0);
