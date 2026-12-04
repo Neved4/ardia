@@ -11,3 +11,13 @@ Verification: fixed-seed property tests run with `node --test` (not proofs). Mut
 | A url with no tracking parameters is returned unchanged | src/cleanUrl.ts `cleanUrlReport` | unit | "leaves a url with no tracking parameters unchanged" |
 | removedTracker is true exactly when a tracker is removed | src/cleanUrl.ts `cleanUrlReport` | unit | "reports a removed tracker exactly when it removes one" |
 | Non-http(s) urls are returned unchanged | src/cleanUrl.ts `cleanUrlReport` | unit | "leaves non-http urls unchanged" |
+
+## packages/core calculator
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| evaluate returns only finite numbers or null | packages/core/src/calculator.ts `evaluate` | seeded property (2000 expressions) + mutation-checked (removing the finiteness guard fails 2 tests) | packages/core/src/calculator.invariants.test.ts "evaluate returns only finite numbers or null" |
+| calculate's display never shows NaN or Infinity | src/calculator.ts `calculate` | seeded property (2000 expressions) | "calculate's display never shows a non-finite number" |
+| calculate refuses an empty or over-200-character expression | src/calculator.ts `calculate` | unit | "calculate refuses an empty or over-long expression" |
+| calculate refuses a date and a dotted version number | src/calculator.ts `calculate` | unit | "calculate refuses a date and a dotted version number" |
+| A plain sum evaluates to its exact value | src/calculator.ts `calculate`, `evaluate` | unit | "a plain sum evaluates to its exact value" |
