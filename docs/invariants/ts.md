@@ -155,3 +155,13 @@ Status: unverified on this machine (platform). Needs a Linux x86-64 run of `carg
 | --- | --- | --- | --- |
 | The cached prefix index (baseKeysWith) always equals a fresh scan of the base store after any sequence of putBase and dropBase | packages/sync/src/scopeKeys.ts `baseKeysWith`, `putBase`, `dropBase` | seeded (300 sequences x 40 steps) + mutation-checked (skipping the cache update on insert fails 1 test) | packages/sync/src/scopeKeys.invariants.test.ts "the cached prefix index always matches a fresh scan of the base store" |
 | visible() hides a record whose value is null and shows the rest under the prefix | packages/sync/src/scopeKeys.ts `visible` | unit | "visible() hides a record whose value is null and shows the others under the prefix" |
+
+## packages/sync (fractional list positions)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| assignPositions returns keys strictly increasing in list order, for seeded inputs with missing, blank and duplicate keys | packages/sync/src/order.ts `assignPositions`, `positionBetween` | seeded (300 inputs of up to 12 items) + mutation-checked (collapsing unordered positions fails 2 tests) | packages/sync/src/order.invariants.test.ts "assigned positions are strictly increasing in list order" |
+| An already-ordered list keeps its keys unchanged | src/order.ts `assignPositions` | unit | "a list of already-ordered keys keeps them unchanged" |
+| Two equal keys still get strictly increasing positions | src/order.ts `assignPositions` | unit | "two equal keys are still given strictly increasing positions" |
+
+Note: the test does not cover positionBetween's inverted-range throw directly, and key length is bounded to 3 characters in the seeded generator.
