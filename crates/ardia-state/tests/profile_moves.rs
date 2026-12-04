@@ -357,6 +357,65 @@ fn an_end_drop_into_another_profiles_pinned_rows_lands_after_its_rows() {
     check_invariants(&w.state);
 }
 
+#[test]
+fn a_tab_dropped_above_a_deeply_nested_group_header_stays_above_it() {
+    let Spaces {
+        mut w,
+        win,
+        work,
+        ids,
+    } = spaces();
+    let outer = w
+        .act(Action::GroupTabs {
+            tabs: vec![ids["x"].clone()],
+            name: "Outer".into(),
+            pinned: false,
+        })
+        .group
+        .expect("the outer group");
+    let middle = w
+        .act(Action::GroupTabs {
+            tabs: vec![ids["y"].clone()],
+            name: "Middle".into(),
+            pinned: false,
+        })
+        .group
+        .expect("the middle group");
+    let header = w
+        .act(Action::GroupTabs {
+            tabs: vec![ids["z"].clone()],
+            name: "Header".into(),
+            pinned: false,
+        })
+        .group
+        .expect("the header group");
+    w.act(Action::MoveGroup {
+        group: middle.clone(),
+        before: None,
+        pinned: false,
+        parent: Some(outer.clone()),
+    });
+    w.act(Action::MoveGroup {
+        group: header.clone(),
+        before: None,
+        pinned: false,
+        parent: Some(middle.clone()),
+    });
+    w.act(Action::DropTabsInProfile {
+        tabs: vec![ids["a"].clone()],
+        profile: work.clone(),
+        before: Some(ids["z"].clone()),
+        lane: ardia_state::actions::ProfileLane::List(Some(middle.clone())),
+    });
+    assert_eq!(w.state.tabs[&ids["a"]].profile_id, work);
+    assert_eq!(
+        w.state.groups[&middle].tab_ids,
+        [ids["y"].clone(), ids["a"].clone(), ids["z"].clone()]
+    );
+    assert_eq!(hosts(&w, &win, &work), ["x", "y", "a", "z"]);
+    check_invariants(&w.state);
+}
+
 fn sharing_spaces() -> (World, ardia_state::WindowId, ardia_state::ProfileId) {
     let mut s = World::new().state;
     let work = ardia_state::ProfileId::new("work");
