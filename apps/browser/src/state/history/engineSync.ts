@@ -17,13 +17,13 @@ import { consentToken } from "../telemetry/client";
 import { warnFor } from "../telemetry/logs";
 
 const LEGACY_FILE = "history.json";
-export const INDEX_DEADLINE_MS = 2000;
+const INDEX_DEADLINE_MS = 2000;
 const LEGACY_TOLERANCE_MS = 60_000;
 const CHUNK = 500;
 const LEGACY_KEPT_MS = 15_000;
-export const GAP_REPORT_MS = 30_000;
+const GAP_REPORT_MS = 30_000;
 const MAX_GAP_REPORTS = 10;
-export const MAX_UNTITLED_VISITS = 500;
+const MAX_UNTITLED_VISITS = 500;
 
 const store = () => useBrowser.getState();
 const profileLabel = (engine: string) => (engine ? "another profile" : "the default profile");
@@ -122,8 +122,6 @@ function forgetIndexTimer(engine: string) {
   if (timer) clearTimeout(timer);
   indexTimers.delete(engine);
 }
-
-export const historyIndexesPending = () => indexTimers.size;
 
 function forgetIndexTimers() {
   for (const engine of [...indexTimers.keys()]) forgetIndexTimer(engine);
@@ -251,7 +249,7 @@ function applyPending() {
 
 type LegacyFile = { history?: Record<string, HistoryEntry[]> };
 
-export const migrateHistoryFile = ({ keepMs = LEGACY_KEPT_MS } = {}) => migrateLegacyFile<LegacyFile>(LEGACY_FILE, "history", moveHistory, keepMs);
+const migrateHistoryFile = ({ keepMs = LEGACY_KEPT_MS } = {}) => migrateLegacyFile<LegacyFile>(LEGACY_FILE, "history", moveHistory, keepMs);
 
 async function moveHistory(file: LegacyFile) {
   const s = store();
@@ -279,61 +277,6 @@ async function moveHistory(file: LegacyFile) {
   }
 }
 
-export function startHistory() {
-  const events = onHistoryChanged(changed);
-  const loadAll = (s: Pick<BrowserState, "profiles">) => {
-    for (const engine of openedEngineProfiles(s)) if (!loaded.has(engine) && !currentLoad(engine)) void load(engine);
-  };
-  let moving = readDocument(LEGACY_FILE) !== null;
-  let stopped = false;
-  if (!moving) loadAll(store());
-  const migrate = () => {
-    if (stopped) return;
-    void migrateHistoryFile().then((result) => {
-      legacyMoved = result !== "kept";
-      if (moving) {
-        moving = false;
-        loadAll(store());
-      } else if (result === "moved") void reloadHistory();
-      else if (legacyMoved) for (const engine of loaded) setView(engine, viewOf(engine));
-    });
-  };
-  if (moving) afterFirstWindow(migrate);
-  else migrate();
-  const stop = useBrowser.subscribeTo(["profiles"], (s, prev) => {
-    if (s.profiles === prev.profiles) return;
-    const inStore = engineProfiles(s);
-    for (const engine of loaded) if (!inStore.includes(engine)) loaded.delete(engine);
-    for (const engine of [...indexTimers.keys()]) if (!inStore.includes(engine)) forgetIndexTimer(engine);
-    if (!moving) loadAll(s);
-  });
-  const opened = onProfilesOpened(() => {
-    if (!moving) loadAll(store());
-  });
-  const unloaded = onProfilesUnloaded((engines) => {
-    for (const engine of engines) {
-      unloads.set(engine, (unloads.get(engine) ?? 0) + 1);
-      loaded.delete(engine);
-      forgetIndexTimer(engine);
-    }
-  });
-  const quitting = onQuittingChanged((on) => on && forgetIndexTimers());
-  return () => {
-    stopped = true;
-    syncSession++;
-    events.remove();
-    stop();
-    opened();
-    unloaded();
-    quitting();
-    forgetIndexTimers();
-    pending = [];
-    loaded.clear();
-    forgetGaps();
-    legacyMoved = false;
-  };
-}
-
 export const reloadEngineHistory = (engine: string) => (loaded.has(engine) || currentLoad(engine) ? load(engine) : Promise.resolve());
 
-export const reloadHistory = () => Promise.all(openedEngineProfiles(store()).map(load));
+const reloadHistory = () => Promise.all(openedEngineProfiles(store()).map(load));

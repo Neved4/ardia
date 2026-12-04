@@ -22,7 +22,7 @@ const urlsOf = (change: ListChange): string[] =>
 
 const urlIndexes = new WeakMap<readonly Entry[], UrlIndex | null>();
 
-export const historyApplyStats = { indexed: 0, scanned: 0, indexBuilds: 0 };
+const historyApplyStats = { indexed: 0, scanned: 0, indexBuilds: 0 };
 
 export const historyListIndexed = (list: readonly Entry[]) => !!urlIndexes.get(list);
 

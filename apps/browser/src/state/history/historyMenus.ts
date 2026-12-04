@@ -14,7 +14,7 @@ export async function confirmRemoveSelected(windowId: string): Promise<boolean> 
   return confirmed;
 }
 
-export function historyRowMenuItems(count: number): MenuItem[] {
+function historyRowMenuItems(count: number): MenuItem[] {
   if (count > 1)
     return menuSections(openAllItems(count, count), copyLinkItems(count), [{ id: "remove", title: `Remove ${count} Pages from History…`, symbol: "trash" }]);
   return menuSections(
@@ -35,9 +35,3 @@ export async function openHistoryRowMenu(entries: Link[], windowId: string, onMo
   }
 }
 
-export function shownSelection(selected: Set<string>, rows: { entry: { url: string } }[]): Set<string> {
-  if (!selected.size) return selected;
-  const shown = new Set(rows.map((r) => r.entry.url));
-  const kept = [...selected].filter((url) => shown.has(url));
-  return kept.length === selected.size ? selected : new Set(kept);
-}
