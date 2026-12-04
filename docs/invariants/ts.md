@@ -212,3 +212,16 @@ Not covered: the cut-point search (`tryHypothesis`, `valueAt`, `chainsOf`) and t
 | For a two-batch journal where only the first step landed, recovery restores the value that matches it ("b"), not the first or last | packages/sync/src/applyRecovery.ts `recoverBatches` | end-to-end outcome on one crafted journal (passes). NOT mutation-checked: restricting the search to hypothesis 0 still passes, because the native value is written directly on that path too. So this does not prove the search runs. | packages/sync/src/applyRecovery.cutpoint.invariants.test.ts "the cut-point search restores the value that matches the landed step, not the first or last" |
 
 Gap, stated plainly: a test that only checks the final value cannot tell a real cut-point search from a path that writes the native value directly. A discriminating case is needed, where the first hypothesis and the correct one give different restores, and the test must fail when the search is disabled. That case is not yet built, so the cut-point search is not verified.
+
+Update to the cut-point search (applyRecovery.ts `recoverBatches`):
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| A discriminating case where the correct cut restores "b" and the first cut would restore "a" | packages/sync/src/applyRecovery.ts | UNVERIFIED. Two designs were tried and neither discriminates: disabling the search (restricting it to hypothesis 0) still restores "b", because the native value is written directly on that path. The search's effect is not observable from the final value with these inputs. | packages/sync/src/applyRecovery.discriminating.invariants.test.ts (passes; does not prove the search) |
+
+Findings from the attempt, for the record:
+- The search scores each hypothesis by how many native values match its prediction, keeps the first best (a strict `>`), and falls back to hypothesis 0 on a tie.
+- A first extractor design echoed each hypothesis's own prediction, which made every hypothesis tie. That was a flaw in the test, corrected to report the fixed native value.
+- Probe output showed hypotheses 0 and 1 scoring 1 and hypothesis 2 scoring 0 with the corrected extractor in the earlier probe; the final restore still matched the native value.
+
+Conclusion: the cut-point search is not verified by source-level tests in this session. Verifying it needs a case whose outcome depends on the chosen cut and not on the native write, which is not yet built.
