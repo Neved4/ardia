@@ -182,3 +182,17 @@ A typecheck run found one error in this work's own `compaction.invariants.test.t
 | The keys start with their prefixes and carry the id | src/extensions.ts `extensionKey`, `extensionApprovalKey` | unit | "the keys start with their prefixes and contain the id" |
 
 Note: the reconcile logic in extensions.ts (the adapter that changes live extension state) is not covered; it depends on a host and is only partly testable here.
+
+## packages/sync (syncFile parser, the trust boundary for files from other devices)
+
+| Invariant | Location | Status | Evidence |
+| --- | --- | --- | --- |
+| A well-formed log and a well-formed snapshot are accepted | packages/sync/src/syncFile.ts `parseSyncFile` | unit | packages/sync/src/syncFile.invariants.test.ts "a well-formed log and a well-formed snapshot are accepted" |
+| Malformed JSON and a wrong or non-numeric version are refused | src/syncFile.ts `parseSyncFile` | unit | "malformed JSON and a wrong version are refused" |
+| A file with no device name or a non-finite time is refused | src/syncFile.ts `parseSyncFile` | unit | "a file with no device name or a non-finite time is refused" |
+| A log with a negative or fractional sequence is refused | src/syncFile.ts `parseSyncFile` | unit | "a log with a negative or fractional sequence is refused" |
+| An op without a value is refused (a deletion cannot hide as a missing field) | src/syncFile.ts `isOp`, `isValue` | unit + mutation-checked (accepting an op with no value fails 1 test) | "an op without a value is refused, so a deletion cannot hide as a missing field" |
+| A snapshot record with a malformed origin is refused | src/syncFile.ts `isRecord`, `isOrigin` | unit | "a snapshot record with a malformed origin is refused" |
+| An unknown kind is refused | src/syncFile.ts `parseSyncFile` | unit | "an unknown kind is refused" |
+
+Note: hand-picked malformed cases, one per rule. Not an exhaustive fuzz of the file format.
