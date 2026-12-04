@@ -5,16 +5,16 @@ import { space } from "../ui/tokens";
 export const ROW_HEIGHT = 40;
 export const SEEK_ROW = 18;
 export const CONTROLS_ROW = 32;
-export const EXPANDED_BOTTOM = space.xs;
+const EXPANDED_BOTTOM = space.xs;
 export const EXPANDED_HEIGHT = ROW_HEIGHT + SEEK_ROW + CONTROLS_ROW + EXPANDED_BOTTOM;
 export const GROWTH = EXPANDED_HEIGHT - ROW_HEIGHT;
 
-export type PlayerSlot = "row" | "expanded";
-export type Expansion = { expanded: boolean; slot: PlayerSlot };
+type PlayerSlot = "row" | "expanded";
+type Expansion = { expanded: boolean; slot: PlayerSlot };
 
 const AT_REST: Expansion = { expanded: false, slot: "row" };
 
-export type ExpansionState = {
+type ExpansionState = {
   get: () => Expansion;
   set: (patch: Partial<Expansion>) => void;
   subscribe: (listener: () => void) => () => void;
@@ -52,14 +52,14 @@ function expansionState(): ExpansionState {
   };
 }
 
-export function makePlayerMotion(shared = false): PlayerMotion {
+function makePlayerMotion(shared = false): PlayerMotion {
   const progress = new Animated.Value(0);
   const overhang = new Animated.Value(1);
   const listClip = Animated.multiply(progress.interpolate({ inputRange: [0, 1], outputRange: [0, -GROWTH] }), overhang);
   return { progress, overhang, listClip, listUnclip: Animated.multiply(listClip, -1), expandedSlot: { current: false }, target: { current: null }, cards: { current: 0 }, state: expansionState(), shared };
 }
 
-export function settlePlayerMotion(motion: PlayerMotion) {
+function settlePlayerMotion(motion: PlayerMotion) {
   motion.progress.setValue(0);
   motion.overhang.setValue(1);
   motion.expandedSlot.current = false;
@@ -77,7 +77,7 @@ export function holdPlayerCard(motion: PlayerMotion): () => void {
 
 const windowMotions = new Map<string, { motion: PlayerMotion; users: number }>();
 
-export function windowPlayerMotion(windowId: string): PlayerMotion {
+function windowPlayerMotion(windowId: string): PlayerMotion {
   let entry = windowMotions.get(windowId);
   if (!entry) windowMotions.set(windowId, (entry = { motion: makePlayerMotion(true), users: 0 }));
   return entry.motion;
@@ -100,8 +100,6 @@ export function usePlayerMotion(sharedBy: string | null): PlayerMotion {
   useEffect(() => (sharedBy ? holdWindowPlayerMotion(sharedBy) : undefined), [sharedBy]);
   return sharedBy ? windowPlayerMotion(sharedBy) : own;
 }
-
-export const visibleCardHeight = (slot: PlayerSlot, progress: number): number => (slot === "expanded" ? EXPANDED_HEIGHT : ROW_HEIGHT + GROWTH * progress);
 
 export function revealOf(progress: Animated.Value, pin: Animated.Value, { titleDrop, controlsLift }: { titleDrop: number; controlsLift: number }) {
   return {
