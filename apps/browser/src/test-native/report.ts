@@ -3,7 +3,7 @@ import { nativeEvents } from "./events";
 
 const events = nativeEvents();
 
-export const reportFake = {
+const reportFake = {
   recording: false,
   sizes: new Map<string, number>(),
   removed: [] as string[],
