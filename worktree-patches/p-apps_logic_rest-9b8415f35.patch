@@ -1,0 +1,82 @@
+diff --git a/apps/browser/src/state/history/historyApplyOrderParent.test.mjs b/apps/browser/src/state/history/historyApplyOrderParent.test.mjs
+new file mode 100644
+index 000000000..c60c278ee
+--- /dev/null
++++ b/apps/browser/src/state/history/historyApplyOrderParent.test.mjs
+@@ -0,0 +1,76 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++
++globalThis.__DEV__ = false;
++const { applyHistoryChanges } = await import("./engineSync.ts");
++const { MAX_HISTORY } = await import("./history.ts");
++
++const SEEDS = 40;
++
++function mulberry32(seed) {
++  let a = seed >>> 0;
++  return () => {
++    a = (a + 0x6d2b79f5) >>> 0;
++    let t = a;
++    t = Math.imul(t ^ (t >>> 15), t | 1);
++    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
++    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
++  };
++}
++
++const BASE = 1_700_000_000_000;
++function listOf(rand, size) {
++  const entries = [];
++  let at = BASE;
++  for (let i = 0; i < size; i++) {
++    at -= 1000 + Math.floor(rand() * 60_000);
++    entries.push({ url: `https://h${i}.example/`, title: `T${i}`, favicon: null, visits: 1 + Math.floor(rand() * 5), lastVisit: at, visitTimes: [at] });
++  }
++  return entries;
++}
++
++const sortedNewestFirst = (list) => list.every((e, i) => i === 0 || list[i - 1].lastVisit >= e.lastVisit);
++const noDuplicates = (list) => new Set(list.map((e) => e.url)).size === list.length;
++
++test("pinned: a visit to a listed page keeps one entry for it, at the top, with the list still newest-first", () => {
++  const list = listOf(mulberry32(7), 5);
++  const target = list[3];
++  const at = BASE + 10_000;
++  const next = applyHistoryChanges(list, [{ kind: "visit", url: target.url, title: target.title, at, visits: target.visits + 1 }]);
++  assert.equal(next.filter((e) => e.url === target.url).length, 1);
++  assert.equal(next[0].url, target.url);
++  assert.ok(sortedNewestFirst(next));
++});
++
++test("seeded: a mix of visits, title edits and deletes keeps urls unique, newest-first, and every untouched page", () => {
++  for (let seed = 1; seed <= SEEDS; seed++) {
++    const rand = mulberry32(seed);
++    const list = listOf(rand, 4 + Math.floor(rand() * 20));
++    const changes = [];
++    const touched = new Set();
++    const n = 1 + Math.floor(rand() * 4);
++    for (let c = 0; c < n; c++) {
++      const pick = list[Math.floor(rand() * list.length)];
++      if (rand() < 0.5) {
++        changes.push({ kind: "visit", url: pick.url, title: "", at: BASE + 1000 * (c + 1), visits: pick.visits + 1 });
++        touched.add(pick.url);
++      } else if (rand() < 0.5) {
++        changes.push({ kind: "deleted", urls: [pick.url], all: false });
++        touched.add(pick.url);
++      }
++    }
++    const next = applyHistoryChanges(list, changes);
++    assert.ok(noDuplicates(next), `seed ${seed}: duplicate url`);
++    assert.ok(sortedNewestFirst(next), `seed ${seed}: not newest-first`);
++    assert.ok(next.length <= MAX_HISTORY, `seed ${seed}: over the cap`);
++    for (const e of list) {
++      if (touched.has(e.url)) continue;
++      assert.ok(next.some((x) => x.url === e.url), `seed ${seed}: untouched ${e.url} dropped`);
++    }
++  }
++});
++
++test("control: an empty change list returns the list unchanged", () => {
++  const list = listOf(mulberry32(3), 6);
++  assert.deepEqual(applyHistoryChanges(list, []), list);
++});
