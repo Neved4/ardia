@@ -1,0 +1,30 @@
+diff --git a/scripts/ci/prune-caches.test.mjs b/scripts/ci/prune-caches.test.mjs
+index e60d5581c..8e7c31a11 100644
+--- a/scripts/ci/prune-caches.test.mjs
++++ b/scripts/ci/prune-caches.test.mjs
+@@ -87,3 +87,25 @@ test("the script still runs when it is started through a symlinked path", () =>
+   symlinkSync(fileURLToPath(new URL("./prune-caches.mjs", import.meta.url)), link);
+   assert.match(execFileSync(process.execPath, [link, "--help"], { encoding: "utf8" }), /Frees GitHub Actions cache space/);
+ });
++
++// Seeded property: under --main-only, every cache of that key prefix that is not on main
++// is removed, and no other branch cache is touched. Caches of the other prefix, and the
++// main cache of the prefix, stay.
++function seeded(seed) {
++  let s = seed >>> 0;
++  return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32);
++}
++for (let seed = 1; seed <= 25; seed++) {
++  test(`seed ${seed}: a main-only prefix keeps only its main caches`, () => {
++    const random = seeded(seed);
++    const branches = ["refs/heads/feature-a", "refs/heads/feature-b", "refs/heads/feature-c"];
++    const caches = Array.from({ length: 12 + seed % 9 }, (_, index) => {
++      const prefix = random() < 0.5 ? "cache-main-only-" : "cache-other-";
++      const ref = random() < 0.4 ? MAIN : branches[Math.floor(random() * branches.length)];
++      return cache(index + 1, `${prefix}${index}`, ref, `2026-11-${String(1 + (index % 28)).padStart(2, "0")}T00:00:00Z`);
++    });
++    const doomed = new Set(plan({ caches, openPulls: [], newestOnly: [], mainOnly: ["cache-main-only-"] }).map((item) => item.id));
++    const expected = new Set(caches.filter((c) => c.key.startsWith("cache-main-only-") && c.ref !== MAIN).map((c) => c.id));
++    assert.deepEqual([...doomed].sort((a, b) => a - b), [...expected].sort((a, b) => a - b), `seed ${seed}: wrong caches removed`);
++  });
++}

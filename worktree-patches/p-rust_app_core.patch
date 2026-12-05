@@ -1,0 +1,70 @@
+diff --git a/crates/ardia-app/Cargo.toml b/crates/ardia-app/Cargo.toml
+index faf497d10..1b5c40727 100644
+--- a/crates/ardia-app/Cargo.toml
++++ b/crates/ardia-app/Cargo.toml
+@@ -80,6 +80,7 @@ test-build = []
+ 
+ [dev-dependencies]
+ tempfile = "3"
++proptest = "1"
+ ardia-state = { workspace = true, features = ["test-hooks"] }
+ 
+ [target.'cfg(target_os = "macos")'.dev-dependencies]
+diff --git a/crates/ardia-app/src/sync_engine/store/codec.rs b/crates/ardia-app/src/sync_engine/store/codec.rs
+index 0b313c9e2..856f83b44 100644
+--- a/crates/ardia-app/src/sync_engine/store/codec.rs
++++ b/crates/ardia-app/src/sync_engine/store/codec.rs
+@@ -411,3 +411,53 @@ mod tests {
+         assert_eq!(parse_gen_dir("legacy-1"), None);
+     }
+ }
++
++#[cfg(test)]
++mod exact_size_props {
++    use super::*;
++    use proptest::prelude::*;
++
++    fn header(generation: u64, n: u64, prev: String) -> FrameHeader {
++        FrameHeader {
++            v: FORMAT,
++            kind: "frame".into(),
++            generation,
++            n,
++            prev,
++            doc: None,
++            effects: Vec::new(),
++            acks: Vec::new(),
++        }
++    }
++
++    proptest! {
++        #[test]
++        fn an_encoded_file_is_sized_to_its_bytes_and_reads_back_as_its_envelope(
++            generation in any::<u64>(),
++            n in any::<u64>(),
++            prev in ".{0,200}",
++            clock in proptest::option::of(".{0,4000}"),
++            with_body in any::<bool>(),
++            seed in any::<u8>(),
++        ) {
++            let h = header(generation, n, prev);
++            let body = FrameBody { clock, entries: Vec::new() };
++            let k = SyncKeys::new(&[seed; 32]);
++            let sealing = with_body.then_some((&body, &k));
++            let file = encode(&h, generation, n, sealing).unwrap();
++            prop_assert!(file.bytes.capacity() < file.bytes.len() + 64);
++            let read: Decoded<FrameHeader> = decode(&file.bytes).unwrap();
++            prop_assert_eq!(read.sealed.is_some(), with_body);
++            let rebuilt = serde_json::to_vec(&Envelope {
++                h: read.header_text.clone(),
++                s: read.sealed.clone(),
++            })
++            .unwrap();
++            prop_assert_eq!(rebuilt, file.bytes.clone());
++            if with_body {
++                let opened = open_body::<FrameBody>(&k, generation, n, &read.header_text, read.sealed.as_deref());
++                prop_assert!(matches!(opened, Body::Open(b) if b.clock == body.clock));
++            }
++        }
++    }
++}
