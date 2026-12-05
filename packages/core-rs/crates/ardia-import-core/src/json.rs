@@ -92,3 +92,52 @@ mod tests {
         assert!(parse(b" {\"a\":[1,2.5,-3e2,true,null]} \n", 200).is_some());
     }
 }
+
+#[cfg(kani)]
+mod kani_proofs {
+    use super::*;
+
+    // Bound: 6 symbolic bytes over {'[', ']', '{', '}', '"', '\\'}, max_depth in 0..=3.
+    // Property (production nesting_within): if it accepts the input, no bracket depth
+    // outside a string exceeds max_depth. Checked against an independent reference scan.
+    #[kani::proof]
+    #[kani::unwind(8)]
+    fn gate_accepts_only_within_depth() {
+        const ALPHABET: [u8; 6] = [b'[', b']', b'{', b'}', b'"', b'\\'];
+        let mut bytes = [0u8; 6];
+        for byte in bytes.iter_mut() {
+            let index: usize = kani::any();
+            kani::assume(index < ALPHABET.len());
+            *byte = ALPHABET[index];
+        }
+        let max_depth: usize = kani::any();
+        kani::assume(max_depth <= 3);
+        let accepted = nesting_within(&bytes, max_depth);
+        let mut depth = 0usize;
+        let mut peak = 0usize;
+        let mut in_string = false;
+        let mut escaped = false;
+        for &byte in bytes.iter() {
+            if in_string {
+                if escaped {
+                    escaped = false;
+                } else if byte == b'\\' {
+                    escaped = true;
+                } else if byte == b'"' {
+                    in_string = false;
+                }
+                continue;
+            }
+            match byte {
+                b'"' => in_string = true,
+                b'[' | b'{' => {
+                    depth += 1;
+                    peak = peak.max(depth);
+                }
+                b']' | b'}' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+        }
+        assert_eq!(accepted, peak <= max_depth);
+    }
+}
