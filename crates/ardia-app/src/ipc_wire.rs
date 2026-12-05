@@ -391,3 +391,59 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod line_limit_checks {
+    use std::io::Cursor;
+
+    use proptest::prelude::*;
+
+    use super::{MAX_LINE, read_line};
+
+    /// The limit counts the whole request line, newline included: MAX_LINE bytes are accepted, one more is not.
+    /// Exhaustive over totals MAX_LINE-2..=MAX_LINE+2, with and without a trailing newline.
+    #[test]
+    fn a_line_is_accepted_only_up_to_the_limit_with_its_newline() {
+        for total in MAX_LINE - 2..=MAX_LINE + 2 {
+            for with_newline in [true, false] {
+                let mut bytes = vec![b'a'; total];
+                if with_newline {
+                    bytes[total - 1] = b'\n';
+                }
+                let mut line = Vec::new();
+                let result = read_line(&mut Cursor::new(bytes), &mut line);
+                let accepted = with_newline && total <= MAX_LINE;
+                assert_eq!(
+                    result.is_ok_and(|read| read),
+                    accepted,
+                    "total {total}, newline {with_newline}"
+                );
+            }
+        }
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(256))]
+
+        /// Random totals up to twice the limit, with the first newline (if any) at a random position.
+        /// The line ends at the first newline inside the read window, so it is accepted exactly when that
+        /// newline sits before the limit.
+        #[test]
+        fn the_first_newline_inside_the_window_decides(
+            total in 1usize..=2 * MAX_LINE,
+            newline_at in prop::option::of(0usize..2 * MAX_LINE),
+        ) {
+            let mut bytes = vec![b'a'; total];
+            let newline = newline_at.filter(|at| *at < total);
+            if let Some(at) = newline {
+                bytes[at] = b'\n';
+            }
+            let window = total.min(MAX_LINE + 1);
+            let first = bytes[..window].iter().position(|byte| *byte == b'\n');
+            let expected = first.is_some_and(|at| at < MAX_LINE);
+            let mut line = Vec::new();
+            let result = read_line(&mut Cursor::new(bytes), &mut line);
+            prop_assert_eq!(result.is_ok_and(|read| read), expected);
+        }
+    }
+}
