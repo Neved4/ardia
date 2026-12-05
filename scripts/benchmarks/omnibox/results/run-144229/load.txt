@@ -1,0 +1,12 @@
+base 1 load=136.79
+new 1 load=136.96
+base 2 load=136.96
+new 2 load=137.29
+base 3 load=137.29
+new 3 load=134.06
+base 4 load=131.41
+new 4 load=131.41
+base 5 load=130.34
+new 5 load=129.51
+base 6 load=129.51
+new 6 load=128.11
