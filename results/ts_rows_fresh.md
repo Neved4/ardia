@@ -115,3 +115,15 @@ Process note: earlier I ran `git checkout -- .` in w-ts_rows_fresh without first
 | PR #1937 | 3d6f68b14 | real AssertionError: "the dialog installs its keyboard handler" and "Expected values to be strictly equal", mixed with TypeError: Cannot read properties of undefined (reading 'args') / 'resolve' / 'reject' | ClearDataDialog.test absent at head (c28afdf1f) | skipped, harness limit. The parent reaches real assertions but has no head side to compare, so it is not decided on both sides. Exact error: TypeError [Error]: Cannot read properties of undefined (reading 'args'). Probe: /tmp/pr_react.sh 3d6f68b14 src/components/pages/ClearDataDialog.test.mjs |
 
 Counts for these three: harness-limit 3, decided 0.
+
+## Batch 3 (rebuilt after /tmp was cleared; source: live probes)
+
+| PR | Commit | State | Evidence |
+|---|---|---|---|
+| #2490 | a39a0275e | already covered | packages/core/src/suggest.test.ts, the commit's own spaced-address tests. Parent a39a0275e^: 36 pass, 7 real AssertionError failures. Head a39a0275e: 43 pass, 0 fail. Run: node --experimental-strip-types --no-warnings --test src/suggest.test.ts from packages/core. Not counted: url.test.ts passes on both sides (proves nothing about the fix). |
+| #2232 | 63d3c9b7e | UNDECIDED (harness-limited) | pinGuard.test.mjs is added by this commit (absent on parent). nativeConsent.test.mjs and windowClose.test.mjs exist on the parent but fail there with ERR_MODULE_NOT_FOUND on extensionless imports (ardiacore, platform/nativeEvents), before any assertion runs. Upstream main has no bundled runner (apps/browser/scripts/test-bundled.mjs exists only on test/property-tests), so these cannot be probed as-is. Not a skip: no assertion evidence. |
+
+## Batch 3 harness log (probes/probe.sh)
+| PR | Commit | State | Evidence |
+|---|---|---|---|
+| #3 (9064b9e97, dockMotion) | 9064b9e97 | UNDECIDED (harness-limited) | probes/probe.sh 9064b9e97 src/components/window/dockMotion.test.mjs: parent and head both rc=1, ERR_MODULE_NOT_FOUND for components/ui/theme (extensionless TS import from dockMotion.ts). A harness failure on both sides is not an assertion, so it does not decide the row. |
