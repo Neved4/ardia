@@ -1,0 +1,20 @@
+const root = process.argv[2]!;
+const { buildSuggestions } = await import(`${root}/src/suggest.ts`);
+const cp = await import(`${root}/src/candidatePool.ts`);
+const now = Date.UTC(2026, 8, 24);
+const history: any[] = [];
+for (let i = 0; i < 5000; i++) history.push({ url: `https://react${i}.dev/docs/${i}`, title: `React native perf notes ${i}`, favicon: null, visits: 1 + (i % 5), lastVisit: now - i * 1000 });
+const bookmarks: any[] = [];
+for (let i = 0; i < 500; i++) bookmarks.push({ url: `https://bm${i}.example.org/page/${i}`, title: `Bookmark ${i} reading list`, folder: "x" });
+const tabs: any[] = [];
+for (let i = 0; i < 300; i++) tabs.push({ id: `t${i}`, url: `https://tab${i % 200}.dev/`, title: `Tab ${i}`, favicon: null });
+const source = { tabs, history, bookmarks };
+const phrase = "react native perf";
+const run = () => { for (let i = 1; i <= phrase.length; i++) buildSuggestions(phrase.slice(0, i), source, { now }); };
+const t0 = performance.now(); cp.prepareSuggestions(source, Infinity); const cold = performance.now() - t0;
+const t1 = performance.now(); cp.poolFor(history, bookmarks); const pf = performance.now() - t1;
+for (let i = 0; i < 3; i++) run();
+const samples: number[] = [];
+for (let r = 0; r < 7; r++) { const t = performance.now(); run(); samples.push(performance.now() - t); }
+samples.sort((a, b) => a - b);
+console.log({ coldPrepareMs: cold.toFixed(2), warmPoolForMs: pf.toFixed(3), typingMedianMs: samples[3]!.toFixed(2) });

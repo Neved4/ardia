@@ -1,0 +1,18 @@
+const root = process.argv[2]!;
+const cp = await import(`${root}/src/candidatePool.ts`);
+const now = Date.UTC(2026, 8, 24);
+const history: any[] = [];
+for (let i = 0; i < 5000; i++) history.push({ url: `https://react${i}.dev/docs/${i}`, title: `React native perf notes ${i}`, favicon: null, visits: 1 + (i % 5), lastVisit: now - i * 1000 });
+const bookmarks: any[] = [];
+for (let i = 0; i < 500; i++) bookmarks.push({ url: `https://bm${i}.example.org/page/${i}`, title: `Bookmark ${i} reading list`, folder: "x" });
+const tabs: any[] = [];
+for (let i = 0; i < 300; i++) tabs.push({ id: `t${i}`, url: `https://tab${i % 200}.dev/`, title: `Tab ${i}`, favicon: null });
+const source = { tabs, history, bookmarks };
+cp.prepareSuggestions(source, Infinity);
+const pool = cp.poolFor(history, bookmarks);
+cp.tabsOver(pool, tabs, undefined);
+const N = 100000;
+let t = performance.now(); for (let i = 0; i < N; i++) cp.poolFor(history, bookmarks); console.log("poolFor ns", ((performance.now() - t) / N * 1e6).toFixed(0));
+t = performance.now(); for (let i = 0; i < N; i++) cp.tabsOver(pool, tabs, undefined); console.log("tabsOver(hit) ns", ((performance.now() - t) / N * 1e6).toFixed(0));
+t = performance.now(); for (let i = 0; i < N; i++) cp.savedVisit(history, "https://react5.dev/docs/5"); console.log("savedVisit ns", ((performance.now() - t) / N * 1e6).toFixed(0));
+t = performance.now(); for (let i = 0; i < N; i++) cp.prepareSuggestions(source, Infinity); console.log("prepare(hit) ns", ((performance.now() - t) / N * 1e6).toFixed(0));

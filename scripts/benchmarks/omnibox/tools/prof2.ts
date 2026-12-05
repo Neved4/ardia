@@ -1,0 +1,11 @@
+const root = process.argv[2];
+const { buildSuggestions } = await import(`${root}/src/suggest.ts`);
+const now = Date.UTC(2026, 8, 24);
+const history: any[] = [];
+for (let i = 0; i < 5000; i++) history.push({ url: `https://react${i}.dev/docs/${i}`, title: `React native perf notes ${i}`, favicon: null, visits: 1 + (i % 5), lastVisit: now - i * 1000 });
+const bookmarks: any[] = [];
+for (let i = 0; i < 500; i++) bookmarks.push({ url: `https://bm${i}.example.org/page/${i}`, title: `Bookmark ${i} reading list`, folder: "x" });
+const tabs: any[] = [];
+for (let i = 0; i < 300; i++) tabs.push({ id: `t${i}`, url: `https://tab${i % 200}.dev/`, title: `Tab ${i}`, favicon: null });
+const source = { tabs, history, bookmarks };
+for (let r = 0; r < 3000; r++) buildSuggestions("react", source, { now });
