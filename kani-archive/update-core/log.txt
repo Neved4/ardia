@@ -1,0 +1,4 @@
+95dceb4312 Battery Saver never caps page scrolling at 30 Hz (#6565)
+bfa5a9c6cc Windows tests: end the WinRT apartment only after its COM objects are released (#6540)
+24f2b3aa52 GPUI full screen frame: Remove keeps the frame while the menu bar is shown (#4787)
+test/kani-proofs-update-core

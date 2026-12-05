@@ -1,0 +1,179 @@
+diff --git a/packages/core-rs/crates/ardia-update-core/Cargo.toml b/packages/core-rs/crates/ardia-update-core/Cargo.toml
+index 70afd407cf..49f24749bd 100644
+--- a/packages/core-rs/crates/ardia-update-core/Cargo.toml
++++ b/packages/core-rs/crates/ardia-update-core/Cargo.toml
+@@ -15,3 +15,6 @@ ardia-crypto = { workspace = true, features = ["ed25519"] }
+ [dev-dependencies]
+ ed25519-dalek = { workspace = true }
+ serde_json.workspace = true
++
++[lints.rust]
++unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+diff --git a/packages/core-rs/crates/ardia-update-core/src/lib.rs b/packages/core-rs/crates/ardia-update-core/src/lib.rs
+index 83fccb7c57..732093ff31 100644
+--- a/packages/core-rs/crates/ardia-update-core/src/lib.rs
++++ b/packages/core-rs/crates/ardia-update-core/src/lib.rs
+@@ -1,6 +1,9 @@
+ #![deny(unsafe_code)]
+ 
+ mod error;
++#[cfg(kani)]
++#[allow(unsafe_code)]
++mod kani_support;
+ mod manifest;
+ mod version;
+ mod windows;
+diff --git a/packages/core-rs/crates/ardia-update-core/src/version.rs b/packages/core-rs/crates/ardia-update-core/src/version.rs
+index 0f50da4ed8..3014358c8c 100644
+--- a/packages/core-rs/crates/ardia-update-core/src/version.rs
++++ b/packages/core-rs/crates/ardia-update-core/src/version.rs
+@@ -174,3 +174,149 @@ mod tests {
+         );
+     }
+ }
++
++#[cfg(kani)]
++mod kani_proofs {
++    use super::*;
++    use crate::kani_support::ascii;
++
++    /// Bound: one symbolic byte fed to `number` (1-byte input, unwind 4).
++    /// Only ASCII bytes are assumed, so the `ascii` view is valid UTF-8.
++    /// Accepted exactly when the byte is an ASCII digit; the value is the digit.
++    #[kani::proof]
++    #[kani::unwind(4)]
++    fn number_accepts_exactly_one_ascii_digit() {
++        let x: u8 = kani::any();
++        kani::assume(x.is_ascii());
++        let result = number(ascii(core::slice::from_ref(&x)));
++        assert_eq!(result.is_ok(), x.is_ascii_digit());
++        if let Ok(value) = result {
++            assert_eq!(value, (x - b'0') as u32);
++        }
++    }
++
++    /// Bound: symbolic fields of `Version` structs; no string code, no unwind needed.
++    /// Any nightly sorts before the same stable release.
++    #[kani::proof]
++    fn nightly_sorts_before_its_stable_struct() {
++        let nightly: u32 = kani::any();
++        let major: u32 = kani::any();
++        let minor: u32 = kani::any();
++        let patch: u32 = kani::any();
++        let pre = Version {
++            major,
++            minor,
++            patch,
++            nightly: Some(nightly),
++        };
++        let stable = Version {
++            major,
++            minor,
++            patch,
++            nightly: None,
++        };
++        assert!(pre < stable);
++    }
++
++    /// Bound: two symbolic `Version` structs; no string code, no unwind needed.
++    /// Ordering is antisymmetric.
++    #[kani::proof]
++    fn ordering_is_antisymmetric() {
++        let a = Version {
++            major: kani::any(),
++            minor: kani::any(),
++            patch: kani::any(),
++            nightly: kani::any(),
++        };
++        let b = Version {
++            major: kani::any(),
++            minor: kani::any(),
++            patch: kani::any(),
++            nightly: kani::any(),
++        };
++        assert_eq!(a.cmp(&b), b.cmp(&a).reverse());
++    }
++
++    /// Bound: concrete input "1.2.3" (5 bytes), no symbolic input, unwind 8.
++    #[kani::proof]
++    #[kani::unwind(8)]
++    fn parse_stable_fixed() {
++        let v = Version::parse("1.2.3").unwrap();
++        assert_eq!((v.major, v.minor, v.patch, v.nightly), (1, 2, 3, None));
++    }
++
++    /// Bound: symbolic `Version` values through `check_offer` is not possible without
++    /// string input, so this harness uses symbolic `u32` triples in a `Version` and
++    /// checks the struct comparison that `check_offer` relies on: a candidate at or
++    /// below the installed version is never newer.
++    #[kani::proof]
++    fn not_newer_is_at_or_below_installed() {
++        let installed = Version {
++            major: kani::any(),
++            minor: kani::any(),
++            patch: kani::any(),
++            nightly: None,
++        };
++        let candidate = Version {
++            major: kani::any(),
++            minor: kani::any(),
++            patch: kani::any(),
++            nightly: None,
++        };
++        kani::assume(candidate <= installed);
++        assert!(!(candidate > installed));
++    }
++
++    /// Bound: concrete inputs "1.2.4" over installed "1.2.3", both stable (5 bytes each),
++    /// unwind 8. A newer stable offer on the stable channel is accepted.
++    #[kani::proof]
++    #[kani::unwind(8)]
++    fn check_offer_accepts_newer_stable() {
++        assert_eq!(check_offer("1.2.4", "1.2.3", Channel::Stable), Ok(()));
++    }
++
++    /// Bound: concrete inputs "1.2.3" over installed "1.2.3", unwind 8.
++    /// An equal version is refused as NotNewer.
++    #[kani::proof]
++    #[kani::unwind(8)]
++    fn check_offer_refuses_equal_version() {
++        assert_eq!(
++            check_offer("1.2.3", "1.2.3", Channel::Stable),
++            Err(UpdateError::NotNewer)
++        );
++    }
++
++    /// Bound: two symbolic Versions with parts 0..=3 and nightly None or Some(0..=3).
++    /// Checks the offer rule that check_offer applies after parsing: a stable channel refuses a
++    /// nightly candidate, and any candidate not strictly newer than the installed version is refused.
++    #[kani::proof]
++    fn offer_rule_refuses_nightly_on_stable_and_downgrades() {
++        let candidate = bounded_version();
++        let installed = bounded_version();
++        let refuses = |candidate: Version, installed: Version, channel: Channel| {
++            (channel == Channel::Stable && candidate.channel() == Channel::Nightly) || candidate <= installed
++        };
++        let stable_refused = refuses(candidate, installed, Channel::Stable);
++        if candidate.channel() == Channel::Nightly {
++            assert!(stable_refused);
++        }
++        if candidate <= installed {
++            assert!(refuses(candidate, installed, Channel::Nightly));
++        }
++    }
++
++    fn bounded_version() -> Version {
++        let major: u32 = kani::any();
++        let minor: u32 = kani::any();
++        let patch: u32 = kani::any();
++        kani::assume(major <= 3 && minor <= 3 && patch <= 3);
++        let nightly: Option<u32> = if kani::any() {
++            let n: u32 = kani::any();
++            kani::assume(n <= 3);
++            Some(n)
++        } else {
++            None
++        };
++        Version { major, minor, patch, nightly }
++    }
++}

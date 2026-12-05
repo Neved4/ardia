@@ -1,0 +1,127 @@
+diff --git a/packages/core-rs/crates/ardia-sync-core/Cargo.toml b/packages/core-rs/crates/ardia-sync-core/Cargo.toml
+index 536771ef77..70e933ead6 100644
+--- a/packages/core-rs/crates/ardia-sync-core/Cargo.toml
++++ b/packages/core-rs/crates/ardia-sync-core/Cargo.toml
+@@ -13,3 +13,6 @@ rustcrypto = ["ardia-crypto/rustcrypto"]
+ ardia-crypto.workspace = true
+ base64.workspace = true
+ zeroize.workspace = true
++
++[lints.rust]
++unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+diff --git a/packages/core-rs/crates/ardia-sync-core/src/base32.rs b/packages/core-rs/crates/ardia-sync-core/src/base32.rs
+index 1e39efd015..83aee2c6cf 100644
+--- a/packages/core-rs/crates/ardia-sync-core/src/base32.rs
++++ b/packages/core-rs/crates/ardia-sync-core/src/base32.rs
+@@ -24,3 +24,80 @@ pub fn base32_encode(data: &[u8]) -> String {
+ pub fn is_tag(name: &str) -> bool {
+     name.len() == TAG_LENGTH && name.bytes().all(|byte| ALPHABET.contains(&byte))
+ }
++
++#[cfg(kani)]
++mod kani_proofs {
++    use super::*;
++
++    // Range-based classifier for the 32-character alphabet 'a'..='z' then '2'..='7'. Slice search
++    // (`contains`, `position`) unwinds too slowly under CBMC, so the harnesses use this instead.
++    fn is_alphabet_byte(byte: u8) -> bool {
++        matches!(byte, b'a'..=b'z' | b'2'..=b'7')
++    }
++
++    fn value(byte: u8) -> u32 {
++        match byte {
++            b'a'..=b'z' => u32::from(byte - b'a'),
++            _ => u32::from(byte - b'2') + 26,
++        }
++    }
++
++    // Reference inverse used only to state the round trip: reads the 5 bits of each character,
++    // MSB first, and keeps the first 8 * N bits.
++    fn inverse<const N: usize>(text: &[u8]) -> [u8; N] {
++        let mut out = [0u8; N];
++        for bit in 0..8 * N {
++            let index = value(text[bit / 5]);
++            let bit_value = ((index >> (4 - bit % 5)) & 1) as u8;
++            out[bit / 8] |= bit_value << (7 - bit % 8);
++        }
++        out
++    }
++
++    // Bound: a fixed N-byte symbolic array, N in {1, 2, 3, 5, 16}. 16 bytes is the file-ID size.
++    // Checks: output length is ceil(8N / 5), every output byte is in the alphabet, and the output
++    // decodes back to the input bits.
++    macro_rules! round_trip {
++        ($name:ident, $n:literal, $unwind:literal) => {
++            #[kani::proof]
++            #[kani::unwind($unwind)]
++            fn $name() {
++                let data: [u8; $n] = kani::any();
++                let text = base32_encode(&data);
++                assert_eq!(text.len(), ($n * 8usize).div_ceil(5));
++                assert!(text.bytes().all(is_alphabet_byte));
++                assert_eq!(inverse::<$n>(text.as_bytes()), data);
++            }
++        };
++    }
++
++    round_trip!(base32_round_trips_1_byte, 1, 10);
++    round_trip!(base32_round_trips_2_bytes, 2, 18);
++    round_trip!(base32_round_trips_3_bytes, 3, 26);
++    round_trip!(base32_round_trips_5_bytes, 5, 42);
++    round_trip!(base32_round_trips_16_bytes, 16, 130);
++
++    // Bound: a symbolic 26-byte ASCII string. is_tag must equal "length 26 and every byte in the
++    // alphabet".
++    #[kani::proof]
++    #[kani::unwind(34)]
++    fn is_tag_matches_length_and_alphabet_for_26_ascii_bytes() {
++        let bytes: [u8; TAG_LENGTH] = kani::any();
++        kani::assume(bytes.iter().all(|byte| byte.is_ascii()));
++        let name = std::str::from_utf8(&bytes).unwrap();
++        let expected = bytes.iter().all(|&byte| is_alphabet_byte(byte));
++        assert_eq!(is_tag(name), expected);
++    }
++
++    // Bound: symbolic 25-byte and 27-byte ASCII strings are rejected by length alone.
++    #[kani::proof]
++    #[kani::unwind(34)]
++    fn is_tag_rejects_wrong_length() {
++        let short: [u8; TAG_LENGTH - 1] = kani::any();
++        let long: [u8; TAG_LENGTH + 1] = kani::any();
++        kani::assume(short.iter().all(|byte| byte.is_ascii()));
++        kani::assume(long.iter().all(|byte| byte.is_ascii()));
++        assert!(!is_tag(std::str::from_utf8(&short).unwrap()));
++        assert!(!is_tag(std::str::from_utf8(&long).unwrap()));
++    }
++}
+diff --git a/packages/core-rs/crates/ardia-sync-core/src/foundation_base64.rs b/packages/core-rs/crates/ardia-sync-core/src/foundation_base64.rs
+index b76af51c99..05f078f21e 100644
+--- a/packages/core-rs/crates/ardia-sync-core/src/foundation_base64.rs
++++ b/packages/core-rs/crates/ardia-sync-core/src/foundation_base64.rs
+@@ -56,3 +56,26 @@ pub fn decode(text: &str) -> Option<Vec<u8>> {
+     }
+     Some(out)
+ }
++
++#[cfg(kani)]
++mod kani_proofs {
++    use super::*;
++
++    // Bound: symbolic ASCII input of at most 4 bytes. A byte outside the 64-character alphabet and
++    // not '=' must make decode return None.
++    #[kani::proof]
++    #[kani::unwind(70)]
++    fn decode_rejects_bytes_outside_alphabet_and_padding() {
++        let bytes: [u8; 4] = kani::any();
++        let len: usize = kani::any();
++        kani::assume(len <= 4);
++        kani::assume(bytes[..len].iter().all(|byte| byte.is_ascii()));
++        let outside = bytes[..len].iter().any(|&byte| {
++            byte != b'=' && !matches!(byte, b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'+' | b'/')
++        });
++        let text = std::str::from_utf8(&bytes[..len]).unwrap();
++        if outside {
++            assert!(decode(text).is_none());
++        }
++    }
++}

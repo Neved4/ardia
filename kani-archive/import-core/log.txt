@@ -1,0 +1,4 @@
+d09f3478f1 fix(import-core): report a malformed account bookmarks file as an error
+95dceb4312 Battery Saver never caps page scrolling at 30 Hz (#6565)
+bfa5a9c6cc Windows tests: end the WinRT apartment only after its COM objects are released (#6540)
+test/kani-proofs-import-core

@@ -1,0 +1,4 @@
+656cea16cb Avoid repeated tab-order scans when closing tabs and undoing Tidy (#6688)
+e7bf2b2208 Mouse gestures like Edge's: hold the right button over a page and draw (#4730)
+186f526f51 Android: remove square shadow behind glass search tray (#6500)
+test/kani-proofs-sync-core

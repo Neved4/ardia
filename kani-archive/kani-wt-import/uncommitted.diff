@@ -1,0 +1,24 @@
+diff --git a/packages/core-rs/crates/ardia-import-core/Cargo.toml b/packages/core-rs/crates/ardia-import-core/Cargo.toml
+index 842743698b..d65d30104b 100644
+--- a/packages/core-rs/crates/ardia-import-core/Cargo.toml
++++ b/packages/core-rs/crates/ardia-import-core/Cargo.toml
+@@ -8,3 +8,6 @@ publish.workspace = true
+ [dependencies]
+ serde.workspace = true
+ serde_json = { workspace = true, features = ["unbounded_depth"] }
++
++[lints.rust]
++unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+diff --git a/packages/core-rs/crates/ardia-import-core/src/lib.rs b/packages/core-rs/crates/ardia-import-core/src/lib.rs
+index 5b8a3c4685..9ea0557756 100644
+--- a/packages/core-rs/crates/ardia-import-core/src/lib.rs
++++ b/packages/core-rs/crates/ardia-import-core/src/lib.rs
+@@ -5,6 +5,8 @@ mod chromium_bookmarks;
+ mod error;
+ mod html;
+ mod json;
++#[cfg(kani)]
++mod kani_proofs;
+ mod netscape_bookmarks;
+ 
+ pub use bookmark::{BookmarkNode, NodeType};

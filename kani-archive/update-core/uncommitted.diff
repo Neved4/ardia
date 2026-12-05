@@ -1,0 +1,24 @@
+diff --git a/packages/core-rs/crates/ardia-update-core/Cargo.toml b/packages/core-rs/crates/ardia-update-core/Cargo.toml
+index 70afd407cf..49f24749bd 100644
+--- a/packages/core-rs/crates/ardia-update-core/Cargo.toml
++++ b/packages/core-rs/crates/ardia-update-core/Cargo.toml
+@@ -15,3 +15,6 @@ ardia-crypto = { workspace = true, features = ["ed25519"] }
+ [dev-dependencies]
+ ed25519-dalek = { workspace = true }
+ serde_json.workspace = true
++
++[lints.rust]
++unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+diff --git a/packages/core-rs/crates/ardia-update-core/src/lib.rs b/packages/core-rs/crates/ardia-update-core/src/lib.rs
+index 83fccb7c57..6f6f1702c3 100644
+--- a/packages/core-rs/crates/ardia-update-core/src/lib.rs
++++ b/packages/core-rs/crates/ardia-update-core/src/lib.rs
+@@ -1,6 +1,8 @@
+ #![deny(unsafe_code)]
+ 
+ mod error;
++#[cfg(kani)]
++mod kani_proofs;
+ mod manifest;
+ mod version;
+ mod windows;
