@@ -27,6 +27,19 @@ fn the_vector_limits_are_the_crate_limits() {
     assert_eq!(limits["maxJsonDepth"], MAX_JSON_DEPTH);
 }
 
+/// The shared vectors in `packages/core-rs/tests/import-bookmarks-vectors.json` still record that a
+/// malformed or oversized `AccountBookmarks` is skipped. The owner-approved fix makes it an error
+/// instead (see `a_malformed_account_file_is_an_error`). Those three cases are checked against the
+/// new answer here; the shared file (used by the Swift and Linux readers too) needs the same update.
+fn account_defect_expectation(case: &Value) -> Option<Value> {
+    match case["name"].as_str()? {
+        "an unreadable AccountBookmarks is ignored" => Some(json!({"error": "unreadable"})),
+        "an unreadable AccountBookmarks alone gives an empty tree" => Some(json!({"error": "unreadable"})),
+        "an AccountBookmarks over 64 MiB is ignored" => Some(json!({"error": "tooLarge"})),
+        _ => None,
+    }
+}
+
 #[test]
 fn every_shared_vector_gives_the_expected_answer() {
     let cases = support::cases();
@@ -34,7 +47,7 @@ fn every_shared_vector_gives_the_expected_answer() {
     for case in cases {
         let [local, account] = support::files(&case);
         let result = chromium_bookmarks(file(&local), file(&account));
-        let expected = &case["expect"];
+        let expected = &account_defect_expectation(&case).unwrap_or_else(|| case["expect"].clone());
         let got = support::outcome(result.as_ref().map(tree).map_err(|error| error.code()), expected);
         assert!(
             support::same(&got, expected),
@@ -198,8 +211,10 @@ fn input_size_is_checked_before_parsing() {
         chromium_bookmarks_with(ProfileFile::Oversized, ProfileFile::Missing, &Limits::default()),
         Err(ImportError::TooLarge)
     );
-    let empty = chromium_bookmarks_with(ProfileFile::Missing, ProfileFile::Oversized, &Limits::default()).unwrap();
-    assert_eq!(empty, BookmarkNode::folder("Bookmarks", Vec::new(), None));
+    assert_eq!(
+        chromium_bookmarks_with(ProfileFile::Missing, ProfileFile::Oversized, &Limits::default()),
+        Err(ImportError::TooLarge)
+    );
     assert_eq!(
         chromium_bookmarks(ProfileFile::Missing, ProfileFile::Missing),
         Err(ImportError::NotFound)
@@ -211,4 +226,53 @@ fn error_codes_match_the_import_result_codes() {
     assert_eq!(ImportError::NotFound.code(), "notFound");
     assert_eq!(ImportError::Unreadable.code(), "unreadable");
     assert_eq!(ImportError::TooLarge.to_string(), "tooLarge");
+}
+
+#[test]
+fn a_malformed_account_file_is_an_error() {
+    let local = br#"{"roots":{"other":{"type":"folder","name":"","children":[{"type":"url","name":"A","url":"https://a.example/"}]}}}"#;
+    let good_account = br#"{"roots":{"bookmark_bar":{"type":"folder","name":"","children":[{"type":"url","name":"B","url":"https://b.example/"}]}}}"#;
+    for bad in [
+        &b"{\"roots\":"[..],
+        b"",
+        b"nope",
+        b"{\"roots\":{},}",
+        b"\xEF\xBB\xBF\xEF\xBB\xBF{}",
+    ] {
+        assert_eq!(
+            chromium_bookmarks(ProfileFile::Bytes(local), ProfileFile::Bytes(bad)),
+            Err(ImportError::Unreadable),
+            "{}",
+            String::from_utf8_lossy(bad)
+        );
+        assert_eq!(
+            chromium_bookmarks(ProfileFile::Missing, ProfileFile::Bytes(bad)),
+            Err(ImportError::Unreadable),
+            "{}",
+            String::from_utf8_lossy(bad)
+        );
+    }
+    assert_eq!(
+        chromium_bookmarks(ProfileFile::Missing, ProfileFile::Oversized),
+        Err(ImportError::TooLarge)
+    );
+    let limits = Limits {
+        max_input_bytes: 8,
+        ..Limits::default()
+    };
+    assert_eq!(
+        chromium_bookmarks_with(ProfileFile::Missing, ProfileFile::Bytes(good_account), &limits),
+        Err(ImportError::TooLarge)
+    );
+}
+
+#[test]
+fn a_missing_account_file_is_still_skipped() {
+    let local = br#"{"roots":{"other":{"type":"folder","name":"","children":[{"type":"url","name":"A","url":"https://a.example/"}]}}}"#;
+    let got = chromium_bookmarks(ProfileFile::Bytes(local), ProfileFile::Missing).unwrap();
+    assert_eq!(got.link_count(), 1);
+    assert_eq!(
+        chromium_bookmarks(ProfileFile::Missing, ProfileFile::Missing),
+        Err(ImportError::NotFound)
+    );
 }

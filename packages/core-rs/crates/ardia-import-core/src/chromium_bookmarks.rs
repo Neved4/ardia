@@ -75,18 +75,17 @@ pub fn chromium_bookmarks_with(
         Some(bytes) => roots(bytes?, limits, &mut nodes).ok_or(ImportError::Unreadable)?,
         None => Vec::new(),
     };
-    if let Some(extra) = account
-        .and_then(Result::ok)
-        .and_then(|bytes| roots(bytes, limits, &mut nodes))
-    {
-        for folder in extra {
-            match folders.iter_mut().find(|existing| existing.role == folder.role) {
-                Some(same) => same
-                    .children
-                    .get_or_insert_with(Vec::new)
-                    .extend(folder.children.unwrap_or_default()),
-                None => folders.push(folder),
-            }
+    let extra = match account {
+        Some(bytes) => roots(bytes?, limits, &mut nodes).ok_or(ImportError::Unreadable)?,
+        None => Vec::new(),
+    };
+    for folder in extra {
+        match folders.iter_mut().find(|existing| existing.role == folder.role) {
+            Some(same) => same
+                .children
+                .get_or_insert_with(Vec::new)
+                .extend(folder.children.unwrap_or_default()),
+            None => folders.push(folder),
         }
     }
     Ok(BookmarkNode::folder(TOP_TITLE, folders, None))
