@@ -179,3 +179,26 @@ fn compact_removes_the_toolbar_and_arc_address_fields(cx: &mut TestAppContext) {
     assert!(browser.bounds(cx, "arc-address").is_some());
     assert!(browser.bounds(cx, "url-field").is_none());
 }
+
+#[gpui::test]
+fn the_command_key_on_the_active_compact_row_enters_edit(cx: &mut TestAppContext) {
+    let browser = open_with_style(cx, "compact");
+    let tab = browser.new_tab(cx, "https://www.example.com/docs/page");
+    browser.redraw(cx);
+    assert_eq!(browser.active(), tab);
+    browser.keys(cx, "cmd-l");
+    assert_eq!(phase(&browser, cx), Some(Phase::Edit));
+    assert!(panel_open(&browser, cx));
+    browser.keys(cx, "escape");
+    assert_eq!(phase(&browser, cx), None);
+    assert!(!panel_open(&browser, cx));
+}
+
+#[gpui::test]
+fn the_command_key_on_a_new_tab_page_keeps_the_centred_bar(cx: &mut TestAppContext) {
+    let browser = open_with_style(cx, "compact");
+    browser.new_tab(cx, "");
+    browser.redraw(cx);
+    browser.keys(cx, "cmd-l");
+    assert_eq!(phase(&browser, cx), None);
+}
