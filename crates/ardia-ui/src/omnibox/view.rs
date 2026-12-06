@@ -205,6 +205,7 @@ pub fn url_anchor(c: &Chrome) -> UrlAnchor {
         sidebar_toggle,
         casting,
         feed.actions_of(&c.window.profile_id).len(),
+        c.state.compact_address_in(c.window.id.as_str()),
     );
     UrlAnchor {
         left: card.x + plan.field_left,
