@@ -51,6 +51,19 @@ fn compact_active_row_goes_host_then_full_then_edit_and_escape_returns_to_host(
 }
 
 #[gpui::test]
+fn a_press_outside_the_full_compact_row_returns_it_to_host(cx: &mut TestAppContext) {
+    let browser = open_with_style(cx, "compact");
+    let tab = browser.new_tab(cx, "https://www.example.com/docs/page");
+    browser.redraw(cx);
+    browser.click(cx, tab_row_selector(&tab));
+    assert_eq!(phase(&browser, cx), Some(Phase::Full));
+
+    browser.click(cx, "toolbar-back");
+    assert_eq!(phase(&browser, cx), None);
+    assert!(!panel_open(&browser, cx));
+}
+
+#[gpui::test]
 fn picking_another_tab_returns_the_compact_row_to_host(cx: &mut TestAppContext) {
     let browser = open_with_style(cx, "compact");
     let first = browser.new_tab(cx, "https://www.example.com/a");
