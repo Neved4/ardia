@@ -19,7 +19,7 @@ const fakeGh = [
   "printf '%s\\n' \"$*\" >> \"$GH_LOG\"",
   "if [ \"$1 $2\" = \"release view\" ]; then",
   "  case \"$GH_STATE\" in",
-  "    present) printf '%s\\n' \"$GH_ASSETS\"; exit 0 ;;",
+  "    present|draft) printf '%s\\n' \"$GH_RELEASE_JSON\"; exit 0 ;;",
   "    missing) echo \"release not found\" >&2; exit 1 ;;",
   "    *) echo \"HTTP 502\" >&2; exit 1 ;;",
   "  esac",
@@ -41,7 +41,10 @@ function runHelper(state, existingAssets = []) {
       PATH: `${bin}:${process.env.PATH}`,
       GH_LOG: log,
       GH_STATE: state,
-      GH_ASSETS: existingAssets.join("\n"),
+      GH_RELEASE_JSON: JSON.stringify({
+        isDraft: state === "draft",
+        assets: existingAssets.map((name) => ({ name })),
+      }),
     },
   });
   const calls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
@@ -58,6 +61,13 @@ test("a rerun finds the release an earlier run created and doesn't create it aga
   const { result, creates } = runHelper("present", ["Ardia-0.2.50-nightly.1.dmg", "appcast.xml"]);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /PASS {2}v0\.2\.50-nightly\.1 exists with its 2 assets/);
+  assert.deepEqual(creates, []);
+});
+
+test("a draft release stops the rerun before appcast can be uploaded", () => {
+  const { result, creates } = runHelper("draft", ["Ardia-0.2.50-nightly.1.dmg", "appcast.xml"]);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /exists as a draft release; publish or delete it on GitHub before rerunning/);
   assert.deepEqual(creates, []);
 });
 

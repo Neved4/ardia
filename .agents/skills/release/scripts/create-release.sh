@@ -16,7 +16,10 @@ die() { echo "error: $*" >&2; exit 1; }
 work="$(mktemp -d "${TMPDIR:-/tmp}/create-release.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
-if gh release view "$tag" -R "$repo" --json assets -q '.assets[].name' >"$work/names" 2>"$work/err"; then
+if gh release view "$tag" -R "$repo" --json isDraft,assets >"$work/release.json" 2>"$work/err"; then
+  jq -e '.isDraft == true' "$work/release.json" >/dev/null \
+    && die "$tag exists as a draft release; publish or delete it on GitHub before rerunning"
+  jq -r '.assets[].name' "$work/release.json" >"$work/names"
   for asset in "${assets[@]}"; do
     name="${asset##*/}"
     grep -qxF "$name" "$work/names" \
