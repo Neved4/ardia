@@ -199,8 +199,7 @@ pub const NO_BOX: &str = "none";
 pub const PIN_ORDER: &str = "pord:g:";
 pub fn refused_address(u: &str) -> bool {
     !u.is_empty()
-        && !url::Url::parse(u)
-            .is_ok_and(|parsed| matches!(parsed.scheme(), "http" | "https"))
+        && !url::Url::parse(u).is_ok_and(|parsed| matches!(parsed.scheme(), "http" | "https"))
 }
 pub const PIN_ROW: &str = "pinrow:";
 pub const ROW: i64 = 1;
