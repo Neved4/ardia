@@ -390,7 +390,12 @@ mod tests {
 
     #[test]
     fn a_shared_history_title_is_protected_while_any_owner_is_loading() {
-        let mut state = BrowserState::default();
+        let mut state = BrowserState::from_session(
+            ardia_state::persistence::session::SessionData::fresh(
+                ardia_state::persistence::session::LoadOptions::default(),
+            ),
+            1_795_000_000_000,
+        );
         let ids = ardia_state::ids::IdGen::with_launch("history-load");
         let default = state.profile_order[0].clone();
         let shared = ProfileId::new("shared");
