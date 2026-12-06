@@ -47,6 +47,7 @@ string_enum!(PageScrollBars { System = "system", Thin = "thin" } default System)
 string_enum!(AddressBar { Toolbar = "toolbar", Sidebar = "sidebar" } default Toolbar);
 string_enum!(AddressBarButtons { Hover = "hover", Always = "always" } default Hover);
 string_enum!(AddressBarAction { CopyLink = "copyLink", Bookmark = "bookmark", Share = "share", FindOnPage = "findOnPage" } default CopyLink);
+string_enum!(TabAddressStyle { Separate = "separate", Compact = "compact" } default Separate);
 string_enum!(MinimalismPinnedIcons { Letters = "letters", Logos = "logos" } default Letters);
 string_enum!(CommandBarPlacement { Field = "field", Centred = "centred", CentredOnClick = "centredOnClick" } default Field);
 string_enum!(PressMotion { Still = "still", Bounce = "bounce" } default Still);
@@ -390,6 +391,7 @@ settings! {
     sidebar_side: "sidebarSide" => SidebarSide = SidebarSide::Left, any, true;
     auto_hide_tabs: "autoHideTabs" => bool = false, any, true;
     hide_toolbar_while_scrolling: "hideToolbarWhileScrolling" => bool = false, any, true;
+    tab_address_style: "tabAddressStyle" => TabAddressStyle = TabAddressStyle::Separate, any, true;
     new_tab_position: "newTabPosition" => NewTabPosition = NewTabPosition::Bottom, any, true;
     new_tab_button_position: "newTabButtonPosition" => Placement = Placement::Bottom, any, true;
     tab_strip_mode: "tabStripMode" => TabStripMode = TabStripMode::Simple, any, true;
