@@ -42,6 +42,7 @@ use crate::primitives::text_input::{InputEvent, InputStyle, SubmitKind, TextInpu
 use crate::primitives::theme_bridge::{
     blend_backdrops, hsla, traffic_light_origin, tucked_traffic_lights,
 };
+use crate::sidebar::compact_address::{self, Phase};
 use crate::sidebar::model::{Sections, clearable, sections};
 use crate::sidebar::{floating_sidebar, tab_strip};
 use crate::store_link::{StoreChange, StoreLink};
@@ -979,6 +980,7 @@ impl BrowserWindowView {
                 .take()
                 .filter(|fresh| fresh.untouched(&self.state, &self.window_id));
         }
+        self.reconcile_compact_address();
         if let Some(before) = shown_before {
             let shown_now = self.shown_page_ids();
             if before != shown_now {
@@ -1778,6 +1780,7 @@ impl BrowserWindowView {
                 );
             }
             Msg::Rename(target) => self.start_rename(target, window, cx),
+            Msg::PressCompactAddress(tab) => self.press_compact_address(tab, window, cx),
             Msg::EdgeHover(hovered) => self.sidebar_edge_strip(hovered, window, cx),
             Msg::PaneHover(pane) => {
                 if self.pane_hover != pane {
@@ -2344,7 +2347,36 @@ impl BrowserWindowView {
         cx.notify();
     }
 
+    fn press_compact_address(&mut self, tab: TabId, window: &mut Window, cx: &mut Context<Self>) {
+        let was_editing = self
+            .ui
+            .compact_address
+            .as_ref()
+            .is_some_and(|state| state.tab == tab && state.phase == Phase::Edit);
+        let next = compact_address::after_press(self.ui.compact_address.as_ref(), &tab);
+        let editing = next
+            .as_ref()
+            .is_some_and(|state| state.phase == Phase::Edit);
+        self.ui.compact_address = next;
+        if editing && !was_editing {
+            self.open_panel(false, None, window, cx);
+        }
+        cx.notify();
+    }
+
+    fn reconcile_compact_address(&mut self) {
+        let window = self.window_id.as_str();
+        let active = self.state.active_tab(window).map(|tab| tab.id.clone());
+        let current = self.ui.compact_address.take();
+        self.ui.compact_address = compact_address::reconcile(
+            current,
+            active.as_ref(),
+            self.state.compact_address_in(window),
+        );
+    }
+
     pub(crate) fn close_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.ui.compact_address = None;
         if !self.panel.is_open() || self.panel.is_hero() {
             return;
         }
@@ -3870,6 +3902,9 @@ impl BrowserWindowView {
             crate::sidebar::tab_switcher::cancel(self.window_id.as_str());
             cx.notify();
             return;
+        }
+        if self.ui.compact_address.take().is_some() {
+            cx.notify();
         }
         let active = self
             .state

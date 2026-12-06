@@ -1,0 +1,77 @@
+use ardia_state::Action;
+use ardia_state::settings::SettingsPatch;
+use gpui::TestAppContext;
+
+use super::support::{Browser, tab_row_selector};
+use crate::sidebar::compact_address::Phase;
+
+fn open_with_style(cx: &mut TestAppContext, style: &str) -> Browser {
+    let browser = Browser::open(cx);
+    browser.act(
+        cx,
+        Action::UpdateSettings {
+            patch: SettingsPatch::new().set("tabAddressStyle", style),
+            from_sync: false,
+        },
+    );
+    browser
+}
+
+fn phase(browser: &Browser, cx: &mut TestAppContext) -> Option<Phase> {
+    browser.view(cx, |view| {
+        view.ui().compact_address.as_ref().map(|state| state.phase)
+    })
+}
+
+fn panel_open(browser: &Browser, cx: &mut TestAppContext) -> bool {
+    browser.view(cx, |view| view.panel.is_open())
+}
+
+#[gpui::test]
+fn compact_active_row_goes_host_then_full_then_edit_and_escape_returns_to_host(
+    cx: &mut TestAppContext,
+) {
+    let browser = open_with_style(cx, "compact");
+    let tab = browser.new_tab(cx, "https://www.example.com/docs/page");
+    browser.redraw(cx);
+    assert_eq!(browser.active(), tab);
+    assert_eq!(phase(&browser, cx), None);
+
+    browser.click(cx, tab_row_selector(&tab));
+    assert_eq!(phase(&browser, cx), Some(Phase::Full));
+    assert!(!panel_open(&browser, cx));
+
+    browser.click(cx, tab_row_selector(&tab));
+    assert_eq!(phase(&browser, cx), Some(Phase::Edit));
+    assert!(panel_open(&browser, cx));
+
+    browser.keys(cx, "escape");
+    assert_eq!(phase(&browser, cx), None);
+    assert!(!panel_open(&browser, cx));
+}
+
+#[gpui::test]
+fn picking_another_tab_returns_the_compact_row_to_host(cx: &mut TestAppContext) {
+    let browser = open_with_style(cx, "compact");
+    let first = browser.new_tab(cx, "https://www.example.com/a");
+    let second = browser.new_tab(cx, "https://news.example.org/b");
+    browser.redraw(cx);
+    browser.click(cx, tab_row_selector(&first));
+    browser.click(cx, tab_row_selector(&first));
+    assert_eq!(phase(&browser, cx), Some(Phase::Full));
+
+    browser.click(cx, tab_row_selector(&second));
+    assert_eq!(browser.active(), second);
+    assert_eq!(phase(&browser, cx), None);
+}
+
+#[gpui::test]
+fn separate_style_never_enters_the_compact_states(cx: &mut TestAppContext) {
+    let browser = open_with_style(cx, "separate");
+    let tab = browser.new_tab(cx, "https://www.example.com/docs/page");
+    browser.redraw(cx);
+    browser.click(cx, tab_row_selector(&tab));
+    browser.click(cx, tab_row_selector(&tab));
+    assert_eq!(phase(&browser, cx), None);
+    assert!(!panel_open(&browser, cx));
+}

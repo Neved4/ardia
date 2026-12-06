@@ -74,7 +74,11 @@ pub fn panel_variant(
     new_tab: bool,
     placement: &CommandBarPlacementState,
 ) -> Variant {
-    if new_tab || *placement == CommandBarPlacementState::Centred {
+    if new_tab {
+        Variant::Floating
+    } else if state.compact_address_in(window) {
+        Variant::Dropdown
+    } else if *placement == CommandBarPlacementState::Centred {
         Variant::Floating
     } else if state
         .window(window)
@@ -658,6 +662,40 @@ mod placement_tests {
         );
         Arc::make_mut(&mut state.settings).address_bar = ardia_state::settings::AddressBar::Toolbar;
         assert!(!address_field_shown(&state, "w", true));
+    }
+
+    #[test]
+    fn a_compact_bar_opens_as_a_row_dropdown_except_for_new_tabs() {
+        use ardia_state::settings::TabAddressStyle;
+        let mut state = BrowserState::default();
+        let profile = ProfileId::from(ardia_state::ids::DEFAULT_PROFILE_ID);
+        Arc::make_mut(&mut state.windows).insert(
+            WindowId::from("w"),
+            Arc::new(BrowserWindow::new(
+                WindowId::from("w"),
+                WindowKind::Main,
+                profile,
+                0,
+            )),
+        );
+        Arc::make_mut(&mut state.settings).tab_address_style = TabAddressStyle::Compact;
+        assert_eq!(
+            panel_variant(&state, "w", false, &CommandBarPlacementState::Centred),
+            Variant::Dropdown
+        );
+        assert_eq!(
+            panel_variant(&state, "w", false, &CommandBarPlacementState::Field),
+            Variant::Dropdown
+        );
+        assert_eq!(
+            panel_variant(&state, "w", true, &CommandBarPlacementState::Field),
+            Variant::Floating
+        );
+        Arc::make_mut(&mut state.settings).minimalism_mode = true;
+        assert_eq!(
+            panel_variant(&state, "w", false, &CommandBarPlacementState::Centred),
+            Variant::Floating
+        );
     }
 
     #[test]
