@@ -145,3 +145,37 @@ fn separate_style_never_enters_the_compact_states(cx: &mut TestAppContext) {
     assert_eq!(phase(&browser, cx), None);
     assert!(!panel_open(&browser, cx));
 }
+
+fn set_setting(browser: &Browser, cx: &mut TestAppContext, key: &str, value: &str) {
+    browser.act(
+        cx,
+        Action::UpdateSettings {
+            patch: SettingsPatch::new().set(key, value),
+            from_sync: false,
+        },
+    );
+}
+
+#[gpui::test]
+fn compact_removes_the_toolbar_and_arc_address_fields(cx: &mut TestAppContext) {
+    let browser = open_with_style(cx, "separate");
+    browser.new_tab(cx, "https://www.example.com/docs/page");
+    browser.redraw(cx);
+    assert!(browser.bounds(cx, "url-field").is_some());
+    assert!(browser.bounds(cx, "arc-address").is_none());
+
+    set_setting(&browser, cx, "tabAddressStyle", "compact");
+    browser.redraw(cx);
+    assert!(browser.bounds(cx, "url-field").is_none());
+    assert!(browser.bounds(cx, "arc-address").is_none());
+
+    set_setting(&browser, cx, "addressBar", "sidebar");
+    browser.redraw(cx);
+    assert!(browser.bounds(cx, "url-field").is_none());
+    assert!(browser.bounds(cx, "arc-address").is_none());
+
+    set_setting(&browser, cx, "tabAddressStyle", "separate");
+    browser.redraw(cx);
+    assert!(browser.bounds(cx, "arc-address").is_some());
+    assert!(browser.bounds(cx, "url-field").is_none());
+}

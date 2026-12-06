@@ -4316,7 +4316,8 @@ impl BrowserWindowView {
             } else {
                 self.has_sidebar()
             },
-            field_hidden: self.state.minimalism_in(id)
+            field_hidden: self.state.compact_address_in(id)
+                || self.state.minimalism_in(id)
                 || ardia_theme::theme_look::hides("addressField")
                 || ardia_theme::theme_look::address_field_bottom(),
             window_radius: corner.windowed,
@@ -5643,8 +5644,10 @@ impl BrowserWindowView {
             || modal_occludes
             || matches!(popover, Some(Popover::Downloads));
         let sidebar_address_visible =
-            layout.sidebar_shows_address() && (layout.sidebar.is_some() || layout.peek.is_some());
-        let toolbar_address_visible = !layout.sidebar_shows_address() && layout.toolbar > 0.0;
+            layout.sidebar_field && (layout.sidebar.is_some() || layout.peek.is_some());
+        let toolbar_address_visible = !layout.sidebar_shows_address()
+            && layout.toolbar > 0.0
+            && !self.state.compact_address_in(self.window_id.as_str());
         if !sidebar_address_visible {
             crate::window::hover_hold::clear_sidebar_field(self.window_id.as_str());
         }
