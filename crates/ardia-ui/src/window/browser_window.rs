@@ -2427,6 +2427,26 @@ impl BrowserWindowView {
         cx.notify();
     }
 
+    fn leave_compact_full_on_press(
+        &mut self,
+        position: gpui::Point<gpui::Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        let on_row = compact_address::row_bounds(self.window_id.as_str())
+            .is_some_and(|bounds| bounds.contains(&position));
+        if on_row
+            || self
+                .ui
+                .compact_address
+                .as_ref()
+                .is_none_or(|state| state.phase != Phase::Full)
+        {
+            return;
+        }
+        self.ui.compact_address = None;
+        cx.notify();
+    }
+
     fn reconcile_compact_address(&mut self) {
         let window = self.window_id.as_str();
         let active = self.state.active_tab(window).map(|tab| tab.id.clone());
@@ -6392,7 +6412,10 @@ impl BrowserWindowView {
             )
             .track_focus(&self.focus)
             .on_any_mouse_down(cx.listener(Self::keep_focus_on_chrome_press))
-            .capture_any_mouse_down(cx.listener(|view, _, _, _| view.pointer_exited = false))
+            .capture_any_mouse_down(cx.listener(|view, event: &gpui::MouseDownEvent, _, cx| {
+                view.pointer_exited = false;
+                view.leave_compact_full_on_press(event.position, cx);
+            }))
             .children(backdrop_fallback)
             .child(pointer_tracker(cx))
             .child(crate::sidebar::tab_switcher::press_catcher(
