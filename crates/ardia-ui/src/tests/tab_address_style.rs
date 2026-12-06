@@ -1,5 +1,5 @@
-use ardia_state::Action;
 use ardia_state::settings::SettingsPatch;
+use ardia_state::{Action, TabId};
 use gpui::TestAppContext;
 
 use super::support::{Browser, tab_row_selector};
@@ -56,6 +56,63 @@ fn a_press_outside_the_full_compact_row_returns_it_to_host(cx: &mut TestAppConte
     let tab = browser.new_tab(cx, "https://www.example.com/docs/page");
     browser.redraw(cx);
     browser.click(cx, tab_row_selector(&tab));
+    assert_eq!(phase(&browser, cx), Some(Phase::Full));
+
+    browser.click(cx, "toolbar-back");
+    assert_eq!(phase(&browser, cx), None);
+    assert!(!panel_open(&browser, cx));
+}
+
+fn open_top_strip_compact(cx: &mut TestAppContext) -> Browser {
+    let browser = open_with_style(cx, "compact");
+    browser.act(
+        cx,
+        Action::UpdateSettings {
+            patch: SettingsPatch::new().set("tabLayout", "top"),
+            from_sync: false,
+        },
+    );
+    browser
+}
+
+fn strip_tab_selector(tab: &TabId) -> &'static str {
+    Box::leak(format!("strip-tab:{tab}").into_boxed_str())
+}
+
+fn strip_title_selector(tab: &TabId) -> &'static str {
+    Box::leak(format!("strip-title:{tab}").into_boxed_str())
+}
+
+#[gpui::test]
+fn compact_top_strip_chip_goes_host_then_full_then_edit_and_escape_returns_to_host(
+    cx: &mut TestAppContext,
+) {
+    let browser = open_top_strip_compact(cx);
+    let tab = browser.new_tab(cx, "https://www.example.com/docs/page");
+    browser.redraw(cx);
+    assert_eq!(browser.active(), tab);
+    assert!(browser.bounds(cx, strip_title_selector(&tab)).is_some());
+    assert_eq!(phase(&browser, cx), None);
+
+    browser.click(cx, strip_tab_selector(&tab));
+    assert_eq!(phase(&browser, cx), Some(Phase::Full));
+    assert!(!panel_open(&browser, cx));
+
+    browser.click(cx, strip_tab_selector(&tab));
+    assert_eq!(phase(&browser, cx), Some(Phase::Edit));
+    assert!(panel_open(&browser, cx));
+
+    browser.keys(cx, "escape");
+    assert_eq!(phase(&browser, cx), None);
+    assert!(!panel_open(&browser, cx));
+}
+
+#[gpui::test]
+fn a_press_outside_the_full_compact_chip_returns_it_to_host(cx: &mut TestAppContext) {
+    let browser = open_top_strip_compact(cx);
+    let tab = browser.new_tab(cx, "https://www.example.com/docs/page");
+    browser.redraw(cx);
+    browser.click(cx, strip_tab_selector(&tab));
     assert_eq!(phase(&browser, cx), Some(Phase::Full));
 
     browser.click(cx, "toolbar-back");

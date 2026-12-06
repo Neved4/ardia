@@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::scale::px;
+use crate::sidebar::compact_address::{self, Phase};
 use ardia_state::actions::{Action, GroupPatch};
 use ardia_state::tabs::Tab;
 use ardia_state::{GroupId, TabId, WindowId};
@@ -23,7 +24,7 @@ use crate::primitives::glass_states::{
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::theme_bridge::hsla;
 use crate::sidebar::strip_layout::*;
-use crate::sidebar::tab_row::{drag_payload, row_id};
+use crate::sidebar::tab_row::{drag_payload, plain_modifiers, row_id};
 use crate::window::chrome::{Chrome, TabDrag, TabDragGhost, tab_title};
 use crate::window::layout::Rect;
 
@@ -449,6 +450,7 @@ fn press_handlers_in(
     let press_window = c.window.id.as_str().to_owned();
     let press_tab = tab.id.clone();
     let press_switches = !c.is_active(&tab.id);
+    let compact_active = c.is_active(&tab.id) && c.state.compact_address_in(c.window.id.as_str());
     let pick_window = c.window.id.clone();
     let card_other_profile = tab.profile_id != c.window.profile_id;
     let close_key = chip_hover_key(c.window.id.as_str());
@@ -520,6 +522,10 @@ fn press_handlers_in(
     .on_mouse_down(MouseButton::Left, move |event, window, cx| {
         cx.stop_propagation();
         crate::sidebar::strip_hover::chip_pressed(&press_window, &press_tab, window, cx);
+        if compact_active && crate::sidebar::tab_row::plain_press(event) {
+            pick.send(Msg::PressCompactAddress(id.clone()), window, cx);
+            return;
+        }
         if defer_pick && crate::sidebar::tab_row::plain_press(event) {
             return;
         }
@@ -1110,6 +1116,17 @@ fn strip_still() -> bool {
     crate::sidebar::motion_clock::still()
 }
 
+fn chip_title(c: &Chrome, tab: &Tab, active: bool) -> Option<SharedString> {
+    let title = crate::sidebar::strip_modes::short_title(&c.window.id, &tab.id)
+        .map(SharedString::from)
+        .unwrap_or_else(|| tab_title(tab));
+    if active && c.state.compact_address_in(c.window.id.as_str()) {
+        let phase = compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id);
+        return compact_address::shown_text(phase, &tab.url, title);
+    }
+    Some(title)
+}
+
 fn tab_chip_tucked(c: &Chrome, tab: &Tab, width: f32, tuck: Option<TabId>) -> AnyElement {
     let active = c.is_active(&tab.id);
     let surface = c.surface();
@@ -1151,6 +1168,7 @@ fn tab_chip_tucked(c: &Chrome, tab: &Tab, width: f32, tuck: Option<TabId>) -> An
             .flatten(),
     );
     let renaming = c.renaming_tab(&tab.id);
+    let compact_row = active && c.state.compact_address_in(c.window.id.as_str());
     let row = item_row(
         c,
         SharedString::from(format!("strip-row:{}", tab.id)),
@@ -1325,25 +1343,24 @@ fn tab_chip_tucked(c: &Chrome, tab: &Tab, width: f32, tuck: Option<TabId>) -> An
         )
     })
     .when(!compact && !renaming, |this| {
+        let full =
+            compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id) == Some(Phase::Full);
         this.child(
             div()
                 .flex_1()
                 .min_w_0()
                 .ml(px(CHIP_LABEL_GAP))
+                .when(full, |this| {
+                    this.rounded(px(crate::sidebar::row_look::chrome_radius()))
+                        .bg(p.text.opacity(0.18))
+                })
                 .debug_selector({
                     let id = tab.id.clone();
                     move || format!("strip-title:{id}")
                 })
-                .child(
-                    fade_label(
-                        crate::sidebar::strip_modes::short_title(&c.window.id, &tab.id)
-                            .map(SharedString::from)
-                            .unwrap_or_else(|| tab_title(tab)),
-                        ink,
-                        12.,
-                    )
-                    .fade_width(title_fade(width)),
-                ),
+                .when_some(chip_title(c, tab, active), |this, text| {
+                    this.child(fade_label(text, ink, 12.).fade_width(title_fade(width)))
+                }),
         )
     })
     .when(closing, |this| {
@@ -1426,6 +1443,9 @@ fn tab_chip_tucked(c: &Chrome, tab: &Tab, width: f32, tuck: Option<TabId>) -> An
             this.child(selected_shape(c, width, band))
         })
         .child(row)
+        .when(compact_row, |this| {
+            this.child(compact_address::row_probe(c.window.id.as_str().to_owned()))
+        })
         .when_some(split_look, |this, look| {
             this.child(strip_split_preview(c, tab, look, active))
         })
