@@ -2,7 +2,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use ardia_state::TabId;
-use gpui::{AnyElement, Bounds, IntoElement, Pixels, Styled, canvas};
+use ardia_state::tabs::url_host;
+use gpui::{AnyElement, Bounds, IntoElement, Pixels, SharedString, Styled, canvas};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
@@ -44,6 +45,17 @@ pub fn phase_of(current: Option<&CompactAddress>, tab: &TabId) -> Option<Phase> 
     current
         .filter(|state| &state.tab == tab)
         .map(|state| state.phase)
+}
+
+pub fn shown_text(phase: Option<Phase>, url: &str, title: SharedString) -> Option<SharedString> {
+    match phase {
+        Some(Phase::Edit) => None,
+        Some(Phase::Full) => Some(SharedString::from(url.to_owned())),
+        None => match url_host(url) {
+            host if host.is_empty() => Some(title),
+            host => Some(SharedString::from(host)),
+        },
+    }
 }
 
 pub fn record_row(window: &str, bounds: Bounds<Pixels>) {
@@ -108,6 +120,27 @@ mod tests {
         assert_eq!(reconcile(Some(full.clone()), Some(&tab("b")), true), None);
         assert_eq!(reconcile(Some(full), Some(&tab("a")), false), None);
         assert_eq!(reconcile(None, Some(&tab("a")), true), None);
+    }
+
+    #[test]
+    fn shown_text_is_the_host_then_the_full_url_then_nothing_while_editing() {
+        let url = "https://www.example.com/docs/page";
+        assert_eq!(
+            shown_text(None, url, SharedString::from("Title")),
+            Some(SharedString::from("example.com"))
+        );
+        assert_eq!(
+            shown_text(None, "", SharedString::from("Title")),
+            Some(SharedString::from("Title"))
+        );
+        assert_eq!(
+            shown_text(Some(Phase::Full), url, SharedString::from("Title")),
+            Some(SharedString::from(url))
+        );
+        assert_eq!(
+            shown_text(Some(Phase::Edit), url, SharedString::from("Title")),
+            None
+        );
     }
 
     #[test]
