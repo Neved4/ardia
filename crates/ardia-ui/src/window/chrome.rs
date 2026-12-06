@@ -21,6 +21,7 @@ use crate::window::layout::ChromeLayout;
 pub struct ChromeUi {
     pub menu: Option<(MenuTarget, Point<Pixels>)>,
     pub rename: Option<RenameTarget>,
+    pub compact_address: Option<crate::sidebar::compact_address::CompactAddress>,
     pub url_hover: bool,
     pub zoom_bubble: bool,
     pub overlay_closed_epoch: u64,

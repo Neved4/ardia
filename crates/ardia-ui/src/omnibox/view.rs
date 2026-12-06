@@ -236,7 +236,27 @@ pub fn dropdown_anchor(c: &Chrome) -> Option<UrlAnchor> {
     if c.window.kind == WindowKind::LittleArdia {
         return Some(crate::little_ardia::field_anchor(c));
     }
+    if let Some(anchor) = compact_row_anchor(c) {
+        return Some(anchor);
+    }
     sidebar_field_anchor(c)
+}
+
+fn compact_row_anchor(c: &Chrome) -> Option<UrlAnchor> {
+    let window = c.window.id.as_str();
+    let editing =
+        c.ui.compact_address
+            .as_ref()
+            .is_some_and(|state| state.phase == crate::sidebar::compact_address::Phase::Edit);
+    if !editing || !c.state.compact_address_in(window) {
+        return None;
+    }
+    let bounds = crate::sidebar::compact_address::row_bounds(window)?;
+    Some(UrlAnchor {
+        left: f32::from(bounds.origin.x),
+        top: f32::from(bounds.origin.y),
+        width: f32::from(bounds.size.width),
+    })
 }
 
 pub fn dropdown_field_row(c: &Chrome) -> f32 {

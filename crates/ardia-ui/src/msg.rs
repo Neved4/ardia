@@ -208,6 +208,7 @@ pub enum Msg {
     CloseOverlays,
     Menu(Option<(MenuTarget, Point<Pixels>)>),
     Rename(Option<RenameTarget>),
+    PressCompactAddress(TabId),
     TileLetters(Option<TabId>),
     HoverTab(Option<TabId>),
     EdgeHover(bool),
