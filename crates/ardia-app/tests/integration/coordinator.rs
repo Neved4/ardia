@@ -3941,6 +3941,7 @@ fn a_page_on_another_site_drops_the_old_icon_theme() {
 
 #[test]
 fn a_dropped_notification_without_resync_rereads_history_bookmarks_and_extensions() {
+    let _scope = ardia_app::control_scope::ControlScope::isolated();
     let h = Harness::new();
     let window = h.window();
     h.open(&window, "https://example.com");
@@ -3972,6 +3973,7 @@ fn a_dropped_notification_without_resync_rereads_history_bookmarks_and_extension
 
 #[test]
 fn a_history_delete_while_a_reread_is_pending_stays_deleted() {
+    let _scope = ardia_app::control_scope::ControlScope::isolated();
     let h = Harness::with_engine(|engine| {
         engine.set_service_handler("ac_history_query", |_, _| {
             Ok(json!({
@@ -3988,8 +3990,21 @@ fn a_history_delete_while_a_reread_is_pending_stays_deleted() {
             .history_of(&profile)
             .is_some_and(|hist| hist.get("https://gone.example/").is_some())
     };
+    let has_kept = || {
+        h.state()
+            .history_of(&profile)
+            .is_some_and(|hist| hist.get("https://kept.example/").is_some())
+    };
     assert!(has_gone());
 
+    h.engine.set_service_handler("ac_history_query", |_, _| {
+        Ok(json!({
+            "entries": [
+                { "u": "https://gone.example/", "t": "Gone", "v": [1795000000000.0], "n": 1 },
+                { "u": "https://kept.example/", "t": "Kept", "v": [1795000000000.0], "n": 1 }
+            ]
+        }))
+    });
     h.engine.gate().hold_services(&["ac_history_query"]);
     h.engine.emit(EngineEvent::EventsDropped {
         count: 1,
@@ -4002,6 +4017,11 @@ fn a_history_delete_while_a_reread_is_pending_stays_deleted() {
     });
     h.pump();
     assert!(!has_gone());
+    h.engine.set_service_handler("ac_history_query", |_, _| {
+        Ok(json!({
+            "entries": [{ "u": "https://kept.example/", "t": "Kept", "v": [1795000000000.0], "n": 1 }]
+        }))
+    });
 
     h.engine.gate().stop_holding();
     assert_eq!(h.engine.gate().release_all(), 1);
@@ -4014,5 +4034,9 @@ fn a_history_delete_while_a_reread_is_pending_stays_deleted() {
     assert!(
         !has_gone(),
         "a reread that was in flight when the URL was deleted brought the deleted row back"
+    );
+    assert!(
+        has_kept(),
+        "retrying the discarded reread recovers other rows"
     );
 }

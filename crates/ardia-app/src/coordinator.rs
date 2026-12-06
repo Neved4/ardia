@@ -1579,7 +1579,10 @@ impl AppCoordinator {
         else {
             return;
         };
-        self.bridge.lock().bump_history_removals(profile);
+        let state = self.store.snapshot();
+        self.bridge
+            .lock()
+            .bump_history_removals_for(&state, profile);
     }
 
     pub(crate) fn dispatch_quietly(&self, action: Action) -> Option<Outcome> {
@@ -6562,6 +6565,73 @@ mod tests {
         app.pump();
         app.take_effects();
         (app, mock)
+    }
+
+    #[test]
+    fn history_removals_invalidate_every_profile_sharing_data() {
+        let (app, _) = unstarted_app("history-removals");
+        let state = app.store.snapshot();
+        let default = state.profile_order[0].clone();
+        let shared = app
+            .store
+            .dispatch(Action::CreateProfile {
+                name: "Shared".into(),
+                color: None,
+                icon: None,
+            })
+            .unwrap()
+            .profile
+            .unwrap();
+        app.store
+            .dispatch(Action::ShareProfileData {
+                profile: shared.clone(),
+                with: default.clone(),
+            })
+            .unwrap();
+        let state = app.store.snapshot();
+        assert_eq!(
+            state.engine_profile(&default),
+            state.engine_profile(&shared)
+        );
+
+        app.note_history_removal(&Action::RemoveHistoryPages {
+            profile: shared.clone(),
+            urls: vec!["https://gone.example/".into()],
+        });
+        {
+            let bridge = app.bridge.lock();
+            assert_eq!(bridge.history_removals(&default), 1);
+            assert_eq!(bridge.history_removals(&shared), 1);
+        }
+
+        let folder = "/Users/me/Library/Application Support/com.ardia.browser/Chromium/Default";
+        app.engine_history_changed(&ardia_engine::ServiceEvent {
+            topic: "history.changed".into(),
+            profile: Some(folder.into()),
+            off_the_record: false,
+            payload: serde_json::json!({
+                "profile": folder,
+                "changes": [{ "kind": "deleted", "urls": ["https://gone.example/"] }]
+            }),
+        });
+        {
+            let bridge = app.bridge.lock();
+            assert_eq!(bridge.history_removals(&default), 2);
+            assert_eq!(bridge.history_removals(&shared), 2);
+        }
+
+        app.engine_history_changed(&ardia_engine::ServiceEvent {
+            topic: "history.changed".into(),
+            profile: Some(folder.into()),
+            off_the_record: false,
+            payload: serde_json::json!({
+                "profile": folder,
+                "changes": [{ "kind": "deleted", "all": true }]
+            }),
+        });
+        let bridge = app.bridge.lock();
+        assert_eq!(bridge.history_removals(&default), 3);
+        assert_eq!(bridge.history_removals(&shared), 3);
     }
 
     fn open_window(

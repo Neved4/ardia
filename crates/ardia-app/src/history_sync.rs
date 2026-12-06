@@ -188,9 +188,23 @@ impl AppCoordinator {
                 if !current_state.profiles.contains_key(&profile)
                     || crate::reconcile::canonical_profile_folder(&current_state, &profile)
                         != expected_folder
-                    || me.bridge.lock().profile_generation(&profile) != expected_gen
-                    || me.bridge.lock().history_removals(&profile) != expected_removals
                 {
+                    return;
+                }
+                let (generation_matches, removal_changed) = {
+                    let mut bridge = me.bridge.lock();
+                    let generation_matches = bridge.profile_generation(&profile) == expected_gen;
+                    let removal_changed = bridge.history_removals(&profile) != expected_removals;
+                    if generation_matches && removal_changed {
+                        bridge.history_loaded.remove(&profile);
+                    }
+                    (generation_matches, removal_changed)
+                };
+                if !generation_matches {
+                    return;
+                }
+                if removal_changed {
+                    me.load_engine_history();
                     return;
                 }
                 match answer {
@@ -237,6 +251,7 @@ impl AppCoordinator {
             if change.get("all").and_then(Value::as_bool) == Some(true) {
                 let mut bridge = self.bridge.lock();
                 for profile in &owners {
+                    bridge.bump_history_removals(profile);
                     bridge.history_loaded.remove(profile);
                 }
                 continue;

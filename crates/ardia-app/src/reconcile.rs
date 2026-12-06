@@ -3050,6 +3050,19 @@ impl crate::coordinator::Bridge {
         self.history_removals.insert(profile.clone(), next);
     }
 
+    pub(crate) fn bump_history_removals_for(&mut self, state: &BrowserState, profile: &ProfileId) {
+        let engine_profile = state.engine_profile(profile);
+        let owners: Vec<ProfileId> = state
+            .profile_order
+            .iter()
+            .filter(|owner| !owner.is_incognito() && state.engine_profile(owner) == engine_profile)
+            .cloned()
+            .collect();
+        for owner in owners {
+            self.bump_history_removals(&owner);
+        }
+    }
+
     pub(crate) fn forget_closed_tabs(&mut self, open: impl Fn(&TabId) -> bool) {
         self.media_access.retain(|tab, _| open(tab));
         self.scrolled_down.retain(|tab| open(tab));
