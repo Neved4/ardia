@@ -188,11 +188,14 @@ bool RemoveContents(const Fd& directory, const std::string& path) {
   return ok;
 }
 
-VaultError AddChain(const std::string& folder, const std::string& tag) {
-  const Fd directory = OpenFolder(folder);
+VaultError AddChainAt(const Fd& directory, const std::string& tag) {
   if (!OpenChild(directory, tag, true).valid()) return {ErrorText("Couldn't create the sync data folder", errno)};
   SyncDirectory(directory);
   return {};
+}
+
+VaultError AddChain(const std::string& folder, const std::string& tag) {
+  return AddChainAt(OpenFolder(folder), tag);
 }
 
 void RemoveStaged(const Fd& parent, const std::string& staging, const std::string& tag) {
@@ -267,7 +270,7 @@ VaultError Vault::CreateChain() const {
   const std::string staging = std::string(kStagingPrefix) + NewFileId();
   if (mkdirat(parent_fd.get(), staging.c_str(), kDirectoryMode) != 0)
     return {ErrorText("Couldn't create the sync folder", errno)};
-  VaultError error = AddChain(Join(parent, staging), tag);
+  VaultError error = AddChainAt(OpenChild(parent_fd, staging, false), tag);
   if (error.ok()) {
     const int moved = RenameDirectoryNoReplaceAt(parent_fd, staging, name);
     if (moved == 0) {
