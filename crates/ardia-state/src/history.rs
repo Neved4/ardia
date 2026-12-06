@@ -134,6 +134,8 @@ pub struct HistoryEntry {
     pub visits: u32,
     #[serde(default, deserialize_with = "json::millis")]
     pub last_visit: Millis,
+    #[serde(default, deserialize_with = "json::millis")]
+    pub title_at: Millis,
     #[serde(
         default,
         skip_serializing_if = "Vec::is_empty",
@@ -240,11 +242,13 @@ impl History {
                 favicon: None,
                 visits: 0,
                 last_visit: at,
+                title_at: 0,
                 visit_times: Vec::new(),
             })
         };
         if !title.is_empty() {
             title.clone_into(&mut entry.title);
+            entry.title_at = at;
         }
         if favicon.is_some() {
             entry.favicon = favicon.map(str::to_owned);
@@ -257,11 +261,12 @@ impl History {
         self.trim();
     }
 
-    pub fn set_title(&mut self, url: &str, title: &str) -> bool {
+    pub fn set_title(&mut self, url: &str, title: &str, at: Millis) -> bool {
         let Some(entry) = self.entries.get_mut_if(url, |entry| entry.title != title) else {
             return false;
         };
         title.clone_into(&mut entry.title);
+        entry.title_at = at;
         true
     }
 
@@ -274,6 +279,7 @@ impl History {
         };
         if !title.is_empty() && entry.title != title {
             title.clone_into(&mut entry.title);
+            entry.title_at = entry.last_visit;
         }
         if favicon.is_some() && entry.favicon.as_deref() != favicon {
             entry.favicon = favicon.map(str::to_owned);
@@ -514,6 +520,7 @@ mod tests {
             favicon: None,
             visits: 5,
             last_visit: NOW,
+            title_at: 0,
             visit_times: vec![NOW],
         };
         let stale = HistoryEntry {

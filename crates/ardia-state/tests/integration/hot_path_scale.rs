@@ -43,6 +43,7 @@ fn build_history(n: usize) -> History {
             favicon: None,
             visits,
             last_visit: last,
+            title_at: 0,
             visit_times,
         }
     });
@@ -157,6 +158,7 @@ fn history_top_sites_recent_search_and_frecency_match_reference_with_ties_and_un
             favicon: None,
             visits: ((i % 7) + 1) as u32,
             last_visit: last,
+            title_at: 0,
             visit_times,
         });
     }
@@ -193,6 +195,7 @@ fn history_top_sites_recent_search_and_frecency_match_reference_with_ties_and_un
             favicon: None,
             visits: 3,
             last_visit: NOW - delta,
+            title_at: 0,
             visit_times: vec![NOW - delta],
         };
         assert_eq!(
@@ -254,6 +257,7 @@ fn history_trim_evicts_exact_oldest_entries_for_single_and_bulk_overflow() {
                 favicon: None,
                 visits: 1,
                 last_visit: visit,
+                title_at: 0,
                 visit_times: Vec::new(),
             }
         })
@@ -316,6 +320,7 @@ impl ReferenceHistory {
             favicon: None,
             visits: 0,
             last_visit: at,
+            title_at: 0,
             visit_times: Vec::new(),
         });
         entry.url = url.to_owned();
@@ -515,6 +520,7 @@ fn history_trim_consecutive_overflows_preserve_tie_order_and_top_sites() {
         favicon: None,
         visits: 1,
         last_visit: t_old,
+        title_at: 0,
         visit_times: vec![t_old],
     });
     initial.push(HistoryEntry {
@@ -523,6 +529,7 @@ fn history_trim_consecutive_overflows_preserve_tie_order_and_top_sites() {
         favicon: None,
         visits: 2,
         last_visit: t_tie,
+        title_at: 0,
         visit_times: vec![t_tie, t_tie],
     });
     for i in 0..(MAX_ENTRIES - 2) {
@@ -532,6 +539,7 @@ fn history_trim_consecutive_overflows_preserve_tie_order_and_top_sites() {
             favicon: None,
             visits: 1,
             last_visit: t_mid,
+            title_at: 0,
             visit_times: vec![t_mid],
         });
     }
