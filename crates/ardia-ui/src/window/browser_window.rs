@@ -2217,8 +2217,19 @@ impl BrowserWindowView {
             }
             _ => String::new(),
         });
+        let compact_row = (!new_tab)
+            .then(|| crate::omnibox::hero::compact_row_tab(&self.state, self.window_id.as_str()))
+            .flatten();
+        if let Some(tab) = &compact_row {
+            self.ui.compact_address = Some(compact_address::CompactAddress {
+                tab: tab.clone(),
+                phase: Phase::Edit,
+            });
+        }
         let placement = if new_tab {
             CommandBarPlacementState::Centred
+        } else if compact_row.is_some() {
+            CommandBarPlacementState::Field
         } else {
             chosen.unwrap_or_else(|| self.placement_for_active())
         };

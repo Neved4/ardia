@@ -237,8 +237,8 @@ pub fn dropdown_anchor(c: &Chrome) -> Option<UrlAnchor> {
     if c.window.kind == WindowKind::LittleArdia {
         return Some(crate::little_ardia::field_anchor(c));
     }
-    if let Some(anchor) = compact_row_anchor(c) {
-        return Some(anchor);
+    if c.state.compact_address_in(c.window.id.as_str()) {
+        return compact_row_anchor(c);
     }
     sidebar_field_anchor(c)
 }
