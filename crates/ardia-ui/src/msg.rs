@@ -218,6 +218,7 @@ pub enum Msg {
     NativeMenuClosed,
     NativePopoverClosed(u64),
     Rename(Option<RenameTarget>),
+    PressCompactAddress(TabId),
     TileLetters(Option<TabId>),
     HoverTab(Option<TabId>),
     EdgeHover(bool),

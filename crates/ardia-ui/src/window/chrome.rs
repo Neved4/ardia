@@ -23,6 +23,7 @@ pub struct ChromeUi {
     pub live_feed: Option<Arc<crate::sidebar::live_folders::LiveFeed>>,
     pub menu: Option<(MenuTarget, Point<Pixels>)>,
     pub rename: Option<RenameTarget>,
+    pub compact_address: Option<crate::sidebar::compact_address::CompactAddress>,
     pub url_hover: bool,
     pub url_buttons_hover: bool,
     pub zoom_bubble: bool,
