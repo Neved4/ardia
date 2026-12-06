@@ -907,6 +907,23 @@ fn a_pin_with_a_non_web_address_from_another_mac_opens_no_tab_and_is_never_writt
         .unwrap()
         .tab_ids
         .insert(0, refused);
+    let refused_file = TabId::new("refused_file");
+    let mut file_tab = Tab::new(
+        refused_file.clone(),
+        w.clone(),
+        profile(),
+        "file:///tmp/private.html",
+        NOW,
+    );
+    file_tab.pin = Some(TabPin::TILE);
+    file_tab.pinned_url = Some("file:///tmp/private.html".into());
+    a_data.tabs.insert(refused_file.clone(), file_tab);
+    a_data
+        .windows
+        .get_mut(&w)
+        .unwrap()
+        .tab_ids
+        .insert(1, refused_file);
     let mut a = Device::new("devA", a_data);
     let mut b = Device::new("devB", base_state("wB", "https://b-home.example/", false));
     for _ in 0..2 {
@@ -916,6 +933,10 @@ fn a_pin_with_a_non_web_address_from_another_mac_opens_no_tab_and_is_never_writt
     assert!(
         !b.pins_by_key().contains_key("refused"),
         "devB opens no tab for the refused pin"
+    );
+    assert!(
+        !b.pins_by_key().contains_key("refused_file"),
+        "devB opens no tab for the refused file pin"
     );
     for _ in 0..2 {
         b.sync(&folder);
@@ -930,5 +951,9 @@ fn a_pin_with_a_non_web_address_from_another_mac_opens_no_tab_and_is_never_writt
     assert!(
         a.pins_by_key().contains_key("refused"),
         "devA's record survives devB's syncs"
+    );
+    assert!(
+        a.pins_by_key().contains_key("refused_file"),
+        "devA's file pin survives devB's syncs"
     );
 }
