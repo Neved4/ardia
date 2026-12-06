@@ -1,6 +1,7 @@
 pub mod away_title;
 pub mod clean_up_upsell;
 pub mod clear_divider;
+pub mod compact_address;
 pub mod completed_footer;
 pub mod dock_drag;
 pub mod drag;

@@ -4,7 +4,7 @@ use crate::primitives::a11y::Accessible;
 use crate::scale::px;
 use ardia_state::TabId;
 use ardia_state::splits::SplitView;
-use ardia_state::tabs::Tab;
+use ardia_state::tabs::{Tab, url_host};
 use ardia_state::unread::{tab_unread, title_without_unread};
 use ardia_theme::layout::sidebar;
 use gpui::{
@@ -21,6 +21,7 @@ use crate::primitives::icons::{Icon, icon};
 use crate::primitives::outer_glow::outer_glow;
 use crate::primitives::unread::unread_count;
 use crate::sidebar::away_title;
+use crate::sidebar::compact_address::{self, Phase};
 use crate::sidebar::drag::{self, DragKind, DropContext, DropSpot, Ghost, RowTarget};
 use crate::sidebar::drag_motion;
 use crate::sidebar::hover_card;
@@ -166,9 +167,16 @@ pub fn holds_selection(c: &Chrome, tab: &TabId) -> bool {
     selection.len() > 1 && selection.contains(tab)
 }
 
+pub(crate) fn plain_modifiers(m: &gpui::Modifiers) -> bool {
+    !m.platform && !m.control && !m.shift && !m.alt
+}
+
 pub(crate) fn plain_press(event: &MouseDownEvent) -> bool {
-    let m = event.modifiers;
-    event.click_count < 2 && !m.platform && !m.control && !m.shift && !m.alt
+    event.click_count < 2 && plain_modifiers(&event.modifiers)
+}
+
+fn compact_row_active(c: &Chrome, tab: &TabId) -> bool {
+    c.is_active(tab) && c.state.compact_address_in(c.window.id.as_str())
 }
 
 pub(crate) fn pick_on_click(
@@ -177,7 +185,15 @@ pub(crate) fn pick_on_click(
 ) -> impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static {
     let emit = c.emit.clone();
     let id = tab.id.clone();
+    let compact_active = compact_row_active(c, &tab.id);
     move |event, window, cx| {
+        if let gpui::ClickEvent::Mouse(click) = event
+            && compact_active
+            && plain_modifiers(&click.down.modifiers)
+        {
+            emit.send(Msg::PressCompactAddress(id.clone()), window, cx);
+            return;
+        }
         if let gpui::ClickEvent::Mouse(click) = event
             && !plain_press(&click.down)
         {
@@ -204,6 +220,7 @@ fn pick(
     let id = tab.id.clone();
     let key = c.window.id.as_str().to_owned();
     let was_active = c.is_active(&tab.id);
+    let compact_active = compact_row_active(c, &tab.id);
     move |event, window, cx| {
         hover_card::dismiss(&key, window, cx);
         let deferred = defer_pick && plain_press(event);
@@ -214,6 +231,12 @@ fn pick(
             window.is_window_active(),
         );
         if deferred {
+            return;
+        }
+        if compact_active && plain_modifiers(&event.modifiers) {
+            if !defer_pick {
+                emit.send(Msg::PressCompactAddress(id.clone()), window, cx);
+            }
             return;
         }
         if event.click_count == 2 {
@@ -299,6 +322,9 @@ fn title_element_with(c: &Chrome, tab: &Tab, active: bool, title: SharedString) 
             .child(c.rename_input.clone())
             .into_any_element();
     }
+    if active && c.state.compact_address_in(c.window.id.as_str()) {
+        return compact_title(c, tab, title);
+    }
     let color = row_look::title_color(c, active);
     let marks = row_look::row_marks(c.state, tab);
     let size = row_look::title_size(c);
@@ -334,6 +360,33 @@ fn title_element_with(c: &Chrome, tab: &Tab, active: bool, title: SharedString) 
     fade_label(title, color, size)
         .weight(FontWeight::NORMAL)
         .line_height(height)
+        .into_any_element()
+}
+
+fn compact_title(c: &Chrome, tab: &Tab, title: SharedString) -> AnyElement {
+    let color = row_look::title_color(c, true);
+    let size = row_look::title_size(c);
+    let height = c.points(if row_look::quiet(c) { 17. } else { 18. });
+    let phase = compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id);
+    let text = match phase {
+        Some(Phase::Edit) => return div().flex_1().min_w_0().into_any_element(),
+        Some(Phase::Full) => SharedString::from(tab.url.clone()),
+        None => match url_host(&tab.url) {
+            host if host.is_empty() => title,
+            host => SharedString::from(host),
+        },
+    };
+    let label = fade_label(text, color, size)
+        .weight(FontWeight::NORMAL)
+        .line_height(height);
+    div()
+        .flex_1()
+        .min_w_0()
+        .rounded(px(row_look::chrome_radius()))
+        .when(phase == Some(Phase::Full), |this| {
+            this.bg(c.p.text.opacity(0.18))
+        })
+        .child(label)
         .into_any_element()
 }
 
@@ -857,6 +910,7 @@ pub fn tab_row(c: &Chrome, tab: &Arc<Tab>, depth: usize) -> AnyElement {
     let active = c.is_active(&tab.id);
     let selected = !active && c.is_selected(&tab.id);
     let renaming = c.renaming_tab(&tab.id);
+    let compact_row = active && c.state.compact_address_in(c.window.id.as_str());
     let indent = depth as f32 * sidebar::GROUP_INDENT;
     let title = SharedString::from(shown_title(c, tab));
     let favicon = c.favicon(tab);
@@ -895,6 +949,9 @@ pub fn tab_row(c: &Chrome, tab: &Arc<Tab>, depth: usize) -> AnyElement {
                 c.window.id.clone(),
                 crate::onboarding::tour::Anchor::Tabs,
             ))
+        })
+        .when(compact_row, |row| {
+            row.child(compact_address::row_probe(c.window.id.as_str().to_owned()))
         })
         .children(crate::sidebar::paint_log::probe(|| {
             crate::sidebar::paint_log::Probe {

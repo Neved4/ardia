@@ -247,6 +247,14 @@ fn url_label(url: &str) -> String {
     rest.strip_suffix('/').unwrap_or(rest).to_owned()
 }
 
+pub fn url_host(url: &str) -> String {
+    url_label(url)
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or_default()
+        .to_owned()
+}
+
 impl Tab {
     pub fn new(
         id: TabId,

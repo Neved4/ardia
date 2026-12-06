@@ -1,0 +1,123 @@
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+use ardia_state::TabId;
+use gpui::{AnyElement, Bounds, IntoElement, Pixels, Styled, canvas};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phase {
+    Full,
+    Edit,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CompactAddress {
+    pub tab: TabId,
+    pub phase: Phase,
+}
+
+thread_local! {
+    static ROW_BOUNDS: RefCell<HashMap<String, Bounds<Pixels>>> = RefCell::new(HashMap::new());
+}
+
+pub fn after_press(current: Option<&CompactAddress>, tab: &TabId) -> Option<CompactAddress> {
+    let phase = if current.is_some_and(|state| &state.tab == tab) {
+        Phase::Edit
+    } else {
+        Phase::Full
+    };
+    Some(CompactAddress {
+        tab: tab.clone(),
+        phase,
+    })
+}
+
+pub fn reconcile(
+    current: Option<CompactAddress>,
+    active: Option<&TabId>,
+    compact: bool,
+) -> Option<CompactAddress> {
+    current.filter(|state| compact && active == Some(&state.tab))
+}
+
+pub fn phase_of(current: Option<&CompactAddress>, tab: &TabId) -> Option<Phase> {
+    current
+        .filter(|state| &state.tab == tab)
+        .map(|state| state.phase)
+}
+
+pub fn record_row(window: &str, bounds: Bounds<Pixels>) {
+    ROW_BOUNDS.with(|map| {
+        map.borrow_mut().insert(window.to_owned(), bounds);
+    });
+}
+
+pub fn row_bounds(window: &str) -> Option<Bounds<Pixels>> {
+    ROW_BOUNDS.with(|map| map.borrow().get(window).copied())
+}
+
+pub fn row_probe(window: String) -> AnyElement {
+    canvas(
+        move |bounds, _, _| record_row(&window, bounds),
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .inset_0()
+    .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tab(id: &str) -> TabId {
+        TabId::from(id)
+    }
+
+    #[test]
+    fn plain_presses_on_the_active_row_go_host_then_full_then_edit() {
+        let first = after_press(None, &tab("a")).expect("first press shows the full address");
+        assert_eq!(first.phase, Phase::Full);
+        let second = after_press(Some(&first), &tab("a")).expect("second press edits");
+        assert_eq!(second.phase, Phase::Edit);
+        let third = after_press(Some(&second), &tab("a")).expect("edit stays editing");
+        assert_eq!(third.phase, Phase::Edit);
+    }
+
+    #[test]
+    fn a_press_on_another_row_starts_again_at_full() {
+        let edit = CompactAddress {
+            tab: tab("a"),
+            phase: Phase::Edit,
+        };
+        let other = after_press(Some(&edit), &tab("b")).expect("other row starts at full");
+        assert_eq!(other.tab, tab("b"));
+        assert_eq!(other.phase, Phase::Full);
+    }
+
+    #[test]
+    fn switching_tabs_or_leaving_compact_returns_the_row_to_host() {
+        let full = CompactAddress {
+            tab: tab("a"),
+            phase: Phase::Full,
+        };
+        assert_eq!(
+            reconcile(Some(full.clone()), Some(&tab("a")), true),
+            Some(full.clone())
+        );
+        assert_eq!(reconcile(Some(full.clone()), Some(&tab("b")), true), None);
+        assert_eq!(reconcile(Some(full), Some(&tab("a")), false), None);
+        assert_eq!(reconcile(None, Some(&tab("a")), true), None);
+    }
+
+    #[test]
+    fn phase_is_only_reported_for_the_tab_it_belongs_to() {
+        let edit = CompactAddress {
+            tab: tab("a"),
+            phase: Phase::Edit,
+        };
+        assert_eq!(phase_of(Some(&edit), &tab("a")), Some(Phase::Edit));
+        assert_eq!(phase_of(Some(&edit), &tab("b")), None);
+        assert_eq!(phase_of(None, &tab("a")), None);
+    }
+}

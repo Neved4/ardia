@@ -108,6 +108,7 @@ mod switch_hold;
 mod switch_to_other_window;
 mod switcher_extras;
 mod sync_sheets;
+mod tab_address_style;
 mod tab_hold;
 mod tab_number_keys;
 mod tab_strip_close;
