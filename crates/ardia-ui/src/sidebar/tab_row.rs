@@ -7,7 +7,7 @@ use crate::sidebar::motion_clock;
 use crate::window::place_at::PlaceAt;
 use ardia_state::TabId;
 use ardia_state::splits::SplitView;
-use ardia_state::tabs::{Tab, url_host};
+use ardia_state::tabs::Tab;
 use ardia_state::unread::{tab_unread, title_without_unread};
 use ardia_theme::layout::sidebar;
 use gpui::{
@@ -454,13 +454,8 @@ fn compact_title(c: &Chrome, tab: &Tab, title: SharedString) -> AnyElement {
     let size = row_look::title_size(c);
     let height = c.points(if row_look::quiet(c) { 17. } else { 18. });
     let phase = compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id);
-    let text = match phase {
-        Some(Phase::Edit) => return div().flex_1().min_w_0().into_any_element(),
-        Some(Phase::Full) => SharedString::from(tab.url.clone()),
-        None => match url_host(&tab.url) {
-            host if host.is_empty() => title,
-            host => SharedString::from(host),
-        },
+    let Some(text) = compact_address::shown_text(phase, &tab.url, title) else {
+        return div().flex_1().min_w_0().into_any_element();
     };
     let label = fade_label(text, color, size)
         .weight(FontWeight::NORMAL)
