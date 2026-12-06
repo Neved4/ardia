@@ -1450,6 +1450,8 @@ pub fn pinned_grid(
             .child(drag::pin_slot_zone(c))
             .into_any_element();
     }
+    let tile_cells_moving = drag_motion::tile_cells_moving(c.window.id.as_str());
+    let animate = dragged_tile.is_some() || dragged_folder.is_some() || tile_cells_moving;
     let mut slots: Vec<GridSlot> = cells.iter().copied().map(GridSlot::Cell).collect();
     if let Some(at) = gap_at {
         slots.insert(at, GridSlot::Gap);
@@ -1513,7 +1515,6 @@ pub fn pinned_grid(
             ^ seat_bits.rotate_left(31);
         let cell_owned = (*cell).clone();
         let drops_owned = drops.clone();
-        let animate = dragged_tile.is_some() || dragged_folder.is_some();
         let motion = animate
             .then(|| cell_motion(&all, cell, slot_index, columns, width))
             .flatten();
@@ -1555,7 +1556,7 @@ pub fn pinned_grid(
         .child(retired_backdrop_sweep(c))
         .on_drop(move |drag: &TabDrag, window, cx| drop_ctx.drop(drag, window, cx))
         .children(rows)
-        .when(rings_moving, |this| {
+        .when(rings_moving || tile_cells_moving, |this| {
             this.child(crate::sidebar::tab_row::frame_pump())
         })
         .into_any_element()

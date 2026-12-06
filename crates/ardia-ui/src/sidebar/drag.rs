@@ -3403,6 +3403,13 @@ pub fn settle_after(
         }
         _ => None,
     };
+    let tile_cells_until = (!cancel
+        && state.kind == Some(DragKind::Tile)
+        && state.over_tiles
+        && matches!(state.spot, Some(DropSpot::Tile(_) | DropSpot::Folder(..))))
+    .then(|| {
+        now + Duration::from_secs_f64(ardia_theme::motion::Spring::REORDER.settling_time(0.001))
+    });
     drag_motion::settle(
         window,
         drag_motion::Settle {
@@ -3414,6 +3421,7 @@ pub fn settle_after(
             released_pass: None,
             released: state.kind == Some(DragKind::Tile),
             until_landed: cancel || landing.is_some(),
+            tile_cells_until,
             landing,
             group: state.subject.group_id().cloned(),
         },
