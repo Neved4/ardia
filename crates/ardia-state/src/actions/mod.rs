@@ -916,11 +916,9 @@ impl<'a> Tx<'a> {
                 favicon,
             } => self.update_visit(profile, url, title, favicon),
             Action::RemoveHistory { profile, url } => self.remove_history(profile, url),
-            Action::SetHistoryTitle {
-                profile,
-                url,
-                title,
-            } => self.set_history_title(profile, url, title),
+            Action::SetHistoryTitles { profile, titles } => {
+                self.set_history_titles(profile, titles)
+            }
             Action::RemoveHistoryPages { profile, urls } => {
                 self.remove_history_pages(profile, urls)
             }
