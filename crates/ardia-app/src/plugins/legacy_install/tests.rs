@@ -353,9 +353,5 @@ fn a_lock_is_free_once_its_holder_drops_it_even_when_a_child_was_forked_meanwhil
     drop(held);
     let outcome = lock(&entry, &managed).outcome;
     drop(child);
-    assert_ne!(
-        outcome,
-        Adoption::Busy,
-        "the forked child kept the lock"
-    );
+    assert_ne!(outcome, Adoption::Busy, "the forked child kept the lock");
 }
