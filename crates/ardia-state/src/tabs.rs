@@ -284,6 +284,14 @@ fn url_label(url: &str) -> String {
     strip_trailing_path_slash(rest).to_owned()
 }
 
+pub fn url_host(url: &str) -> String {
+    url_label(url)
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or_default()
+        .to_owned()
+}
+
 impl Tab {
     pub fn awaits_page_address(&self) -> bool {
         self.url.is_empty() && self.live.opened_by_page
