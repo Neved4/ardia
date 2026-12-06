@@ -13,6 +13,7 @@ use std::sync::Arc;
 use crate::scale::px;
 use crate::sidebar::motion_clock;
 use crate::window::place_at::PlaceAt;
+use crate::sidebar::compact_address::{self, Phase};
 use ardia_state::actions::{Action, GroupPatch};
 use ardia_state::settings::ContainerIndicator;
 use ardia_state::tabs::Tab;
@@ -36,7 +37,7 @@ use crate::primitives::theme_bridge::hsla;
 use crate::sidebar::pinned_grid::click;
 use crate::sidebar::row_look;
 use crate::sidebar::strip_layout::*;
-use crate::sidebar::tab_row::{drag_payload, plain_press, row_id, tab_press_target};
+use crate::sidebar::tab_row::{drag_payload, plain_modifiers, plain_press, row_id, tab_press_target};
 use crate::window::chrome::{Chrome, TabDrag, TabDragGhost, tab_title};
 use crate::window::layout::Rect;
 
@@ -596,6 +597,7 @@ fn press_handlers_in(
     let press_tab = tab.id.clone();
     let press_switches = !c.is_active(&tab.id);
     let top_app = dock.is_some() && ardia_state::pin_share::is_top_app(tab);
+    let compact_active = c.is_active(&tab.id) && c.state.compact_address_in(c.window.id.as_str());
     let pick_window = c.window.id.clone();
     let card_other_profile = tab.profile_id != c.window.profile_id;
     let close_key = chip_hover_key(c.window.id.as_str());
@@ -670,6 +672,10 @@ fn press_handlers_in(
             return;
         }
         let clicks = crate::click_chain::down(&tab_press_target(&press_tab), event, window);
+        if compact_active && plain_press(event, clicks) {
+            pick.send(Msg::PressCompactAddress(id.clone()), window, cx);
+            return;
+        }
         if defer_pick && plain_press(event, clicks) {
             return;
         }
@@ -1354,6 +1360,15 @@ fn favicon_speaker_badge(
             })
             .into_any_element()
     }
+fn compact_chip_title(c: &Chrome, tab: &Tab, active: bool) -> Option<SharedString> {
+    let title = crate::sidebar::strip_modes::short_title(&c.window.id, &tab.id)
+        .map(SharedString::from)
+        .unwrap_or_else(|| tab_title(tab));
+    if active && c.state.compact_address_in(c.window.id.as_str()) {
+        let phase = compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id);
+        return compact_address::shown_text(phase, &tab.url, title);
+    }
+    Some(title)
 }
 
 fn native_tab_chip(c: &Chrome, tab: &Tab, width: f32, tuck: Option<TabId>) -> AnyElement {
@@ -1402,6 +1417,7 @@ fn native_tab_chip(c: &Chrome, tab: &Tab, width: f32, tuck: Option<TabId>) -> An
     let surface_wash =
         container.filter(|_| active && !floating() && c.state.split_of(tab.id.as_str()).is_none());
     let lift = chip_favicon_lift(c, &favicon, active, band, surface_wash);
+    let compact_row = active && c.state.compact_address_in(c.window.id.as_str());
     let row = item_row(
         c,
         SharedString::from(format!("strip-row:{}", tab.id)),
@@ -1512,14 +1528,18 @@ fn native_tab_chip(c: &Chrome, tab: &Tab, width: f32, tuck: Option<TabId>) -> An
         )
     })
     .when(!compact && !renaming, |this| {
+        let full =
+            compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id) == Some(Phase::Full);
         this.child(
             chip_title(
-                crate::sidebar::strip_modes::short_title(&c.window.id, &tab.id)
-                    .map(SharedString::from)
-                    .unwrap_or_else(|| tab_title(tab)),
+                compact_chip_title(c, tab, active).unwrap_or_default(),
                 ink,
                 width,
             )
+            .when(full, |this| {
+                this.rounded(px(crate::sidebar::row_look::chrome_radius()))
+                    .bg(p.text.opacity(0.18))
+            })
             .debug_selector({
                 let id = tab.id.clone();
                 move || format!("strip-title:{id}")
@@ -1612,6 +1632,9 @@ fn native_tab_chip(c: &Chrome, tab: &Tab, width: f32, tuck: Option<TabId>) -> An
             this.child(selected_shape(c, width, band, surface_wash))
         })
         .child(row)
+        .when(compact_row, |this| {
+            this.child(compact_address::row_probe(c.window.id.as_str().to_owned()))
+        })
         .when_some(split_look, |this, look| {
             this.child(strip_split_preview(c, tab, look, active))
         })
