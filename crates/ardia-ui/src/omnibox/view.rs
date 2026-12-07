@@ -1128,6 +1128,7 @@ pub fn command_panel(c: &Chrome, panel: &CommandPanel) -> AnyElement {
                         && event.position.y < compact_rename_field_bottom
                         && let Some(tab) = &compact_rename_tab
                     {
+                        rename_emit.send(Msg::CloseOverlays, window, cx);
                         rename_emit.send(
                             Msg::Rename(Some(crate::msg::RenameTarget::Tab(tab.clone()))),
                             window,
