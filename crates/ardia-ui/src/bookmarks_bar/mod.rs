@@ -960,6 +960,7 @@ pub struct BarView {
     ctx: BarCtx,
     tree: Option<Arc<BookmarkTree>>,
     closed: Vec<(EntryId, String)>,
+    closed_groups_overflow: Option<fit::Rect>,
     width: f32,
     ink: ToolbarInk,
     top_radius: f32,
@@ -971,6 +972,7 @@ pub fn bookmarks_bar(c: &Chrome, width: f32, window: &Window, cx: &mut App) -> A
     let ctx = BarCtx::of(c, cx);
     let edge = SidebarEdge::of(c.layout);
     ctx.ui.update(cx, |ui, _| ui.sidebar_edge = edge);
+    let closed_groups_overflow = ctx.ui.read(cx).closed_groups_overflow;
     BarView {
         tree: c.state.bookmarks_of(&ctx.profile).cloned(),
         closed: c
@@ -987,6 +989,7 @@ pub fn bookmarks_bar(c: &Chrome, width: f32, window: &Window, cx: &mut App) -> A
                 (group.id.clone(), title)
             })
             .collect(),
+        closed_groups_overflow,
         import_dismissed: c.state.settings.bookmarks_import_dismissed,
         ink: ink(c),
         top_radius: fit::top_radius(c.layout),
