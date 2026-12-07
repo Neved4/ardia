@@ -522,8 +522,14 @@ fn press_handlers_in(
     .on_mouse_down(MouseButton::Left, move |event, window, cx| {
         cx.stop_propagation();
         crate::sidebar::strip_hover::chip_pressed(&press_window, &press_tab, window, cx);
-        if compact_active && crate::sidebar::tab_row::plain_press(event) {
-            pick.send(Msg::PressCompactAddress(id.clone()), window, cx);
+        if compact_active && crate::sidebar::tab_row::plain_modifiers(event.modifiers) {
+            if event.click_count >= 3 {
+                // Keep the compact address row in Full while opening tab rename.
+                // Closing overlays here resets the row and replaces its URL display.
+                pick.send(Msg::Rename(Some(RenameTarget::Tab(id.clone()))), window, cx);
+            } else {
+                pick.send(Msg::PressCompactAddress(id.clone()), window, cx);
+            }
             return;
         }
         if defer_pick && crate::sidebar::tab_row::plain_press(event) {
