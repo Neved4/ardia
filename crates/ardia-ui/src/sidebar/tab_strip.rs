@@ -1491,6 +1491,12 @@ fn split_chip(c: &Chrome, tabs: &[TabId], width: f32) -> AnyElement {
         .filter_map(|(i, id)| {
             let tab = c.state.tab(id.as_str())?;
             let is_focused = c.is_active(id);
+            let compact_active = is_focused && c.state.compact_address_in(c.window.id.as_str());
+            let compact_phase = compact_address::phase_of(c.ui.compact_address.as_ref(), id);
+            let compact_text = compact_active
+                .then(|| compact_address::shown_text(compact_phase, &tab.url, SharedString::from(tab_title(tab))))
+                .flatten();
+            let compact_full = compact_phase == Some(Phase::Full);
             let marks = crate::sidebar::row_look::shown_marks(
                 c.state,
                 tab,
@@ -1549,11 +1555,22 @@ fn split_chip(c: &Chrome, tabs: &[TabId], width: f32) -> AnyElement {
                         .flex_1()
                         .min_w_0()
                         .ml(px(CHIP_LABEL_GAP))
+                        .relative()
+                        .when(compact_active, |this| {
+                            this.child(compact_address::row_probe(c.window.id.as_str().to_owned()))
+                        })
+                        .when(compact_full, |this| {
+                            this.rounded(px(crate::sidebar::row_look::chrome_radius()))
+                                .bg(p.text.opacity(0.18))
+                        })
                         .debug_selector({
                             let id = id.clone();
                             move || format!("strip-split-title:{id}")
                         })
-                        .child(fade_label(tab_title(tab), color, 12.)),
+                        .when_some(compact_text, |this, text| this.child(fade_label(text, color, 12.)))
+                        .when(!compact_active, |this| {
+                            this.child(fade_label(tab_title(tab), color, 12.))
+                        }),
                 );
             Some(press_handlers(c, tab, part).into_any_element())
         })
