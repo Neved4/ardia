@@ -693,8 +693,14 @@ fn press_handlers_in(
             return;
         }
         let clicks = crate::click_chain::down(&tab_press_target(&press_tab), event, window);
-        if compact_active && plain_press(event, clicks) {
-            pick.send(Msg::PressCompactAddress(id.clone()), window, cx);
+        if compact_active && crate::sidebar::tab_row::plain_modifiers(event.modifiers) {
+            if clicks >= 3 {
+                // Keep the compact address row in Full while opening tab rename.
+                // Closing overlays here resets the row and replaces its URL display.
+                pick.send(Msg::Rename(Some(RenameTarget::Tab(id.clone()))), window, cx);
+            } else {
+                pick.send(Msg::PressCompactAddress(id.clone()), window, cx);
+            }
             return;
         }
         if defer_pick && plain_press(event, clicks) {
