@@ -377,7 +377,7 @@ jobs:
   bundle:
     name: GPUI macOS bundle
     needs: plan
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.bundle == 'true' && needs.plan.outputs.macos == 'true' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.desktop == 'true' && needs.plan.outputs.macos == 'true' }}
     runs-on: blacksmith-6vcpu-macos-27
     timeout-minutes: 30
     env:
@@ -395,6 +395,14 @@ jobs:
           lock_hash: ${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
           metal: "true"
       - run: GPUI_CHECKS_OUT="$RUNNER_TEMP/gpui-app" scripts/gpui-checks.sh bundle
+      - name: Package the app as a dmg
+        run: hdiutil create -quiet -volname Ardia -srcfolder "$RUNNER_TEMP/gpui-app/Ardia.app" -ov -format UDZO "$RUNNER_TEMP/Ardia-${GITHUB_SHA}.dmg"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Ardia-${{ github.sha }}-macos-dmg
+          path: ${{ runner.temp }}/Ardia-${{ github.sha }}.dmg
+          if-no-files-found: error
+          retention-days: 14
       - uses: ./.github/actions/rust-cache-save
         with:
           key_prefix: ${{ steps.env.outputs.key_prefix }}
@@ -564,7 +572,7 @@ jobs:
           LINUX_SHARDS_RESULT: ${{ needs.linux-shards.result }}
           BUNDLE_RESULT: ${{ needs.bundle.result }}
           NEED_LINUX: ${{ needs.plan.outputs.desktop }}
-          NEED_BUNDLE: ${{ needs.plan.outputs.bundle }}
+          NEED_BUNDLE: ${{ needs.plan.outputs.desktop }}
           NEED_MACOS: ${{ needs.plan.outputs.macos }}
         run: |
           set -euo pipefail
