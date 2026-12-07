@@ -660,7 +660,8 @@ pub fn open_bar_menu(
     let target = node
         .as_ref()
         .map_or(native::BarTarget::Bar, |id| bar_target(&tree, id));
-    let items = native::bar_menu(&target, shown, ctx.split);
+    let can_paste = ctx.host.store().snapshot().bookmark_clipboard.is_some();
+    let items = native::bar_menu(&target, shown, ctx.split, can_paste);
     context_menu::show(ctx, node, items, at, window_handle, cx);
 }
 
@@ -712,6 +713,34 @@ fn run_bar_choice(
         .and_then(|id| tree.children(parent.as_str()).iter().position(|c| c == id))
         .map(|at| at + 1);
     match choice {
+        "bookmarkCopy" => {
+            if let Some(id) = node_id {
+                ctx.host.dispatch(Action::CopyBookmarks {
+                    profile: ctx.profile.clone(),
+                    ids: vec![id],
+                });
+            }
+        }
+        "bookmarkCut" => {
+            if let Some(id) = node_id {
+                ctx.host.dispatch(Action::CutBookmarks {
+                    profile: ctx.profile.clone(),
+                    ids: vec![id],
+                });
+            }
+        }
+        "bookmarkPaste" => {
+            let (parent, index) = match found.as_ref() {
+                Some(BookmarkNode::Folder { id, .. }) => (id.clone(), None),
+                Some(BookmarkNode::Url { .. }) => (parent, index),
+                None => (tree.bar(), None),
+            };
+            ctx.host.dispatch(Action::PasteBookmarks {
+                profile: ctx.profile.clone(),
+                parent: Some(parent),
+                index,
+            });
+        }
         "edit" | "rename" => {
             if let Some(id) = node_id {
                 dialog::open_editor(ctx, Some(id), false, None, None, window, cx);
