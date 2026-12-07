@@ -986,7 +986,7 @@ pub fn bookmarks_bar(c: &Chrome, width: f32, window: &Window, cx: &mut App) -> A
         tree: c.state.bookmarks_of(&ctx.profile).cloned(),
         closed: c
             .state
-            .closed_groups_on_bar(&c.window)
+            .closed_groups_on_bar(c.window)
             .into_iter()
             .map(|group| {
                 let name = group.group.name.trim();
