@@ -618,6 +618,7 @@ impl LittleArdiaWindowView {
                 self.panel.move_by(1, cx);
                 cx.notify();
             }
+            InputEvent::MouseDown { .. } => {}
             InputEvent::Tab => {
                 let state = Arc::clone(&self.state);
                 self.panel.tab_key(
@@ -1454,6 +1455,7 @@ impl LittleArdiaWindowView {
             ui: &ui,
             active: active.as_ref(),
             rename_input: &self.rename,
+            panel_input: &self.rename,
             sections: &sections,
             toast_focus: None,
         };

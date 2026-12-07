@@ -2178,6 +2178,7 @@ mod tests {
                 ui: &self.ui,
                 active: None,
                 rename_input: &self.rename,
+                panel_input: &self.rename,
                 sections: &self.sections,
                 toast_focus: None,
             };

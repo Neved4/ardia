@@ -1152,7 +1152,7 @@ impl SettingsWindowView {
                     self.reveal(row.id, cx);
                 }
             }
-            InputEvent::Tab => {}
+            InputEvent::Tab | InputEvent::MouseDown { .. } => {}
         }
     }
 
