@@ -432,6 +432,14 @@ pub(crate) fn refresh_shown(tab: &Tab, shown: bool) -> Option<Msg> {
     }
 }
 
+#[derive(Clone, Copy)]
+struct TopAppTileExpansion {
+    open: bool,
+    epoch: u64,
+    grid_width: f32,
+    tile_left: f32,
+}
+
 #[allow(clippy::too_many_arguments)]
 fn tile(
     c: &Chrome,
@@ -442,6 +450,7 @@ fn tile(
     folder: Option<(&TileFolder, &[Arc<Tab>])>,
     folder_press: Option<folders::FolderPress>,
     seat: Option<SplitSeat>,
+    expansion: Option<TopAppTileExpansion>,
 ) -> AnyElement {
     let p = *c.p;
     let tokens = row_look::tokens_of(c);
@@ -589,12 +598,18 @@ fn tile(
     let pick_emit = c.emit.clone();
     let compact_top_app_click_emit = c.emit.clone();
     let compact_top_app_click_id = tab.id.clone();
+    let expansion_emit = c.emit.clone();
+    let expansion_tab = tab.id.clone();
+    let drag_expansion_emit = c.emit.clone();
+    let drag_expansion_tab = tab.id.clone();
     let pick_id = tab.id.clone();
     let pick_key = c.window.id.as_str().to_owned();
     let close_emit = c.emit.clone();
     let close_id = tab.id.clone();
     let compact_top_app =
         c.state.compact_address_in(c.window.id.as_str()) && ardia_state::pin_share::is_top_app(tab);
+    let expansion = expansion.filter(|_| compact_top_app && active);
+    let expanded = expansion.is_some();
     let drop_ctx = drops.clone();
     let double_click = refresh_shown(tab, active);
     let defer_pick = (c.layout.peek.is_some()
@@ -612,6 +627,33 @@ fn tile(
         .flex_none()
         .w(px(width))
         .h(px(sidebar::pinned_tile_height()))
+        .when(compact_top_app && active, |this| {
+            this.child(crate::sidebar::compact_address::row_probe(
+                c.window.id.as_str().to_owned(),
+            ))
+        })
+        .when_some(expansion, |this, state| {
+            this.when(c.look.glass, |tile| {
+                tile.group(crate::primitives::glass_states::GLASS_CONTROL_GROUP)
+                    .child(crate::sidebar::address_field_glass(
+                        c,
+                        crate::primitives::glass_states::GlassStates::HOVER_ONLY,
+                    ))
+            })
+            .pl(px(12.0))
+            .pr(px(12.0))
+            .justify_start()
+            .overflow_hidden()
+            .on_hover(move |hovered, window, cx| {
+                if state.open {
+                    expansion_emit.send(
+                        Msg::TopAppExpansionHover(expansion_tab.clone(), state.epoch, *hovered),
+                        window,
+                        cx,
+                    );
+                }
+            })
+        })
         .map(|this| seat_rounded(this, seat, radius))
         .continuous_corners()
         .flex()
@@ -619,7 +661,7 @@ fn tile(
         .justify_center()
         .when(drag::is_dragged(c, &tab.id), |this| this.invisible())
         .when(
-            glass && !quiet && !joined && !(bare && !active && !selected),
+            !expanded && glass && !quiet && !joined && !(bare && !active && !selected),
             |this| {
                 this.child(grouped_control_glass(
                     c.look,
@@ -638,7 +680,7 @@ fn tile(
             },
         )
         .when_some(
-            if selection.is_none() && !frame_lit && !selected && tile_fade > 0.0 {
+            if !expanded && selection.is_none() && !frame_lit && !selected && tile_fade > 0.0 {
                 Some(row_look::mix(rest, hover, tile_fade))
             } else {
                 rest
@@ -659,18 +701,18 @@ fn tile(
             this.child(crate::sidebar::tab_row::frame_pump())
         })
         .when(
-            !glass && !quiet && !joined && selection.is_none() && !selected && !bare,
+            !expanded && !glass && !quiet && !joined && selection.is_none() && !selected && !bare,
             |this| {
                 this.border(px(sidebar::PINNED_RESTING_HAIRLINE))
                     .border_color(p.pinned_resting_stroke)
             },
         )
-        .when(selected, |this| {
+        .when(selected && !expanded, |this| {
             this.bg(hover)
                 .border(px(1.))
                 .border_color(tokens.drag_border)
         })
-        .when_some(selection, |this, look| {
+        .when_some(selection.filter(|_| !expanded), |this, look| {
             let glow = if look.inner.is_some() {
                 vec![shadow(
                     tokens.tile_glow.opacity(if p.dark { 0.15 } else { 0.12 }),
@@ -719,10 +761,13 @@ fn tile(
                     }),
             )
         })
-        .when(selection.is_none() && !frame_lit && !selected, |this| {
+        .when(
+            !expanded && selection.is_none() && !frame_lit && !selected,
+            |this| this.active(move |style| style.bg(pressed)),
+        )
+        .when(selected && !expanded, |this| {
             this.active(move |style| style.bg(pressed))
         })
-        .when(selected, |this| this.active(move |style| style.bg(pressed)))
         .on_mouse_down(MouseButton::Left, move |event, window, cx| {
             if let Some(press) = &folder_press {
                 press(event, window, cx);
@@ -735,32 +780,45 @@ fn tile(
                 !deferred && event.click_count < 2 && !event.modifiers.modified() && !active,
                 window.is_window_active(),
             );
-            if compact_top_app {
-                let active_address_press = active
-                    && (crate::sidebar::tab_row::plain_modifiers(event.modifiers)
-                        || (event.modifiers.shift
-                            && !event.modifiers.platform
-                            && !event.modifiers.control
-                            && !event.modifiers.alt));
-                if active_address_press {
-                    if crate::sidebar::tab_row::plain_modifiers(event.modifiers) {
-                        compact_top_app_click_emit.send(
-                            Msg::TopAppExpansion(Some(compact_top_app_click_id.clone()), true),
-                            window,
-                            cx,
-                        );
-                    } else {
-                        compact_top_app_click_emit.send(
-                            Msg::OpenCommandPanel {
-                                new_tab: false,
-                                text: None,
-                            },
-                            window,
-                            cx,
-                        );
-                    }
-                    return;
+            if compact_top_app && crate::sidebar::tab_row::plain_modifiers(event.modifiers) {
+                if expanded {
+                    compact_top_app_click_emit.send(
+                        Msg::PressCompactAddress(compact_top_app_click_id.clone()),
+                        window,
+                        cx,
+                    );
+                } else {
+                    compact_top_app_click_emit.send(
+                        Msg::PressCompactTopApp(compact_top_app_click_id.clone(), true),
+                        window,
+                        cx,
+                    );
                 }
+                return;
+            }
+            if compact_top_app
+                && active
+                && event.modifiers.shift
+                && !event.modifiers.platform
+                && !event.modifiers.control
+                && !event.modifiers.alt
+            {
+                if expanded {
+                    compact_top_app_click_emit.send(
+                        Msg::TopAppExpansion(Some(compact_top_app_click_id.clone()), false),
+                        window,
+                        cx,
+                    );
+                }
+                compact_top_app_click_emit.send(
+                    Msg::OpenCommandPanel {
+                        new_tab: false,
+                        text: None,
+                    },
+                    window,
+                    cx,
+                );
+                return;
             }
             if deferred {
                 return;
@@ -828,6 +886,13 @@ fn tile(
             move |event, _, _| drag::note_press(&key, event.position)
         })
         .on_drag(drag_payload(c, tab), move |_, grab, window, cx| {
+            if expanded {
+                drag_expansion_emit.send(
+                    Msg::TopAppExpansion(Some(drag_expansion_tab.clone()), false),
+                    window,
+                    cx,
+                );
+            }
             drag::begin(&key, &id, DragKind::Tile, &begin_drops, grab, &ghost);
             if let Some((folder, members)) = &folder_drag {
                 drag::begin_folder(&key, folder, members.clone());
@@ -840,10 +905,21 @@ fn tile(
             cx.new(|_| ghost)
         })
         .on_drop(move |drag: &TabDrag, window, cx| drop_ctx.drop(drag, window, cx));
+<<<<<<< HEAD
     let capture = crate::media::tab_badges::capture_frame(c, tab);
     hover_card::attach(row, c, tab)
+=======
+    let row = if expanded {
+        row
+    } else {
+        hover_card::attach(row, c, tab)
+    };
+    let row = row
+>>>>>>> d6dbdebd (fix(tabs): expand compact top apps in place)
         .when(
-            crate::sidebar::tile_letters::open_tab(c.window.id.as_str()).as_ref() == Some(&tab.id),
+            !expanded
+                && crate::sidebar::tile_letters::open_tab(c.window.id.as_str()).as_ref()
+                    == Some(&tab.id),
             |this| {
                 this.child(crate::sidebar::tile_letters::anchor_probe(
                     c.window.id.as_str(),
@@ -851,6 +927,7 @@ fn tile(
                 ))
             },
         )
+<<<<<<< HEAD
         .child(crate::media::tab_badges::with_capture_frame(
             c,
             tab,
@@ -868,7 +945,94 @@ fn tile(
         ))
         .children(crate::live::views::tile_badge(c, tab))
         .children(status(c, tab, capture))
+=======
+        .when(expanded, |this| {
+            let title = if crate::sidebar::compact_address::phase_of(
+                c.ui.compact_address.as_ref(),
+                &tab.id,
+            ) == Some(crate::sidebar::compact_address::Phase::InlineEdit)
+            {
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h(px(c.points(if quiet { 17. } else { 18. })))
+                    .child(c.panel_input.clone())
+                    .into_any_element()
+            } else {
+                crate::sidebar::tab_row::title_element(c, tab, true)
+            };
+            this.child(title)
+        })
+        .when(!expanded, |this| {
+            this.child(crate::media::tab_badges::with_badges(
+                c,
+                tab,
+                c.look.icon_points(16.),
+                div()
+                    .relative()
+                    .child(glyph)
+                    .children(crate::content::peek_overlay::peek_mark(
+                        c,
+                        &tab.id,
+                        PEEK_MARK_ICON,
+                    ))
+                    .into_any_element(),
+            ))
+            .children(crate::live::views::tile_badge(c, tab))
+            .children(status(c, tab))
+        });
+    if let Some(state) = expansion {
+        let tile_height = sidebar::pinned_tile_height();
+        let field_height = crate::window::layout::ARC_FIELD_ROW;
+        let tile_radius = sidebar::PINNED_TILE_RADIUS;
+        let field_radius = row_look::chrome_radius();
+        let (from_width, target_width) = if state.open {
+            (width, state.grid_width)
+        } else {
+            (state.grid_width, width)
+        };
+        let (from_left, target_left) = if state.open {
+            (0.0, -state.tile_left)
+        } else {
+            (-state.tile_left, 0.0)
+        };
+        let (from_height, target_height) = if state.open {
+            (tile_height, field_height)
+        } else {
+            (field_height, tile_height)
+        };
+        let (from_radius, target_radius) = if state.open {
+            (tile_radius, field_radius)
+        } else {
+            (field_radius, tile_radius)
+        };
+        let field_top = (tile_height - field_height) / 2.0;
+        let (from_top, target_top) = if state.open {
+            (0.0, field_top)
+        } else {
+            (field_top, 0.0)
+        };
+        row.with_animation(
+            SharedString::from(format!("top-app-tile-expand:{}", tab.id.as_str())),
+            Animation::new(std::time::Duration::from_millis(if state.open {
+                210
+            } else {
+                140
+            }))
+            .with_easing(|t: f32| CubicBezier::EMIL_EASE_OUT.ease(f64::from(t)) as f32),
+            move |tile, t| {
+                tile.left(px(from_left + (target_left - from_left) * t))
+                    .mt(px(from_top + (target_top - from_top) * t))
+                    .w(px(from_width + (target_width - from_width) * t))
+                    .h(px(from_height + (target_height - from_height) * t))
+                    .rounded(px(from_radius + (target_radius - from_radius) * t))
+            },
+        )
+>>>>>>> d6dbdebd (fix(tabs): expand compact top apps in place)
         .into_any_element()
+    } else {
+        row.into_any_element()
+    }
 }
 
 fn retired_backdrop_sweep(c: &Chrome) -> impl IntoElement {
@@ -1140,9 +1304,20 @@ fn cell_element(
     width: f32,
     drops: &DropContext,
     seat: Option<SplitSeat>,
+    expansion: Option<TopAppTileExpansion>,
 ) -> AnyElement {
     match cell {
-        TileCell::Tab(tab) => tile(c, glass_group, tab, width, drops, None, None, seat),
+        TileCell::Tab(tab) => tile(
+            c,
+            glass_group,
+            tab,
+            width,
+            drops,
+            None,
+            None,
+            seat,
+            expansion,
+        ),
         TileCell::Folder { folder, members } => match folders::shown_folder_tab(c, members) {
             Some(tab) => div()
                 .relative()
@@ -1155,6 +1330,7 @@ fn cell_element(
                     drops,
                     Some((folder, members)),
                     Some(std::rc::Rc::new(folders::folder_press(c, folder))),
+                    None,
                     None,
                 ))
                 .child(folders::folder_badge(c))
@@ -1271,177 +1447,6 @@ fn folderable(c: &Chrome) -> std::rc::Rc<std::collections::HashSet<TabId>> {
     );
     FOLDERABLE.with(|cell| *cell.borrow_mut() = Some((key, ids.clone())));
     ids
-}
-
-fn expanded_top_app_bubble(
-    c: &Chrome,
-    tab: &Tab,
-    drops: &DropContext,
-    tile_width: f32,
-    grid_width: f32,
-    tile_left: f32,
-    tile_top: f32,
-    open: bool,
-    epoch: u64,
-) -> AnyElement {
-    let emit = c.emit.clone();
-    let tab_id = tab.id.clone();
-    let hover_tab = tab.id.clone();
-    let tab_for_drag = tab.id.clone();
-    let key = c.window.id.as_str().to_owned();
-    let press_key = key.clone();
-    let begin_drops = drops.clone();
-    let ghost = Ghost::new(c, tab, DragKind::Tile, drag::row_ghost_width(c), tile_width);
-    let payload = drag_payload(c, tab);
-    let field_radius = row_look::chrome_radius();
-    let tile_radius = sidebar::PINNED_TILE_RADIUS;
-    let editing = crate::sidebar::compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id)
-        == Some(crate::sidebar::compact_address::Phase::InlineEdit);
-    let title = if editing {
-        div()
-            .flex_1()
-            .min_w_0()
-            .h(px(c.points(if row_look::quiet(c) { 17. } else { 18. })))
-            .child(c.panel_input.clone())
-            .into_any_element()
-    } else {
-        crate::sidebar::tab_row::title_element(c, tab, true)
-    };
-    let from_left = if open { tile_left } else { 0.0 };
-    let from_width = if open { tile_width } else { grid_width };
-    let target_left = if open { 0.0 } else { tile_left };
-    let target_width = if open { grid_width } else { tile_width };
-    let bubble_height = crate::window::layout::ARC_FIELD_ROW;
-    let tile_height = sidebar::pinned_tile_height();
-    let bubble_top = tile_top + (tile_height - bubble_height) / 2.0;
-    let from_top = if open { 0.0 } else { bubble_top - tile_top };
-    let from_height = if open { tile_height } else { bubble_height };
-    let target_top = if open { bubble_top - tile_top } else { 0.0 };
-    let target_height = if open { bubble_height } else { tile_height };
-    let from_radius = if open { tile_radius } else { field_radius };
-    let target_radius = if open { field_radius } else { tile_radius };
-    let animation_id = SharedString::from(format!("top-app-expand:{}", tab.id.as_str()));
-    let label_animation_id = SharedString::from(format!("top-app-label:{}", tab.id.as_str()));
-    let duration = std::time::Duration::from_millis(if open { 210 } else { 140 });
-    let animation = || {
-        Animation::new(duration)
-            .with_easing(|t: f32| CubicBezier::EMIL_EASE_OUT.ease(f64::from(t)) as f32)
-    };
-    let title_content = if editing {
-        div()
-            .relative()
-            .min_w_0()
-            .flex_1()
-            .child(title)
-            .into_any_element()
-    } else {
-        div()
-            .relative()
-            .min_w_0()
-            .flex_1()
-            .with_animation(label_animation_id, animation(), move |label, t| {
-                label.opacity(if open { t } else { 1.0 - t })
-            })
-            .child(title)
-            .into_any_element()
-    };
-    let hover_emit = c.emit.clone();
-    let shift_emit = c.emit.clone();
-    let bubble = div()
-        .id("expanded-top-app-bubble")
-        .debug_selector(|| "expanded-top-app-bubble".into())
-        .absolute()
-        .left(px(target_left))
-        .top(px(target_top))
-        .w(px(target_width))
-        .h(px(target_height))
-        .rounded(px(target_radius))
-        .continuous_corners()
-        .overflow_hidden()
-        .flex()
-        .items_center()
-        .pl(px(12.0))
-        .when(c.look.glass, |bubble| {
-            bubble
-                .group(crate::primitives::glass_states::GLASS_CONTROL_GROUP)
-                .child(crate::sidebar::address_field_glass(
-                    c,
-                    crate::primitives::glass_states::GlassStates::HOVER_ONLY,
-                ))
-        })
-        .child(title_content)
-        .on_mouse_down(MouseButton::Left, move |event, window, cx| {
-            drag::note_press(&press_key, event.position);
-            if crate::sidebar::tab_row::plain_modifiers(event.modifiers) {
-                cx.stop_propagation();
-                shift_emit.send(Msg::PressCompactAddress(tab_id.clone()), window, cx);
-            } else if event.modifiers.shift
-                && !event.modifiers.platform
-                && !event.modifiers.control
-                && !event.modifiers.alt
-            {
-                cx.stop_propagation();
-                shift_emit.send(
-                    Msg::TopAppExpansion(Some(tab_id.clone()), false),
-                    window,
-                    cx,
-                );
-                shift_emit.send(
-                    Msg::OpenCommandPanel {
-                        new_tab: false,
-                        text: None,
-                    },
-                    window,
-                    cx,
-                );
-            }
-        })
-        .on_drag(payload, move |_, grab, window, cx| {
-            emit.send(Msg::TopAppExpansion(None, false), window, cx);
-            drag::begin(
-                &key,
-                &tab_for_drag,
-                DragKind::Tile,
-                &begin_drops,
-                grab,
-                &ghost,
-            );
-            hover_card::dismiss(&key, window, cx);
-            window.refresh();
-            let mut ghost = ghost.clone();
-            ghost.card = ghost.card.snapped(window);
-            let ghost = ghost.view();
-            cx.new(|_| ghost)
-        })
-        .with_animation(animation_id, animation(), move |bubble, t| {
-            let t = t.clamp(0.0, 1.0);
-            bubble
-                .left(px(from_left + (target_left - from_left) * t))
-                .w(px(from_width + (target_width - from_width) * t))
-                .top(px(from_top + (target_top - from_top) * t))
-                .h(px(from_height + (target_height - from_height) * t))
-                .rounded(px(from_radius + (target_radius - from_radius) * t))
-        })
-        .into_any_element();
-    div()
-        .id("expanded-top-app-row")
-        .absolute()
-        .left_0()
-        .top(px(tile_top))
-        .w(px(grid_width))
-        .h(px(tile_height))
-        .overflow_hidden()
-        .child(bubble)
-        .on_hover(move |hovered, window, cx| {
-            if open {
-                hover_emit.send(
-                    Msg::TopAppExpansionHover(hover_tab.clone(), epoch, *hovered),
-                    window,
-                    cx,
-                );
-            }
-        })
-        .into_any_element()
 }
 
 pub fn pinned_grid(
@@ -1608,14 +1613,50 @@ pub fn pinned_grid(
                     .is_some_and(|tab| ardia_state::pin_share::is_top_app(tab));
             u64::from(active) | (u64::from(selected) << 1) | (u64::from(compact_top_app) << 2)
         });
+        let expansion_bits = top_app_expansion
+            .as_ref()
+            .filter(|(tab, _, _)| cell_head(cell) == Some(tab))
+            .map_or(0, |(_, open, epoch)| {
+                u64::from(*open) ^ epoch.rotate_left(11)
+            });
+        let compact_phase_bits: u64 = cell_head(cell)
+            .and_then(|tab_id| {
+                crate::sidebar::compact_address::phase_of(c.ui.compact_address.as_ref(), tab_id)
+            })
+            .map_or(0, |phase| match phase {
+                crate::sidebar::compact_address::Phase::Full => 1,
+                crate::sidebar::compact_address::Phase::Edit => 2,
+                crate::sidebar::compact_address::Phase::InlineEdit => 3,
+            });
         let tile_deps = tabs_hash
             ^ u64::from(width.to_bits()).rotate_left(7)
             ^ glass_group.rotate_left(13)
             ^ scale.bits().rotate_left(23)
             ^ seat_bits.rotate_left(31)
-            ^ interaction_bits.rotate_left(37);
+            ^ interaction_bits.rotate_left(37)
+            ^ expansion_bits.rotate_left(43)
+            ^ compact_phase_bits.rotate_left(47);
         let cell_owned = (*cell).clone();
         let drops_owned = drops.clone();
+        let current_index = cells
+            .iter()
+            .position(|candidate| cell_head(candidate) == cell_head(cell));
+        let expanded_row = expanded_index.and_then(|expanded| {
+            let current = current_index?;
+            (current / columns == expanded / columns).then_some(())
+        });
+        let target_expansion = top_app_expansion.as_ref().and_then(|(tab, open, epoch)| {
+            (cell_head(cell) == Some(tab)).then_some(TopAppTileExpansion {
+                open: *open,
+                epoch: *epoch,
+                grid_width: inner_width,
+                tile_left: current_index
+                    .map(|index| (index % columns) as f32 * gap)
+                    .unwrap_or(0.0),
+            })
+        });
+        let expansion_open = top_app_expansion.as_ref().is_some_and(|(_, open, _)| *open);
+        let is_expanded_tile = target_expansion.is_some();
         let tile_key = SharedString::from(format!("tile:{}", cell_owned.key()));
         let element = div()
             .relative()
@@ -1627,30 +1668,50 @@ pub fn pinned_grid(
                 tile_key,
                 tile_deps,
                 tile_live,
-                move |c| cell_element(c, glass_group, &cell_owned, width, &drops_owned, seat),
-            ))
-            .into_any_element();
-        let expanded_row = expanded_index.and_then(|expanded| {
-            let current = cells
-                .iter()
-                .position(|candidate| cell_head(candidate) == cell_head(cell))?;
-            (current / columns == expanded / columns).then_some(())
-        });
-        let expansion_open = top_app_expansion.as_ref().is_some_and(|(_, open, _)| *open);
-        let row_animation_id = SharedString::from(format!("top-app-row:{}", cell.key()));
-        let fade_duration = std::time::Duration::from_millis(210);
-        let fade_animation = Animation::new(fade_duration)
-            .with_easing(|t: f32| CubicBezier::EMIL_EASE_OUT.ease(f64::from(t)) as f32);
-        let element = div()
-            .child(element)
-            .with_animation(row_animation_id, fade_animation, move |row, t| {
-                if expanded_row.is_some() {
-                    row.opacity(if expansion_open { 1.0 - t } else { t })
-                } else {
-                    row
-                }
-            })
-            .into_any_element();
+                move |c| {
+                    cell_element(
+                        c,
+                        glass_group,
+                        &cell_owned,
+                        width,
+                        &drops_owned,
+                        seat,
+                        target_expansion,
+                    )
+                },
+            ));
+        let element = if expanded_row.is_some() {
+            let start_width = if expansion_open { width } else { 0.0 };
+            let end_width = if expansion_open { 0.0 } else { width };
+            let id = SharedString::from(format!("top-app-lane-cell:{}", cell.key()));
+            element
+                .when(!is_expanded_tile, |this| this.overflow_hidden())
+                .with_animation(
+                    id,
+                    Animation::new(std::time::Duration::from_millis(if expansion_open {
+                        210
+                    } else {
+                        140
+                    }))
+                    .with_easing(|t: f32| CubicBezier::EMIL_EASE_OUT.ease(f64::from(t)) as f32),
+                    move |cell, t| {
+                        if is_expanded_tile {
+                            let width = if expansion_open {
+                                width + (inner_width - width) * t
+                            } else {
+                                inner_width + (width - inner_width) * t
+                            };
+                            cell.w(px(width))
+                        } else {
+                            cell.w(px(start_width + (end_width - start_width) * t))
+                                .opacity(if expansion_open { 1.0 - t } else { t })
+                        }
+                    },
+                )
+                .into_any_element()
+        } else {
+            element.into_any_element()
+        };
         match ring {
             Some((head, shown)) => div()
                 .relative()
@@ -1661,25 +1722,6 @@ pub fn pinned_grid(
             None => element,
         }
     });
-    let expanded_bubble = top_app_expansion
-        .as_ref()
-        .and_then(|(tab_id, open, epoch)| {
-            let index = expanded_index?;
-            let tab = c.state.tab(tab_id.as_str())?;
-            let column = index % columns;
-            Some(expanded_top_app_bubble(
-                c,
-                tab,
-                &drops,
-                width,
-                inner_width,
-                column as f32 * (width + gap),
-                (index / columns) as f32
-                    * (sidebar::pinned_tile_height() + sidebar::PINNED_TILE_GAP),
-                *open,
-                *epoch,
-            ))
-        });
     let resting = target.clone().aim_resting();
     div()
         .id("pinned-grid")
@@ -1694,7 +1736,6 @@ pub fn pinned_grid(
         .child(retired_backdrop_sweep(c))
         .on_drop(move |drag: &TabDrag, window, cx| drop_ctx.drop(drag, window, cx))
         .children(rows)
-        .when_some(expanded_bubble, |this, bubble| this.child(bubble))
         .when(rings_moving, |this| {
             this.child(crate::sidebar::tab_row::frame_pump())
         })

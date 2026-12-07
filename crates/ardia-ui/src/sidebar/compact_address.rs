@@ -58,6 +58,10 @@ pub fn phase_of(current: Option<&CompactAddress>, tab: &TabId) -> Option<Phase> 
         .map(|state| state.phase)
 }
 
+pub fn should_expand_top_app(armed: Option<&TabId>, active: Option<&TabId>, tab: &TabId) -> bool {
+    armed == Some(tab) && active == Some(tab)
+}
+
 pub fn shown_text(phase: Option<Phase>, url: &str, title: SharedString) -> Option<SharedString> {
     match phase {
         Some(Phase::Edit | Phase::Full) => Some(SharedString::from(url.to_owned())),
@@ -159,5 +163,14 @@ mod tests {
         assert_eq!(phase_of(Some(&edit), &tab("a")), Some(Phase::Full));
         assert_eq!(phase_of(Some(&edit), &tab("b")), None);
         assert_eq!(phase_of(None, &tab("a")), None);
+    }
+
+    #[test]
+    fn a_top_app_expands_only_on_a_following_press_after_it_is_active() {
+        let id = tab("a");
+        assert!(!should_expand_top_app(None, None, &id));
+        assert!(!should_expand_top_app(Some(&id), None, &id));
+        assert!(should_expand_top_app(Some(&id), Some(&id), &id));
+        assert!(!should_expand_top_app(Some(&id), Some(&tab("b")), &id));
     }
 }

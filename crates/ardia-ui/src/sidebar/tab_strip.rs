@@ -451,7 +451,9 @@ fn press_handlers_in(
     let press_tab = tab.id.clone();
     let press_switches = !c.is_active(&tab.id);
     let compact_active = c.is_active(&tab.id) && c.state.compact_address_in(c.window.id.as_str());
-    let compact_top_app = dock.is_some() && ardia_state::pin_share::is_top_app(tab);
+    let compact_top_app = c.state.compact_address_in(c.window.id.as_str())
+        && dock.is_some()
+        && ardia_state::pin_share::is_top_app(tab);
     let compact_editing = compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id)
         == Some(Phase::InlineEdit);
     let renaming = c.renaming_tab(&tab.id);
@@ -526,26 +528,16 @@ fn press_handlers_in(
     .on_mouse_down(MouseButton::Left, move |event, window, cx| {
         cx.stop_propagation();
         crate::sidebar::strip_hover::chip_pressed(&press_window, &press_tab, window, cx);
+        if compact_top_app && crate::sidebar::tab_row::plain_modifiers(event.modifiers) {
+            pick.send(Msg::PressCompactTopApp(id.clone(), false), window, cx);
+            return;
+        }
         if compact_active
             && !renaming
             && event.modifiers.shift
             && !event.modifiers.platform
             && !event.modifiers.control
             && !event.modifiers.alt
-        {
-            pick.send(
-                Msg::OpenCommandPanel {
-                    new_tab: false,
-                    text: None,
-                },
-                window,
-                cx,
-            );
-            return;
-        }
-        if compact_active
-            && compact_top_app
-            && crate::sidebar::tab_row::plain_modifiers(event.modifiers)
         {
             pick.send(
                 Msg::OpenCommandPanel {
