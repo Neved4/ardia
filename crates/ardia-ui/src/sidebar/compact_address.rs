@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use ardia_state::TabId;
 use ardia_state::tabs::url_host;
@@ -19,6 +19,21 @@ pub struct CompactAddress {
 
 thread_local! {
     static ROW_BOUNDS: RefCell<HashMap<String, Bounds<Pixels>>> = RefCell::new(HashMap::new());
+    static PAGE_PRESSED: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
+}
+
+pub fn note_page_press(window: &str) {
+    PAGE_PRESSED.with(|set| {
+        set.borrow_mut().insert(window.to_owned());
+    });
+}
+
+pub fn take_page_press(window: &str) -> bool {
+    PAGE_PRESSED.with(|set| set.borrow_mut().remove(window))
+}
+
+pub fn after_page_press(current: Option<CompactAddress>) -> Option<CompactAddress> {
+    current.filter(|state| state.phase == Phase::Edit)
 }
 
 pub fn after_press(current: Option<&CompactAddress>, tab: &TabId) -> Option<CompactAddress> {
