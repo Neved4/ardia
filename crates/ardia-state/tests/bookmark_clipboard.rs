@@ -262,8 +262,8 @@ fn cutting_a_folder_carries_its_custom_look_to_the_target_profile() {
     let target_engine = w.state.engine_profile(&work);
     let source_engine = w.state.engine_profile(&home);
     assert_eq!(w.state.folder_look(&folder), Some(look));
-    assert!(w.state.orphaned_folder_looks(target_engine).is_empty());
-    assert!(w.state.orphaned_folder_looks(source_engine).is_empty());
+    assert!(w.state.orphaned_folder_looks(&target_engine).is_empty());
+    assert!(w.state.orphaned_folder_looks(&source_engine).is_empty());
 }
 
 #[test]
