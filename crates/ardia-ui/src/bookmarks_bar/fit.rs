@@ -46,6 +46,26 @@ pub const PANEL_ICON: f32 = 13.0;
 pub const FAVICON_LEFT: f32 = ROW_INSET + ROW_PADDING;
 pub const FOOTER_ROWS: usize = 4;
 
+pub fn closed_group_fit(widths: &[f32], room: f32) -> (usize, bool) {
+    let total = widths.iter().sum::<f32>() + CLOSED_GAP * widths.len().saturating_sub(1) as f32;
+    let overflowing = total > room;
+    let chips_room = if overflowing {
+        (room - OVERFLOW_WIDTH - CLOSED_GAP).max(0.0)
+    } else {
+        room
+    };
+    let mut used = 0.0;
+    let mut shown = 0;
+    for width in widths {
+        if used + width > chips_room {
+            break;
+        }
+        used += width + CLOSED_GAP;
+        shown += 1;
+    }
+    (shown, overflowing)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Fit {
     pub mounted: usize,
@@ -386,6 +406,14 @@ mod tests {
             chip_width(Some(40.0), FAVICON),
             8.0 + 14.0 + 6.0 + 40.0 + 8.0
         );
+    }
+
+    #[test]
+    fn closed_group_overflow_reserves_a_chevron_and_keeps_remaining_groups_counted() {
+        assert_eq!(closed_group_fit(&[50.0, 50.0, 50.0], 100.0), (1, true));
+        assert_eq!(closed_group_fit(&[50.0, 50.0], 200.0), (2, false));
+        assert_eq!(closed_group_fit(&[50.0], 20.0), (0, true));
+        assert_eq!(closed_group_fit(&[], 160.0), (0, false));
     }
 
     #[test]
