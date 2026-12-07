@@ -821,6 +821,7 @@ async function launchRun(side, i) {
     session.groups = [];
     for (const [index, tab] of session.tabs.entries()) tab.url = `${base()}/static?id=launch${index}`;
     writeFileSync(join(app.dataDir, "session.json"), JSON.stringify(session));
+    if (side.gpui) readyForGpui(app.dataDir);
   }
   try {
     await app.launch();
