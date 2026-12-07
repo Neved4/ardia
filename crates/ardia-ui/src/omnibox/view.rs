@@ -212,6 +212,7 @@ pub fn url_anchor(c: &Chrome) -> UrlAnchor {
         casting,
         feed.actions_of(&c.window.profile_id).len(),
         c.state.compact_address_in(c.window.id.as_str()),
+        crate::content::toolbar::shows_incognito_badge_for_active(c),
     );
     UrlAnchor {
         left: card.x + plan.field_left,
