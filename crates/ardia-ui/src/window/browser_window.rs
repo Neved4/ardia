@@ -2478,9 +2478,7 @@ impl BrowserWindowView {
                         |(current, open, current_epoch)| {
                             current == &tab && *open && *current_epoch == epoch
                         },
-                    ) && !view.ui.compact_address.as_ref().is_some_and(|address| {
-                        address.tab == tab && address.phase == Phase::InlineEdit
-                    }) {
+                    ) {
                         view.top_app_expansion(Some(tab), false, cx);
                     }
                 });
