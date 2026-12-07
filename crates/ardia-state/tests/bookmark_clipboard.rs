@@ -332,7 +332,7 @@ fn a_folder_cannot_be_pasted_into_itself_and_a_root_cannot_be_copied() {
     assert!(
         w.try_act(Action::CopyBookmarks {
             profile: home.clone(),
-            ids: vec![bar.clone(), other.clone()],
+            ids: vec![bar.clone(), other],
         })
         .is_err()
     );
