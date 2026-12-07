@@ -259,9 +259,9 @@ fn compact_row_anchor(c: &Chrome) -> Option<UrlAnchor> {
     }
     let bounds = crate::sidebar::compact_address::row_bounds(c.window.id.as_str())?;
     Some(UrlAnchor {
-        left: f32::from(bounds.origin.x),
-        top: f32::from(bounds.origin.y),
-        width: f32::from(bounds.size.width),
+        left: crate::scale::points(bounds.origin.x),
+        top: crate::scale::points(bounds.origin.y),
+        width: crate::scale::points(bounds.size.width),
     })
 }
 
