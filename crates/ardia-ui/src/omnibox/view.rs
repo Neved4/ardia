@@ -17,7 +17,8 @@ use gpui::{
 use crate::look::Look;
 use crate::msg::Msg;
 use crate::omnibox::frame::{
-    Frame, UrlAnchor, Variant, centred_frame, dropdown_frame, field_frame_for,
+    Frame, UrlAnchor, Variant, centred_frame, compact_edit_frame, dropdown_frame, field_frame,
+    field_frame_for,
 };
 use crate::omnibox::labels::{destination_label, removable_url, row_hint, suggestion_labels};
 use crate::omnibox::pulse::{
@@ -243,16 +244,20 @@ pub fn dropdown_anchor(c: &Chrome) -> Option<UrlAnchor> {
     sidebar_field_anchor(c)
 }
 
-fn compact_row_anchor(c: &Chrome) -> Option<UrlAnchor> {
-    let window = c.window.id.as_str();
-    let editing =
-        c.ui.compact_address
+fn compact_row_editing(c: &Chrome) -> bool {
+    c.window.kind != WindowKind::LittleArdia
+        && c.state.compact_address_in(c.window.id.as_str())
+        && c.ui
+            .compact_address
             .as_ref()
-            .is_some_and(|state| state.phase == crate::sidebar::compact_address::Phase::Edit);
-    if !editing || !c.state.compact_address_in(window) {
+            .is_some_and(|state| state.phase == crate::sidebar::compact_address::Phase::Edit)
+}
+
+fn compact_row_anchor(c: &Chrome) -> Option<UrlAnchor> {
+    if !compact_row_editing(c) {
         return None;
     }
-    let bounds = crate::sidebar::compact_address::row_bounds(window)?;
+    let bounds = crate::sidebar::compact_address::row_bounds(c.window.id.as_str())?;
     Some(UrlAnchor {
         left: f32::from(bounds.origin.x),
         top: f32::from(bounds.origin.y),
@@ -290,6 +295,7 @@ pub fn panel_frame(c: &Chrome, variant: Variant) -> Frame {
         }
         Variant::Floating => centred_frame(c.layout.card, width),
         Variant::Dropdown => match dropdown_anchor(c) {
+            Some(anchor) if compact_row_editing(c) => compact_edit_frame(anchor),
             Some(anchor) => dropdown_frame(anchor, c.layout.trailing, width),
             None => centred_frame(c.layout.card, width),
         },
