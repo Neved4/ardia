@@ -463,6 +463,7 @@ pub struct TextInput {
     text: String,
     text_revision: u64,
     selection: Range<usize>,
+    selection_left_extension: Pixels,
     reversed: bool,
     granularity: Step,
     inline: InlineText,
@@ -985,6 +986,7 @@ impl TextInput {
             text: String::new(),
             text_revision: 0,
             selection: 0..0,
+            selection_left_extension: px(0.),
             reversed: false,
             granularity: Step::Character,
             inline: InlineText::None,
@@ -1582,6 +1584,13 @@ impl TextInput {
 
     pub fn clear(&mut self, cx: &mut Context<Self>) {
         self.reset_text("", cx);
+    }
+
+    pub fn set_selection_left_extension(&mut self, extension: Pixels, cx: &mut Context<Self>) {
+        if self.selection_left_extension != extension {
+            self.selection_left_extension = extension;
+            cx.notify();
+        }
     }
 
     pub fn set_completion(&mut self, suffix: &str, cx: &mut Context<Self>) {
@@ -3514,6 +3523,7 @@ impl Render for TextInput {
             crate::i18n::shared(self.spoken_label.clone())
         };
         let wraps = self.wraps();
+        let selection_left_extension = self.selection_left_extension;
         let line_height = if wraps {
             line_height::PROSE_BODY
         } else {
@@ -3538,6 +3548,7 @@ impl Render for TextInput {
             .cursor(CursorStyle::IBeam)
             .flex()
             .w_full()
+            .pl(selection_left_extension)
             .when(wraps, |this| this.h_full().items_start())
             .when(!wraps, |this| this.items_center().h(px(line_height)))
             .overflow_hidden();
@@ -3980,6 +3991,11 @@ impl Element for InputLine {
         if free_scroll {
             scroll = scroll.max(px(0.));
         }
+        let selection_left_extension = if input.selection.start == 0 {
+            input.selection_left_extension
+        } else {
+            px(0.)
+        };
         let selection = (!input.selection.is_empty() && !input.text.is_empty())
             .then(|| {
                 line.as_ref().map(|line| {
@@ -3988,7 +4004,8 @@ impl Element for InputLine {
                             point(
                                 bounds.left()
                                     + line.x_for_index(input.shown_offset(input.selection.start))
-                                    - scroll,
+                                    - scroll
+                                    - selection_left_extension,
                                 bounds.top(),
                             ),
                             point(

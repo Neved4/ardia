@@ -84,6 +84,7 @@ pub fn font_panel() -> f32 {
 }
 pub const HERO_FIELD_LIFT: f32 = -1.0;
 pub const FIELD_LIFT: f32 = -0.5;
+pub const COMPACT_SELECTION_LEFT_EXTENSION: f32 = 3.0;
 pub fn font_title() -> f32 {
     crate::primitives::tokens::type_size::title()
 }
@@ -644,11 +645,15 @@ fn body(
     let dropdown = variant == Variant::Dropdown;
     let show_footer =
         !dropdown && !panel.is_some_and(|panel| panel.compact_at_start(&c.state.settings));
+    let compact_edit = compact_row_editing(c);
     let field = match command {
         Some((_, input)) => div()
             .debug_selector(|| "command-field".into())
             .flex_1()
             .min_w_0()
+            .when(compact_edit, |this| {
+                this.ml(px(-COMPACT_SELECTION_LEFT_EXTENSION))
+            })
             .mt(px(field_lift(variant)))
             .child(input)
             .into_any_element(),
