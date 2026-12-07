@@ -1182,7 +1182,10 @@ pub const PHRASES: &[(&str, &[&str])] = &[
             "classic",
         ],
     ),
-    ("appearance.appIcon", &["dock icon", "logo"]),
+    (
+        "appearance.appIcon",
+        &["dock icon", "taskbar icon", "window icon", "logo"],
+    ),
     (
         "appearance.windowButtons",
         &[

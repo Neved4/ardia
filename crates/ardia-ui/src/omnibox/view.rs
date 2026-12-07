@@ -1178,8 +1178,7 @@ pub fn command_panel(c: &Chrome, panel: &CommandPanel) -> AnyElement {
     let clip = pose.as_ref().and_then(|pose| pose.clip);
     let compact_rename_field_top = px(top);
     let compact_rename_field_bottom = px(top + dropdown_field_row(c));
-    surface(c, variant)
-        .id("command-panel")
+    crate::content::web_slot::page_hole_shell(surface(c, variant).id("command-panel"), radius)
         .debug_selector(|| "command-panel".into())
         .opacity_group()
         .absolute()
@@ -1254,7 +1253,6 @@ pub fn command_panel(c: &Chrome, panel: &CommandPanel) -> AnyElement {
                 })
                 .child(body(c, variant, Some(panel))),
         )
-        .child(crate::content::web_slot::page_hole(radius))
         .children(menu)
         .into_any_element()
 }
