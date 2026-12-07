@@ -31,6 +31,7 @@ pub const LOCK_GAP: f32 = 4.0;
 pub const EXTENSION_GLYPH: f32 = 14.0;
 pub const SPLIT_GLYPH: f32 = 15.0;
 pub const FIELD_MIN_WIDTH: f32 = 160.0;
+const INCOGNITO_BADGE_MIN_WIDTH: f32 = 110.0;
 pub const DIVIDER: f32 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1472,10 +1473,17 @@ pub fn plan(
     casting: bool,
     actions: usize,
     field_hidden: bool,
+    incognito_badge: bool,
 ) -> ToolbarPlan {
     let field_left = breadcrumb_x(sidebar_toggle) - FIELD_TEXT_LEFT;
     let alone = trailing_layout(row, 0, card_radius);
-    let field_floor = if field_hidden { 0.0 } else { FIELD_MIN_WIDTH };
+    let field_floor = if !field_hidden {
+        FIELD_MIN_WIDTH
+    } else if incognito_badge {
+        INCOGNITO_BADGE_MIN_WIDTH
+    } else {
+        0.0
+    };
     let room = card_width - field_left - field_floor - alone.items_right - alone.field_right;
     let items = trailing_items(casting, actions, items_fitting(row, room.max(0.0)));
     let trailing = trailing_layout(row, items.count(), card_radius);
@@ -1711,6 +1719,7 @@ fn pane_bar(c: &Chrome, pane: PaneBar, feed: &ToolbarFeed) -> AnyElement {
     );
     let width = (pane.width - corner_room).max(0.0);
     let field_hidden = c.state.compact_address_in(c.window.id.as_str());
+    let incognito_badge = shows_incognito_badge(c, pane.owns_incognito);
     let mut plan = plan(
         row,
         width,
@@ -1719,6 +1728,7 @@ fn pane_bar(c: &Chrome, pane: PaneBar, feed: &ToolbarFeed) -> AnyElement {
         casting,
         shown_actions,
         field_hidden,
+        incognito_badge,
     );
     let split_room = split_trailing(row);
     if pane.in_split {
@@ -2322,15 +2332,15 @@ mod tests {
         assert!((alone.field_right - 6.2).abs() < 1e-4);
         let round = trailing_layout(&toolbar::REGULAR, 0, 16.0);
         assert!((round.field_right - 8.0).abs() < 1e-4);
-        let plan = plan(&toolbar::REGULAR, 1300.0, 10.0, true, false, 0, false);
+        let plan = plan(&toolbar::REGULAR, 1300.0, 10.0, true, false, 0, false, false);
         assert_eq!(plan.field_left, 145.0);
         assert!((plan.field_left + plan.field_width - (1300.0 - 6.2)).abs() < 1e-3);
     }
 
     #[test]
     fn a_hidden_field_gives_its_floor_back_to_the_trailing_items() {
-        let shown = plan(&toolbar::REGULAR, 400.0, 10.0, true, false, 20, false);
-        let hidden = plan(&toolbar::REGULAR, 400.0, 10.0, true, false, 20, true);
+        let shown = plan(&toolbar::REGULAR, 400.0, 10.0, true, false, 20, false, false);
+        let hidden = plan(&toolbar::REGULAR, 400.0, 10.0, true, false, 20, true, false);
         assert!(hidden.items.actions > shown.items.actions);
         assert!(hidden.field_width >= 0.0);
         assert!(hidden.field_left + hidden.field_width <= 400.0);
@@ -2367,7 +2377,7 @@ mod tests {
         assert_eq!(trailing_items(false, 0, 0).count(), 0);
         assert_eq!(items_fitting(&toolbar::REGULAR, 88.0), 3);
         assert_eq!(items_fitting(&toolbar::REGULAR, 27.0), 0);
-        let narrow = plan(&toolbar::REGULAR, 400.0, 10.0, true, false, 20, false);
+        let narrow = plan(&toolbar::REGULAR, 400.0, 10.0, true, false, 20, false, false);
         assert!(narrow.field_width >= FIELD_MIN_WIDTH - 1e-3);
         assert!(narrow.items.overflow);
     }
