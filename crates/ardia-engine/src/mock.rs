@@ -29,6 +29,14 @@ pub enum MockCall {
     Global(GlobalCommand),
     Profile(EngineProfileId, ProfileCommand),
     ClearBrowsingData(EngineProfileId, Vec<BrowsingDataKind>),
+    ContainerClear(
+        EngineProfileId,
+        String,
+        Vec<BrowsingDataKind>,
+        Option<String>,
+    ),
+    ContainerDelete(EngineProfileId, String),
+    OpenContainerTab(EngineProfileId, Option<String>),
     Window(EngineWindowId, WindowCommand),
     Tab(EngineTabId, TabCommand),
     TabAction(EngineTabId, TabAction),
@@ -1499,6 +1507,38 @@ impl BrowserEngine for MockBrowserEngine {
         Reply::ok(())
     }
 
+    fn clear_container(
+        &self,
+        profile: EngineProfileId,
+        container: &str,
+        kinds: &[BrowsingDataKind],
+        _since_ms: Option<f64>,
+        origin: Option<&str>,
+    ) -> Reply<()> {
+        let mut state = self.state.lock();
+        if let Err(error) = state.profile(profile) {
+            return Reply::err(error);
+        }
+        state.calls.push(MockCall::ContainerClear(
+            profile,
+            container.to_owned(),
+            kinds.to_vec(),
+            origin.map(str::to_owned),
+        ));
+        Reply::ok(())
+    }
+
+    fn delete_container(&self, profile: EngineProfileId, container: &str) -> Reply<()> {
+        let mut state = self.state.lock();
+        if let Err(error) = state.profile(profile) {
+            return Reply::err(error);
+        }
+        state
+            .calls
+            .push(MockCall::ContainerDelete(profile, container.to_owned()));
+        Reply::ok(())
+    }
+
     fn create_window(&self, frame: Rect) -> EngineResult<EngineWindowId> {
         if !frame.is_valid() {
             return Err(EngineError::bad_argument(
@@ -1611,6 +1651,12 @@ impl BrowserEngine for MockBrowserEngine {
             state.require_started()?;
             state.window(window)?;
             state.profile(request.profile)?;
+            if request.container.is_some() {
+                state.calls.push(MockCall::OpenContainerTab(
+                    request.profile,
+                    request.container.clone(),
+                ));
+            }
             let tab = state.add_tab(
                 window,
                 &request.url,
@@ -1674,6 +1720,7 @@ impl BrowserEngine for MockBrowserEngine {
         state_text: Option<&str>,
         profile: EngineProfileId,
         foreground: bool,
+        container: Option<&str>,
     ) -> EngineResult<Option<EngineTabId>> {
         let urls: Vec<String> = match state_text {
             Some(text) => match serde_json::from_str::<Value>(text) {
@@ -1694,6 +1741,12 @@ impl BrowserEngine for MockBrowserEngine {
             let mut state = self.state.lock();
             state.window(window)?;
             state.profile(profile)?;
+            if container.is_some() {
+                state.calls.push(MockCall::OpenContainerTab(
+                    profile,
+                    container.map(str::to_owned),
+                ));
+            }
             let tab = state.add_tab(window, "", profile, foreground, &mut events);
             let entry = state.tab(tab)?;
             entry.history = urls
@@ -1722,6 +1775,7 @@ impl BrowserEngine for MockBrowserEngine {
         source: EngineTabId,
         profile: EngineProfileId,
         foreground: bool,
+        container: Option<&str>,
     ) -> EngineResult<Option<EngineTabId>> {
         let mut events = Vec::new();
         let tab = {
@@ -1732,6 +1786,12 @@ impl BrowserEngine for MockBrowserEngine {
             };
             state.window(window)?;
             state.profile(profile)?;
+            if container.is_some() {
+                state.calls.push(MockCall::OpenContainerTab(
+                    profile,
+                    container.map(str::to_owned),
+                ));
+            }
             let tab = state.add_tab(window, "", profile, foreground, &mut events);
             let entry = state.tab(tab)?;
             entry.history = history;
@@ -2560,6 +2620,7 @@ mod tests {
                     url: "https://mail.test/".into(),
                     profile,
                     foreground: false,
+                    container: None,
                 },
             )
             .unwrap()
@@ -2691,6 +2752,7 @@ mod tests {
                     url: "https://a.test/".into(),
                     profile,
                     foreground: true,
+                    container: None,
                 },
             )
             .unwrap();
@@ -2722,6 +2784,7 @@ mod tests {
                     url: "https://ardia.dev/start".into(),
                     profile,
                     foreground: true,
+                    container: None,
                 },
             )
             .unwrap();
@@ -2771,6 +2834,7 @@ mod tests {
                     url: "https://one.test/".into(),
                     profile,
                     foreground: true,
+                    container: None,
                 },
             )
             .unwrap();
@@ -2809,6 +2873,7 @@ mod tests {
                     url: "https://a.test/".into(),
                     profile,
                     foreground: true,
+                    container: None,
                 },
             )
             .unwrap();
@@ -2819,6 +2884,7 @@ mod tests {
                     url: "https://b.test/".into(),
                     profile,
                     foreground: false,
+                    container: None,
                 },
             )
             .unwrap();
@@ -2846,6 +2912,7 @@ mod tests {
                     url: String::new(),
                     profile,
                     foreground: true
+                    container: None,
                 }
             ),
             Err(EngineError::UnknownWindow(window))
@@ -2865,6 +2932,7 @@ mod tests {
                     url: "https://a.test/".into(),
                     profile,
                     foreground: true,
+                    container: None,
                 },
             )
             .unwrap();
@@ -2892,6 +2960,7 @@ mod tests {
                     url: "https://b.test/".into(),
                     profile,
                     foreground: false,
+                    container: None,
                 },
             )
             .unwrap();
@@ -2920,6 +2989,7 @@ mod tests {
                     url: "https://w.test/".into(),
                     profile: work,
                     foreground: true,
+                    container: None,
                 },
             )
             .unwrap();
@@ -3001,6 +3071,7 @@ mod tests {
                     url: "https://v.test/".into(),
                     profile,
                     foreground: true,
+                    container: None,
                 },
             )
             .unwrap();
@@ -3120,6 +3191,7 @@ mod tests {
                     url: "https://a.test/".into(),
                     profile,
                     foreground: true,
+                    container: None,
                 },
             )
             .unwrap();
@@ -3137,6 +3209,7 @@ mod tests {
                     url: "https://p.test/".into(),
                     profile,
                     foreground: true,
+                    container: None,
                 },
             )
             .unwrap();
@@ -3190,6 +3263,7 @@ mod tests {
                     url: "https://c.test/".into(),
                     profile,
                     foreground: true,
+                    container: None,
                 },
             )
             .unwrap();
@@ -3239,6 +3313,7 @@ mod tests {
                     url: "https://login.test/".into(),
                     profile,
                     foreground: true,
+                    container: None,
                 },
             )
             .unwrap();
@@ -3269,6 +3344,7 @@ mod tests {
                     url: url.into(),
                     profile,
                     foreground: true,
+                    container: None,
                 },
             )
             .unwrap()

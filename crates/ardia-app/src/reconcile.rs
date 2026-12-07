@@ -2400,6 +2400,7 @@ impl AppCoordinator {
                 url,
                 profile,
                 foreground: false,
+                container: listed.container_id.as_ref().map(ToString::to_string),
             },
         ) {
             Ok(engine_tab) => {
@@ -2510,7 +2511,13 @@ impl AppCoordinator {
         let into_empty_strip = self.strip_is_empty(&state, &listed.window_id, &listed.profile_id);
         let reopening = listed.page.pending_restore().is_some();
         let restored = match state_text {
-            Some(text) => match engine.restore_tab(engine_window, Some(text), profile, false) {
+            Some(text) => match engine.restore_tab(
+                engine_window,
+                Some(text),
+                profile,
+                false,
+                listed.container_id.as_ref().map(|id| id.as_str()),
+            ) {
                 Ok(tab) => tab,
                 Err(problem) => {
                     log::warn!("{tab} couldn't restore its saved page: {problem}");
@@ -2563,6 +2570,7 @@ impl AppCoordinator {
                     },
                     profile,
                     foreground: false,
+                    container: listed.container_id.as_ref().map(ToString::to_string),
                 },
             ) {
                 Ok(engine_tab) => Some(engine_tab),
@@ -2945,7 +2953,13 @@ impl AppCoordinator {
         ) else {
             return;
         };
-        match engine.duplicate_tab(engine_window, source_tab, profile, false) {
+        match engine.duplicate_tab(
+            engine_window,
+            source_tab,
+            profile,
+            false,
+            listed.container_id.as_ref().map(|id| id.as_str()),
+        ) {
             Ok(Some(engine_tab)) => {
                 self.bind_tab_in(copy, engine_tab, &listed.window_id, Some(profile))
             }
@@ -4008,6 +4022,7 @@ mod little_frame_tests {
                     url: "https://pending-link.example/".into(),
                     profile: old_work_engine,
                     foreground: false,
+                    container: None,
                 },
             )
             .expect("pre-share tab");
@@ -4045,7 +4060,7 @@ mod little_frame_tests {
     }
 
     #[test]
-    fn a_default_tab_opens_in_its_profile_and_a_container_tab_opens_in_its_own_engine_profile() {
+    fn a_container_tab_keeps_its_profile_and_requests_its_storage_partition() {
         let (app, engine) = coordinator_with_mock();
         let window = app.store().snapshot().window_order[0].clone();
         let home = app.store().snapshot().profile_order[0].clone();
@@ -4066,15 +4081,11 @@ mod little_frame_tests {
         pump_settled(&app);
         let walled_engine =
             engine_profile_of_tab(&app, &engine, &walled).expect("container tab bound");
-        assert_ne!(walled_engine, home_engine);
-        assert_eq!(
-            app.engine_profile(&ProfileId::container(&home, &container)),
-            Some(walled_engine)
-        );
-        assert_eq!(
-            engine.profile_info(walled_engine).unwrap().name,
-            format!("Profile Default#{container}")
-        );
+        assert_eq!(walled_engine, home_engine);
+        assert!(engine.calls().contains(&MockCall::OpenContainerTab(
+            home_engine,
+            Some(container.to_string()),
+        )));
         assert_eq!(
             engine_profile_of_tab(&app, &engine, &plain),
             Some(home_engine)
@@ -4091,14 +4102,18 @@ mod little_frame_tests {
         let tab = new_tab(&app, &window, "https://moving.example/", None);
         app.dispatch_action(Action::MoveTabToContainer {
             tab: tab.clone(),
-            container: Some(container),
+            container: Some(container.clone()),
         })
         .unwrap();
         pump_settled(&app);
-        assert_ne!(
+        assert_eq!(
             engine_profile_of_tab(&app, &engine, &tab),
             Some(home_engine)
         );
+        assert!(engine.calls().contains(&MockCall::OpenContainerTab(
+            home_engine,
+            Some(container.to_string()),
+        )));
         app.dispatch_action(Action::MoveTabToContainer {
             tab: tab.clone(),
             container: None,
@@ -4112,7 +4127,7 @@ mod little_frame_tests {
     }
 
     #[test]
-    fn deleting_a_container_destroys_its_engine_profile_and_leaves_the_profile_alone() {
+    fn deleting_a_container_removes_its_partition_and_leaves_the_profile_alone() {
         let (app, engine) = coordinator_with_mock();
         let window = app.store().snapshot().window_order[0].clone();
         let home = app.store().snapshot().profile_order[0].clone();
@@ -4125,19 +4140,20 @@ mod little_frame_tests {
         })
         .unwrap();
         pump_settled(&app);
-        let container_engine = engine_profile_of_tab(&app, &engine, &tab).expect("container tab");
-        assert!(!engine.profile_info(container_engine).unwrap().destroyed);
+        assert_eq!(
+            engine_profile_of_tab(&app, &engine, &tab),
+            Some(home_engine)
+        );
         app.dispatch_action(Action::DeleteContainer {
             profile: home.clone(),
             container: container.clone(),
         })
         .unwrap();
         pump_settled(&app);
-        assert!(engine.profile_info(container_engine).unwrap().destroyed);
-        assert_eq!(
-            app.engine_profile(&ProfileId::container(&home, &container)),
-            None
-        );
+        assert!(engine.calls().contains(&MockCall::ContainerDelete(
+            home_engine,
+            container.to_string(),
+        )));
         assert!(!engine.profile_info(home_engine).unwrap().destroyed);
         assert_eq!(
             engine_profile_of_tab(&app, &engine, &tab),
@@ -4146,7 +4162,7 @@ mod little_frame_tests {
     }
 
     #[test]
-    fn clearing_site_data_for_a_profile_also_clears_its_loaded_container_profiles() {
+    fn clearing_profile_data_uses_the_base_profile_for_its_partitions() {
         let (app, engine) = coordinator_with_mock();
         let window = app.store().snapshot().window_order[0].clone();
         let home = app.store().snapshot().profile_order[0].clone();
@@ -4159,7 +4175,10 @@ mod little_frame_tests {
         })
         .unwrap();
         pump_settled(&app);
-        let container_engine = engine_profile_of_tab(&app, &engine, &tab).expect("container tab");
+        assert_eq!(
+            engine_profile_of_tab(&app, &engine, &tab),
+            Some(home_engine)
+        );
         let request = ardia_ui::ClearBrowsingData {
             history: false,
             site_data: true,
@@ -4178,7 +4197,7 @@ mod little_frame_tests {
             })
             .collect();
         assert!(cleared.contains(&home_engine));
-        assert!(cleared.contains(&container_engine));
+        assert_eq!(cleared, vec![home_engine]);
     }
 }
 
@@ -5884,6 +5903,7 @@ mod tests {
                     url: "https://example.com/bg-bind".into(),
                     profile: ep,
                     foreground: false,
+                    container: None,
                 },
             )
             .unwrap();

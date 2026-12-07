@@ -1560,6 +1560,7 @@ fn engine_opened_tabs_notifications_session_flush_and_imports() {
                 url: "https://child.example".into(),
                 profile,
                 foreground: false,
+                container: None,
             },
         )
         .unwrap();
@@ -2004,6 +2005,7 @@ fn private_windows_profiles_popups_and_isolation() {
                 url: "https://secret.example/".into(),
                 profile: private_profile,
                 foreground: true,
+                container: None,
             },
         )
         .unwrap();
@@ -2055,6 +2057,7 @@ fn private_windows_profiles_popups_and_isolation() {
                 url: "https://stray.example/".into(),
                 profile: private_profile,
                 foreground: false,
+                container: None,
             },
         )
         .unwrap();
@@ -2166,6 +2169,7 @@ fn private_windows_profiles_popups_and_isolation() {
                 url: "https://mixed.example/".into(),
                 profile: default_private,
                 foreground: false,
+                container: None,
             },
         )
         .unwrap();
