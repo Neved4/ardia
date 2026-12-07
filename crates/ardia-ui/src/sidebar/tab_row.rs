@@ -206,7 +206,7 @@ pub(crate) fn shows_another_split(c: &Chrome, tab: &TabId) -> bool {
         .is_some_and(|split| !split.contains(tab.as_str()))
 }
 
-pub(crate) fn plain_modifiers(m: &gpui::Modifiers) -> bool {
+pub(crate) fn plain_modifiers(m: gpui::Modifiers) -> bool {
     !m.platform && !m.control && !m.shift && !m.alt
 }
 
@@ -233,7 +233,7 @@ pub(crate) fn pick_on_click(
     move |event, window, cx| {
         if let gpui::ClickEvent::Mouse(click) = event
             && compact_active
-            && plain_modifiers(&click.down.modifiers)
+            && plain_modifiers(click.down.modifiers)
         {
             if click.down.click_count >= 3 {
                 emit.send(Msg::CloseOverlays, window, cx);
@@ -286,7 +286,7 @@ fn pick(
         if deferred {
             return;
         }
-        if compact_active && plain_modifiers(&event.modifiers) {
+        if compact_active && plain_modifiers(event.modifiers) {
             if !defer_pick {
                 if event.click_count >= 3 {
                     emit.send(Msg::CloseOverlays, window, cx);
