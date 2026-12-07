@@ -17,7 +17,8 @@ use gpui::{
 use crate::look::Look;
 use crate::msg::Msg;
 use crate::omnibox::frame::{
-    Frame, UrlAnchor, Variant, centred_frame, compact_edit_frame, dropdown_frame, field_frame_for,
+    Frame, UrlAnchor, Variant, centred_frame, compact_sidebar_dropdown_frame, dropdown_frame,
+    field_frame_for,
 };
 use crate::omnibox::labels::{destination_label, removable_url, row_hint, suggestion_labels};
 use crate::omnibox::pulse::{
@@ -256,10 +257,13 @@ pub fn dropdown_anchor(c: &Chrome) -> Option<UrlAnchor> {
 fn compact_row_editing(c: &Chrome) -> bool {
     c.window.kind != WindowKind::LittleArdia
         && c.state.compact_address_in(c.window.id.as_str())
-        && c.ui
-            .compact_address
-            .as_ref()
-            .is_some_and(|state| state.phase == crate::sidebar::compact_address::Phase::Edit)
+        && c.ui.compact_address.as_ref().is_some_and(|state| {
+            matches!(
+                state.phase,
+                crate::sidebar::compact_address::Phase::Edit
+                    | crate::sidebar::compact_address::Phase::InlineEdit
+            )
+        })
 }
 
 fn compact_row_anchor(c: &Chrome) -> Option<UrlAnchor> {
@@ -313,7 +317,9 @@ pub fn panel_frame(c: &Chrome, variant: Variant) -> Frame {
         }
         Variant::Floating => centred_frame(c.layout.card, width),
         Variant::Dropdown => match dropdown_anchor(c) {
-            Some(anchor) if compact_row_editing(c) => compact_edit_frame(anchor),
+            Some(anchor) if compact_row_editing(c) && c.layout.sidebar.is_some() => {
+                compact_sidebar_dropdown_frame(anchor, width)
+            }
             Some(anchor) => dropdown_frame(anchor, c.layout.trailing, width),
             None => centred_frame(c.layout.card, width),
         },
@@ -1194,7 +1200,6 @@ pub fn command_panel(c: &Chrome, panel: &CommandPanel) -> AnyElement {
                         && let Some(tab) = &compact_rename_tab
                     {
                         rename_emit.send(Msg::CloseOverlays, window, cx);
-                        rename_emit.send(Msg::PressCompactAddress(tab.clone()), window, cx);
                         rename_emit.send(
                             Msg::Rename(Some(crate::msg::RenameTarget::Tab(tab.clone()))),
                             window,

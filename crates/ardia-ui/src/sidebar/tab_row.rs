@@ -191,16 +191,37 @@ pub(crate) fn pick_on_click(
     let emit = c.emit.clone();
     let id = tab.id.clone();
     let compact_active = compact_row_active(c, &tab.id);
+    let compact_editing = compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id)
+        == Some(Phase::InlineEdit);
+    let renaming = c.renaming_tab(&tab.id);
     move |event, window, cx| {
+        if let gpui::ClickEvent::Mouse(click) = event
+            && compact_active
+            && click.down.modifiers.shift
+            && !click.down.modifiers.platform
+            && !click.down.modifiers.control
+            && !click.down.modifiers.alt
+        {
+            emit.send(
+                Msg::OpenCommandPanel {
+                    new_tab: false,
+                    text: None,
+                },
+                window,
+                cx,
+            );
+            return;
+        }
         if let gpui::ClickEvent::Mouse(click) = event
             && compact_active
             && plain_modifiers(click.down.modifiers)
         {
-            if click.down.click_count >= 3 {
-                emit.send(Msg::CloseOverlays, window, cx);
-                emit.send(Msg::PressCompactAddress(id.clone()), window, cx);
+            if renaming {
+                return;
+            }
+            if compact_editing && !renaming {
                 emit.send(Msg::Rename(Some(RenameTarget::Tab(id.clone()))), window, cx);
-            } else {
+            } else if !compact_editing && !renaming {
                 emit.send(Msg::PressCompactAddress(id.clone()), window, cx);
             }
             return;
@@ -232,6 +253,9 @@ fn pick(
     let key = c.window.id.as_str().to_owned();
     let was_active = c.is_active(&tab.id);
     let compact_active = compact_row_active(c, &tab.id);
+    let compact_editing = compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id)
+        == Some(Phase::InlineEdit);
+    let renaming = c.renaming_tab(&tab.id);
     move |event, window, cx| {
         hover_card::dismiss(&key, window, cx);
         let deferred = defer_pick && plain_press(event);
@@ -244,11 +268,29 @@ fn pick(
         if deferred {
             return;
         }
-        if compact_active && plain_modifiers(event.modifiers) {
+        if compact_active
+            && !renaming
+            && event.modifiers.shift
+            && !event.modifiers.platform
+            && !event.modifiers.control
+            && !event.modifiers.alt
+        {
+            emit.send(
+                Msg::OpenCommandPanel {
+                    new_tab: false,
+                    text: None,
+                },
+                window,
+                cx,
+            );
+            return;
+        }
+        if compact_active && renaming && plain_modifiers(event.modifiers) {
+            return;
+        }
+        if compact_active && !renaming && plain_modifiers(event.modifiers) {
             if !defer_pick {
-                if event.click_count >= 3 {
-                    emit.send(Msg::CloseOverlays, window, cx);
-                    emit.send(Msg::PressCompactAddress(id.clone()), window, cx);
+                if compact_editing {
                     emit.send(Msg::Rename(Some(RenameTarget::Tab(id.clone()))), window, cx);
                 } else {
                     emit.send(Msg::PressCompactAddress(id.clone()), window, cx);
@@ -363,6 +405,7 @@ pub fn title_element(c: &Chrome, tab: &Tab, active: bool) -> AnyElement {
 fn title_element_with(c: &Chrome, tab: &Tab, active: bool, title: SharedString) -> AnyElement {
     if c.renaming_tab(&tab.id) {
         return div()
+            .relative()
             .flex_1()
             .min_w_0()
             .debug_selector(|| "rename-input".into())
@@ -415,6 +458,14 @@ fn compact_title(c: &Chrome, tab: &Tab, title: SharedString) -> AnyElement {
     let size = row_look::title_size(c);
     let height = c.points(if row_look::quiet(c) { 17. } else { 18. });
     let phase = compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id);
+    if phase == Some(Phase::InlineEdit) {
+        return div()
+            .flex_1()
+            .min_w_0()
+            .h(px(height))
+            .child(c.panel_input.clone())
+            .into_any_element();
+    }
     let Some(text) = compact_address::shown_text(phase, &tab.url, title) else {
         return div().flex_1().min_w_0().into_any_element();
     };
@@ -1153,6 +1204,9 @@ pub fn tab_row(c: &Chrome, tab: &Arc<Tab>, depth: usize) -> AnyElement {
     let selected = !active && c.is_selected(&tab.id);
     let renaming = c.renaming_tab(&tab.id);
     let compact_row = active && c.state.compact_address_in(c.window.id.as_str());
+    let compact_url_editing = compact_row
+        && compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id)
+            == Some(Phase::InlineEdit);
     let indent = depth as f32 * sidebar::GROUP_INDENT;
     let title = SharedString::from(shown_title(c, tab));
     let favicon = c.favicon(tab);
@@ -1251,7 +1305,9 @@ pub fn tab_row(c: &Chrome, tab: &Arc<Tab>, depth: usize) -> AnyElement {
     });
     let row = hover_card::attach(row, c, tab).map(|this| match split_half {
         None => this
-            .child(icon_slot(c, tab, active, &favicon))
+            .when(!compact_url_editing, |this| {
+                this.child(icon_slot(c, tab, active, &favicon))
+            })
             .children(pip_button(c, tab))
             .children(speaker(c, tab))
             .child(title_element_with(c, tab, active, title.clone()))
@@ -1266,7 +1322,9 @@ pub fn tab_row(c: &Chrome, tab: &Arc<Tab>, depth: usize) -> AnyElement {
                     .items_center()
                     .gap(px(TITLE_GAP))
                     .opacity(1.0 - look.shown)
-                    .child(icon_slot(c, tab, active, &favicon))
+                    .when(!compact_url_editing, |this| {
+                        this.child(icon_slot(c, tab, active, &favicon))
+                    })
                     .children(pip_button(c, tab))
                     .children(speaker(c, tab))
                     .child(title_element_with(c, tab, active, title))
