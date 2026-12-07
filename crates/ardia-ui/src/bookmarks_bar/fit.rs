@@ -17,6 +17,8 @@ pub fn text() -> f32 {
 pub const MENU_WIDTH: f32 = 260.0;
 pub const MENU_ROW: f32 = 28.0;
 pub const OVERFLOW_WIDTH: f32 = 28.0;
+pub const CLOSED_GROUPS_FRACTION: f32 = 0.4;
+pub const CLOSED_GAP: f32 = 4.0;
 pub const DIVIDER_HEIGHT: f32 = 14.0;
 pub const DROP_LINE: f32 = 2.0;
 pub const DROP_LINE_INSET: f32 = 4.0;

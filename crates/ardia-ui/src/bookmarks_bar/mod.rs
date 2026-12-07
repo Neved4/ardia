@@ -15,7 +15,7 @@ use crate::scale::px;
 use ardia_state::bookmarks::{BookmarkNode, BookmarkTree};
 use ardia_state::settings::{BookmarksBar as BarMode, SettingsPatch};
 use ardia_state::windows::{BrowserWindow, Popover, WindowKind};
-use ardia_state::{Action, BookmarkId, BrowserState, ProfileId, TabId, WindowId};
+use ardia_state::{Action, BookmarkId, BrowserState, EntryId, ProfileId, TabId, WindowId};
 use gpui::{
     AnyElement, AnyWindowHandle, App, AsyncApp, Bounds, ClickEvent, Entity, Global, Hsla,
     IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Render, RenderOnce, SharedString,
@@ -967,6 +967,7 @@ fn text_width(text: &str, window: &mut Window) -> f32 {
 pub struct BarView {
     ctx: BarCtx,
     tree: Option<Arc<BookmarkTree>>,
+    closed: Vec<(EntryId, String)>,
     width: f32,
     ink: ToolbarInk,
     import_dismissed: bool,
@@ -979,6 +980,20 @@ pub fn bookmarks_bar(c: &Chrome, width: f32, window: &Window, cx: &mut App) -> A
     ctx.ui.update(cx, |ui, _| ui.sidebar_edge = edge);
     BarView {
         tree: c.state.bookmarks_of(&ctx.profile).cloned(),
+        closed: c
+            .state
+            .closed_groups_on_bar(&c.window)
+            .into_iter()
+            .map(|group| {
+                let name = group.group.name.trim();
+                let title = if name.is_empty() {
+                    "Untitled group".to_owned()
+                } else {
+                    name.to_owned()
+                };
+                (group.id.clone(), title)
+            })
+            .collect(),
         import_dismissed: c.state.settings.bookmarks_import_dismissed,
         ink: ink(c),
         width,
@@ -1019,7 +1034,19 @@ impl RenderOnce for BarView {
         } else {
             0.0
         };
-        let room = (self.width - fit::PADDING * 2.0 - other_width).max(0.0);
+        let lane_room =
+            (self.width - fit::PADDING * 2.0 - other_width).max(0.0) * fit::CLOSED_GROUPS_FRACTION;
+        let mut lane: Vec<(EntryId, String, f32)> = Vec::new();
+        let mut lane_used = 0.0;
+        for (id, title) in &self.closed {
+            let width = fit::chip_width(Some(text_width(title, window)), fit::ICON_BOX);
+            if lane_used + width > lane_room {
+                break;
+            }
+            lane_used += width + fit::CLOSED_GAP;
+            lane.push((id.clone(), title.clone(), width));
+        }
+        let room = (self.width - fit::PADDING * 2.0 - other_width - lane_used).max(0.0);
         let children: Vec<BookmarkId> = tree.children(bar_root.as_str()).to_vec();
         let mut items: Vec<Item> = Vec::new();
         let mut used = 0.0;
@@ -1233,6 +1260,36 @@ impl RenderOnce for BarView {
                     },
                 ))
         });
+        let closed_lane = (!lane.is_empty()).then(|| {
+            div()
+                .flex()
+                .items_center()
+                .flex_none()
+                .children(lane.into_iter().map(|(id, title, width)| {
+                    let host = Arc::clone(&ctx.host);
+                    let window_id = ctx.window.clone();
+                    let tip = format!("Reopen {title}");
+                    div().mr(px(fit::CLOSED_GAP)).child(chip(
+                        ctx.host.as_ref(),
+                        gpui::ElementId::Name(format!("bookmarks-bar-closed:{id}").into()),
+                        None,
+                        Some("folder"),
+                        Some(title.into()),
+                        Some(width),
+                        ink,
+                        false,
+                        false,
+                        &p,
+                        Some(tip.into()),
+                        move |_, _, _| {
+                            host.dispatch(Action::RestoreClosed {
+                                id: id.clone(),
+                                window: Some(window_id.clone()),
+                            });
+                        },
+                    ))
+                }))
+        });
         let other = has_other.then(|| {
             let opener = ctx.clone();
             let root = other_root.clone();
@@ -1355,6 +1412,7 @@ impl RenderOnce for BarView {
                         )
                     }),
             )
+            .children(closed_lane)
             .children(other)
             .into_any_element()
     }
