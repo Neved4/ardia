@@ -6160,6 +6160,21 @@ impl BrowserWindowView {
                 },
             ))
             .capture_key_down(cx.listener(|view, event: &gpui::KeyDownEvent, window, cx| {
+                let modifiers = event.keystroke.modifiers;
+                if event.keystroke.key == "c"
+                    && (modifiers.platform || modifiers.control)
+                    && view.state.compact_address_in(view.window_id.as_str())
+                    && view
+                        .ui
+                        .compact_address
+                        .as_ref()
+                        .is_some_and(|address| address.phase == Phase::Full)
+                    && let Some(tab) = view.state.active_tab(view.window_id.as_str())
+                {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(tab.url.clone()));
+                    cx.stop_propagation();
+                    return;
+                }
                 let active = view
                     .state
                     .active_tab(view.window_id.as_str())
