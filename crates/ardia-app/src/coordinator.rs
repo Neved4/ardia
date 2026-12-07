@@ -1576,12 +1576,13 @@ impl AppCoordinator {
         let closing = self.pages_closed_by(&action);
         let intent = match &action {
             Action::DeleteProfile { .. }
-            | Action::ShareProfileData { .. }
             | Action::SwitchProfile { .. }
             | Action::OpenWindow { .. }
             | Action::ReopenClosed { .. }
             | Action::RestoreClosed { .. }
-            | Action::OpenLastWindowOrNew => Intent::of(&action, self),
+            | Action::DeleteContainer { .. }
+            | Action::OpenLastWindowOrNew
+            | Action::ShareProfileData { .. } => Intent::of(&action, self),
             _ => Intent::None,
         };
         match self.store.dispatch(action) {
@@ -1764,7 +1765,11 @@ impl AppCoordinator {
                 folder,
                 engine_profile,
                 shared_engine,
+                containers,
             } => {
+                for container in containers {
+                    self.delete_container_data(container);
+                }
                 self.advance_webkit_profile_binding_epoch(&profile);
                 self.forget_webkit_cookie_profile(&webkit_store);
                 self.forget_profile_binding(&profile);
@@ -1799,6 +1804,7 @@ impl AppCoordinator {
                     }
                 }
             }
+            Intent::DeleteContainer(container) => self.delete_container_data(container),
             Intent::ShareProfileData {
                 profile,
                 previous_key,
@@ -2935,7 +2941,7 @@ impl AppCoordinator {
             .store
             .snapshot()
             .tab(tab.as_str())
-            .map(|t| t.profile_id.clone())?;
+            .map(|t| t.engine_profile_id())?;
         self.engine_profile(&profile)
     }
 
@@ -3963,6 +3969,12 @@ pub struct Owner {
     pub certain: bool,
 }
 
+pub(crate) struct ContainerData {
+    pub profile: ProfileId,
+    pub folder: String,
+    pub engine_profile: Option<EngineProfileId>,
+}
+
 enum Intent {
     None,
     Navigate(TabId),
@@ -3974,7 +3986,9 @@ enum Intent {
         folder: String,
         engine_profile: Option<EngineProfileId>,
         shared_engine: Option<EngineProfileId>,
+        containers: Vec<ContainerData>,
     },
+    DeleteContainer(ContainerData),
     ShareProfileData {
         profile: ProfileId,
         previous_key: String,
@@ -4037,13 +4051,31 @@ impl Intent {
                         }))
                 });
                 let current_engine = current_engine.map(|(_, id)| id);
+                let containers = state
+                    .profiles
+                    .get(profile)
+                    .map(|owner| {
+                        owner
+                            .containers
+                            .iter()
+                            .map(|container| {
+                                coordinator.container_data(&state, profile, &container.id)
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
                 Intent::DeleteProfile {
+                    containers,
                     profile: profile.clone(),
                     webkit_store: state.engine_profile(profile),
                     folder,
                     engine_profile: (!shared).then_some(current_engine).flatten(),
                     shared_engine: shared.then_some(current_engine).flatten(),
                 }
+            }
+            Action::DeleteContainer { profile, container } => {
+                let state = coordinator.store.snapshot();
+                Intent::DeleteContainer(coordinator.container_data(&state, profile, container))
             }
             Action::ShareProfileData { profile, .. } => {
                 let state = coordinator.store.snapshot();
