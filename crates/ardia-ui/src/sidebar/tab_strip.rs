@@ -24,7 +24,7 @@ use crate::primitives::glass_states::{
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::theme_bridge::hsla;
 use crate::sidebar::strip_layout::*;
-use crate::sidebar::tab_row::{drag_payload, plain_modifiers, row_id};
+use crate::sidebar::tab_row::{drag_payload, row_id};
 use crate::window::chrome::{Chrome, TabDrag, TabDragGhost, tab_title};
 use crate::window::layout::Rect;
 
