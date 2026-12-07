@@ -919,6 +919,15 @@ mod tests {
             settings.to_value()["showUntitledBookmarkUrls"],
             json!(false)
         );
+        settings
+            .set("showUntitledBookmarkUrls", &json!(true))
+            .expect("set");
+        assert!(settings.show_untitled_bookmark_urls);
+        let loaded = Settings::from_value(Some(&settings.to_value()));
+        assert!(loaded.show_untitled_bookmark_urls);
+        settings
+            .set("showUntitledBookmarkUrls", &json!(false))
+            .expect("set");
         let loaded = Settings::from_value(Some(&settings.to_value()));
         assert!(!loaded.show_untitled_bookmark_urls);
         let info = Settings::info("showUntitledBookmarkUrls").expect("info");
