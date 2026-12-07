@@ -143,6 +143,14 @@ ARDIACORE_EXPORT
 - (void)clearBrowsingData:(NSArray<NSString*>*)types
                     since:(nullable NSDate*)since
                completion:(nullable void (^)(void))completion;
+- (void)clearContainer:(NSString*)container
+                 types:(NSArray<NSString*>*)types
+               sinceMs:(double)sinceMs
+               untilMs:(double)untilMs
+                origin:(nullable NSString*)origin
+            completion:(void (^)(BOOL))completion;
+- (void)deleteContainer:(NSString*)container
+             completion:(void (^)(BOOL))completion;
 @end
 
 @interface ArdiaCoreProfile (Icons)
@@ -223,9 +231,17 @@ ARDIACORE_EXPORT
 - (nullable ArdiaCoreTab*)restoreTab:(nullable NSString*)state
                           profile:(ArdiaCoreProfile*)profile
                        foreground:(BOOL)foreground;
+- (nullable ArdiaCoreTab*)restoreTab:(nullable NSString*)state
+                          profile:(ArdiaCoreProfile*)profile
+                       foreground:(BOOL)foreground
+                       container:(NSString*)container;
 - (nullable ArdiaCoreTab*)duplicateTab:(ArdiaCoreTab*)source
                             profile:(ArdiaCoreProfile*)profile
                          foreground:(BOOL)foreground;
+- (nullable ArdiaCoreTab*)duplicateTab:(ArdiaCoreTab*)source
+                               profile:(ArdiaCoreProfile*)profile
+                            foreground:(BOOL)foreground
+                            container:(NSString*)container;
 - (void)placeTab:(ArdiaCoreTab*)tab index:(int)index pinned:(BOOL)pinned;
 @property(nonatomic) BOOL internal;
 @property(nonatomic) BOOL automation;
