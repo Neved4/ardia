@@ -191,7 +191,11 @@ pub(crate) fn pick_on_click(
             && compact_active
             && plain_modifiers(&click.down.modifiers)
         {
-            emit.send(Msg::PressCompactAddress(id.clone()), window, cx);
+            if click.down.click_count >= 3 {
+                emit.send(Msg::Rename(Some(RenameTarget::Tab(id.clone()))), window, cx);
+            } else {
+                emit.send(Msg::PressCompactAddress(id.clone()), window, cx);
+            }
             return;
         }
         if let gpui::ClickEvent::Mouse(click) = event
@@ -235,7 +239,11 @@ fn pick(
         }
         if compact_active && plain_modifiers(&event.modifiers) {
             if !defer_pick {
-                emit.send(Msg::PressCompactAddress(id.clone()), window, cx);
+                if event.click_count >= 3 {
+                    emit.send(Msg::Rename(Some(RenameTarget::Tab(id.clone()))), window, cx);
+                } else {
+                    emit.send(Msg::PressCompactAddress(id.clone()), window, cx);
+                }
             }
             return;
         }
