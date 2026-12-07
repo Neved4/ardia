@@ -237,6 +237,7 @@ pub(crate) fn pick_on_click(
         {
             if click.down.click_count >= 3 {
                 emit.send(Msg::CloseOverlays, window, cx);
+                emit.send(Msg::PressCompactAddress(id.clone()), window, cx);
                 emit.send(Msg::Rename(Some(RenameTarget::Tab(id.clone()))), window, cx);
             } else {
                 emit.send(Msg::PressCompactAddress(id.clone()), window, cx);
@@ -290,6 +291,7 @@ fn pick(
             if !defer_pick {
                 if event.click_count >= 3 {
                     emit.send(Msg::CloseOverlays, window, cx);
+                    emit.send(Msg::PressCompactAddress(id.clone()), window, cx);
                     emit.send(Msg::Rename(Some(RenameTarget::Tab(id.clone()))), window, cx);
                 } else {
                     emit.send(Msg::PressCompactAddress(id.clone()), window, cx);
