@@ -1132,7 +1132,7 @@ pub fn command_panel(c: &Chrome, panel: &CommandPanel) -> AnyElement {
     };
     let keys = c.emit.clone();
     let tab_emit = c.emit.clone();
-    let compact_rename_tab = compact_row_editing(c)
+    let compact_rename_tab = (compact_row_editing(c) && panel.new_tab.is_none())
         .then(|| c.active.map(|tab| tab.id.clone()))
         .flatten();
     let rename_emit = c.emit.clone();
