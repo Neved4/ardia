@@ -239,6 +239,34 @@ fn cutting_moves_the_original_ids_into_another_profile_once() {
 }
 
 #[test]
+fn cutting_a_folder_carries_its_custom_look_to_the_target_profile() {
+    let mut w = World::new();
+    let home = w.default_profile();
+    let work = work_profile(&mut w);
+    seed(&mut w);
+    let folder = BookmarkId::new(FOLDER);
+    let look = FolderLook::new(Some("symbol:star.fill".into()), Some(GroupColor::Blue)).unwrap();
+    w.act(Action::RememberFolderLooks {
+        looks: vec![(folder.clone(), look.clone())],
+    });
+    w.act(Action::CutBookmarks {
+        profile: home.clone(),
+        ids: vec![folder.clone()],
+    });
+    w.act(Action::PasteBookmarks {
+        profile: work.clone(),
+        parent: None,
+        index: None,
+    });
+
+    let target_engine = w.state.engine_profile(&work);
+    let source_engine = w.state.engine_profile(&home);
+    assert_eq!(w.state.folder_look(&folder), Some(look));
+    assert!(w.state.orphaned_folder_looks(target_engine).is_empty());
+    assert!(w.state.orphaned_folder_looks(source_engine).is_empty());
+}
+
+#[test]
 fn a_second_cut_replaces_the_first_and_the_first_stays_put() {
     let mut w = World::new();
     let home = w.default_profile();
