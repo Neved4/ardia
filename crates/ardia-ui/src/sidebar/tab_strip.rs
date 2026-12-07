@@ -1567,6 +1567,7 @@ fn split_chip(c: &Chrome, tabs: &[TabId], width: f32) -> AnyElement {
                     div()
                         .flex_1()
                         .min_w_0()
+                        .h(px(18.))
                         .ml(px(CHIP_LABEL_GAP))
                         .relative()
                         .when(compact_active, |this| {
