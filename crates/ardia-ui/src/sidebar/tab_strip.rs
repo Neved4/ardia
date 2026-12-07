@@ -1796,11 +1796,24 @@ fn split_chip(c: &Chrome, tabs: &[TabId], width: f32) -> AnyElement {
                             let id = id.clone();
                             move || format!("strip-split-title:{id}")
                         })
+<<<<<<< HEAD
                         .when_some(compact_text, |this, text| {
                             this.child(fade_label(text, color, type_size::small()))
                         })
                         .when(!compact_active, |this| {
                             this.child(fade_label(tab_title(tab), color, type_size::small()))
+=======
+                        .when(c.renaming_tab(id), |this| {
+                            this.child(c.rename_input.clone())
+                        })
+                        .when(!c.renaming_tab(id), |this| {
+                            this.when_some(compact_text, |this, text| {
+                                this.child(fade_label(text, color, 12.))
+                            })
+                            .when(!compact_active, |this| {
+                                this.child(fade_label(tab_title(tab), color, 12.))
+                            })
+>>>>>>> d69c81e87 (fix(tabs): render split chip rename input)
                         }),
                 );
             Some(slots::split_part(
