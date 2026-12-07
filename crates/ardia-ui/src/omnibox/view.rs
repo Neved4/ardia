@@ -1133,6 +1133,10 @@ pub fn command_panel(c: &Chrome, panel: &CommandPanel) -> AnyElement {
     };
     let keys = c.emit.clone();
     let tab_emit = c.emit.clone();
+    let compact_rename_tab = compact_row_editing(c)
+        .then(|| c.active.map(|tab| tab.id.clone()))
+        .flatten();
+    let rename_emit = c.emit.clone();
     let leave_emit = c.emit.clone();
     let next_emit = c.emit.clone();
     let previous_emit = c.emit.clone();
@@ -1149,6 +1153,8 @@ pub fn command_panel(c: &Chrome, panel: &CommandPanel) -> AnyElement {
         None => (frame.left, frame.top, frame.width),
     };
     let clip = pose.as_ref().and_then(|pose| pose.clip);
+    let compact_rename_field_top = px(top);
+    let compact_rename_field_bottom = px(top + dropdown_field_row(c));
     crate::content::web_slot::page_hole_shell(surface(c, variant).id("command-panel"), radius)
         .debug_selector(|| "command-panel".into())
         .opacity_group()
@@ -1163,7 +1169,20 @@ pub fn command_panel(c: &Chrome, panel: &CommandPanel) -> AnyElement {
         .when_some(clip, |this, clip| this.h(px(clip.h)).overflow_hidden())
         .when(live, |this| {
             this.occlude()
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+                    cx.stop_propagation();
+                    if event.click_count >= 3
+                        && event.position.y >= compact_rename_field_top
+                        && event.position.y < compact_rename_field_bottom
+                        && let Some(tab) = &compact_rename_tab
+                    {
+                        rename_emit.send(
+                            Msg::Rename(Some(crate::msg::RenameTarget::Tab(tab.clone()))),
+                            window,
+                            cx,
+                        );
+                    }
+                })
                 .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
                 .capture_action(move |_: &AcceptCompletion, window, cx| {
                     cx.stop_propagation();
