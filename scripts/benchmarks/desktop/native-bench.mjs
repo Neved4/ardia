@@ -460,6 +460,16 @@ class Cdp {
     for (const s of this.sockets.values()) s.close();
     this.sockets.clear();
   }
+  async detachPages() {
+    const sockets = [...this.sockets.values()];
+    this.sockets.clear();
+    await Promise.all(sockets.map((socket) => new Promise((resolve, reject) => {
+      if (socket.readyState === WebSocket.CLOSED) return resolve();
+      const timer = setTimeout(() => reject(new Error("timed out detaching a DevTools page socket")), 3000);
+      socket.addEventListener("close", () => { clearTimeout(timer); resolve(); }, { once: true });
+      socket.close();
+    })));
+  }
 }
 
 function prepareBenchApp(app, out, bundle) {
@@ -896,6 +906,7 @@ async function sleepWakeRun(side, i) {
     const sleepers = tabs.filter((tab) => tab.id !== active.id);
     const before = footprint(usage(app.pid));
     r.before = before;
+    await app.cdp.detachPages();
     r.sleep = await app.ctl.must("apply", { ops: sleepers.map((tab) => ({ op: "tab.sleep", tabs: [tab.id] })) });
     const afterSleep = await gpuiOps.focusedWindow(app.ctl);
     const workspace = await app.ctl.must("workspace", { window: afterSleep.id });
