@@ -718,6 +718,8 @@ pub struct BookmarkPlace {
     pub index: usize,
 }
 
+type CopiedBookmarkIds = (Vec<BookmarkId>, Vec<(BookmarkId, BookmarkId)>);
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RemovedBookmarks {
     pub nodes: Vec<BookmarkNode>,
@@ -851,7 +853,7 @@ impl BookmarkTree {
         parent: &BookmarkId,
         index: Option<usize>,
         removed: &RemovedBookmarks,
-    ) -> Result<(Vec<BookmarkId>, Vec<(BookmarkId, BookmarkId)>), BookmarkError> {
+    ) -> Result<CopiedBookmarkIds, BookmarkError> {
         self.require_folder(parent)?;
         let by_id: std::collections::HashMap<&BookmarkId, &BookmarkNode> =
             removed.nodes.iter().map(|n| (n.id(), n)).collect();
