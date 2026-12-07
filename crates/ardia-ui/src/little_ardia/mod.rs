@@ -341,6 +341,7 @@ impl LittleArdiaWindowView {
                 new_tab: None,
                 placement: CommandBarPlacementState::Field,
                 style,
+                selection_left_extension: px(0.),
             },
             window,
             cx,

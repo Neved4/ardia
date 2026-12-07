@@ -2290,6 +2290,16 @@ impl BrowserWindowView {
             crate::omnibox::motion::forget_window(self.window_id.as_str());
         }
         let style = crate::omnibox::view::field_style(&self.look, variant);
+        let selection_left_extension = if self
+            .ui
+            .compact_address
+            .as_ref()
+            .is_some_and(|address| address.phase == Phase::Edit)
+        {
+            px(crate::omnibox::view::COMPACT_SELECTION_LEFT_EXTENSION)
+        } else {
+            px(0.)
+        };
         let state = Arc::clone(&self.state);
         self.panel.incognito = state
             .window(self.window_id.as_str())
@@ -2302,6 +2312,7 @@ impl BrowserWindowView {
                 new_tab: target,
                 placement,
                 style,
+                selection_left_extension,
             },
             window,
             cx,
