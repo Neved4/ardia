@@ -879,11 +879,13 @@ async function sleepWakeRun(side, i) {
   const r = { tabs: 20 };
   try {
     await app.launch();
-    await app.pageState("id=seed", 30_000, (s) => s.fcp);
+    const seedPaint = await app.pageState("id=seed", 30_000, (s) => s.fcp);
+    if (!seedPaint?.fcp) throw new Error("the seed fixture did not reach first contentful paint");
     const seed = await gpuiOps.focusedWindow(app.ctl);
     for (let k = 1; k < 20; k++) {
       await ops.newTab(app, `${base()}/static?id=sleep${k}`);
-      await app.pageState(`id=sleep${k}`, 30_000, (s) => s.fcp);
+      const painted = await app.pageState(`id=sleep${k}`, 30_000, (s) => s.fcp);
+      if (!painted?.fcp) throw new Error(`fixture ${k + 1} did not reach first contentful paint`);
     }
     const window = await gpuiOps.focusedWindow(app.ctl);
     const tabs = window.tabs;
