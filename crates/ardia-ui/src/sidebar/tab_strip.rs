@@ -1492,13 +1492,7 @@ fn split_chip(c: &Chrome, tabs: &[TabId], width: f32) -> AnyElement {
             let compact_active = is_focused && c.state.compact_address_in(c.window.id.as_str());
             let compact_phase = compact_address::phase_of(c.ui.compact_address.as_ref(), id);
             let compact_text = compact_active
-                .then(|| {
-                    compact_address::shown_text(
-                        compact_phase,
-                        &tab.url,
-                        SharedString::from(tab_title(tab)),
-                    )
-                })
+                .then(|| compact_address::shown_text(compact_phase, &tab.url, tab_title(tab)))
                 .flatten();
             let compact_full = compact_phase == Some(Phase::Full);
             let marks = crate::sidebar::row_look::shown_marks(
