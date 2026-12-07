@@ -239,7 +239,7 @@ pub fn dropdown_anchor(c: &Chrome) -> Option<UrlAnchor> {
         return Some(crate::little_ardia::field_anchor(c));
     }
     if c.state.compact_address_in(c.window.id.as_str()) {
-        return compact_row_anchor(c);
+        return compact_row_anchor(c).or_else(|| sidebar_field_anchor(c));
     }
     sidebar_field_anchor(c)
 }
@@ -258,6 +258,15 @@ fn compact_row_anchor(c: &Chrome) -> Option<UrlAnchor> {
         return None;
     }
     let bounds = crate::sidebar::compact_address::row_bounds(c.window.id.as_str())?;
+    let center_x = crate::scale::points(bounds.origin.x + bounds.size.width / 2.0);
+    let center_y = crate::scale::points(bounds.origin.y + bounds.size.height / 2.0);
+    let row_is_visible = [c.layout.strip, c.layout.sidebar, c.layout.peek]
+        .into_iter()
+        .flatten()
+        .any(|visible| visible.contains(center_x, center_y));
+    if !row_is_visible {
+        return None;
+    }
     Some(UrlAnchor {
         left: crate::scale::points(bounds.origin.x),
         top: crate::scale::points(bounds.origin.y),
