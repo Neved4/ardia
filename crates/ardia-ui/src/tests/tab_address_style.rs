@@ -49,7 +49,7 @@ fn a_page_press_returns_the_full_compact_row_to_host(cx: &mut TestAppContext) {
     let tab = browser.new_tab(cx, "https://www.example.com/docs/page");
     browser.redraw(cx);
     browser.click(cx, tab_row_selector(&tab));
-    assert_eq!(phase(&browser, cx), Some(Phase::Full));
+    assert_eq!(phase(&browser, cx), Some(Phase::InlineEdit));
 
     page_press(&browser, cx);
     assert_eq!(phase(&browser, cx), None);
@@ -65,11 +65,11 @@ fn compact_active_row_shows_the_url_then_renames_on_the_next_click(cx: &mut Test
     assert_eq!(phase(&browser, cx), None);
 
     browser.click(cx, tab_row_selector(&tab));
-    assert_eq!(phase(&browser, cx), Some(Phase::Full));
+    assert_eq!(phase(&browser, cx), Some(Phase::InlineEdit));
     assert!(!panel_open(&browser, cx));
 
     browser.click(cx, tab_row_selector(&tab));
-    assert_eq!(phase(&browser, cx), Some(Phase::Full));
+    assert_eq!(phase(&browser, cx), None);
     assert!(rename_open(&browser, cx));
     assert!(!panel_open(&browser, cx));
 
@@ -84,7 +84,7 @@ fn a_press_outside_the_full_compact_row_returns_it_to_host(cx: &mut TestAppConte
     let tab = browser.new_tab(cx, "https://www.example.com/docs/page");
     browser.redraw(cx);
     browser.click(cx, tab_row_selector(&tab));
-    assert_eq!(phase(&browser, cx), Some(Phase::Full));
+    assert_eq!(phase(&browser, cx), Some(Phase::InlineEdit));
 
     browser.click(cx, "toolbar-back");
     assert_eq!(phase(&browser, cx), None);
@@ -121,11 +121,11 @@ fn compact_top_strip_chip_shows_the_url_then_renames_on_the_next_click(cx: &mut 
     assert_eq!(phase(&browser, cx), None);
 
     browser.click(cx, strip_tab_selector(&tab));
-    assert_eq!(phase(&browser, cx), Some(Phase::Full));
+    assert_eq!(phase(&browser, cx), Some(Phase::InlineEdit));
     assert!(!panel_open(&browser, cx));
 
     browser.click(cx, strip_tab_selector(&tab));
-    assert_eq!(phase(&browser, cx), Some(Phase::Full));
+    assert_eq!(phase(&browser, cx), None);
     assert!(rename_open(&browser, cx));
     assert!(!panel_open(&browser, cx));
 
@@ -140,7 +140,7 @@ fn a_press_outside_the_full_compact_chip_returns_it_to_host(cx: &mut TestAppCont
     let tab = browser.new_tab(cx, "https://www.example.com/docs/page");
     browser.redraw(cx);
     browser.click(cx, strip_tab_selector(&tab));
-    assert_eq!(phase(&browser, cx), Some(Phase::Full));
+    assert_eq!(phase(&browser, cx), Some(Phase::InlineEdit));
 
     browser.click(cx, "toolbar-back");
     assert_eq!(phase(&browser, cx), None);
@@ -155,7 +155,7 @@ fn picking_another_tab_returns_the_compact_row_to_host(cx: &mut TestAppContext) 
     browser.redraw(cx);
     browser.click(cx, tab_row_selector(&first));
     browser.click(cx, tab_row_selector(&first));
-    assert_eq!(phase(&browser, cx), Some(Phase::Full));
+    assert_eq!(phase(&browser, cx), Some(Phase::InlineEdit));
 
     browser.click(cx, tab_row_selector(&second));
     assert_eq!(browser.active(), second);
