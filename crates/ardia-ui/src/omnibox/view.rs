@@ -17,8 +17,7 @@ use gpui::{
 use crate::look::Look;
 use crate::msg::Msg;
 use crate::omnibox::frame::{
-    Frame, UrlAnchor, Variant, centred_frame, compact_edit_frame, dropdown_frame, field_frame,
-    field_frame_for,
+    Frame, UrlAnchor, Variant, centred_frame, compact_edit_frame, dropdown_frame, field_frame_for,
 };
 use crate::omnibox::labels::{destination_label, removable_url, row_hint, suggestion_labels};
 use crate::omnibox::pulse::{

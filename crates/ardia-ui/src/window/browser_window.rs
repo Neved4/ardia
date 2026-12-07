@@ -6128,17 +6128,9 @@ impl BrowserWindowView {
             .track_focus(&self.focus)
             .on_any_mouse_down(cx.listener(Self::keep_focus_on_chrome_press))
             .capture_any_mouse_down(cx.listener(
-                |view, event: &gpui::MouseDownEvent, window, cx| {
+                |view, event: &gpui::MouseDownEvent, _, cx| {
                     view.pointer_exited = false;
                     view.leave_compact_full_on_press(event.position, cx);
-                    let key = view.window_id.as_str();
-                    if crate::sidebar::tab_switcher::is_open(key)
-                        && !crate::sidebar::tab_switcher::panel_showing(key)
-                    {
-                        crate::sidebar::tab_switcher::cancel(key);
-                        ardia_telemetry::counts::count("tab_switcher_dismissed_by_click");
-                        window.refresh();
-                    }
                 },
             ))
             .children(self.backdrop.fallback(window))
