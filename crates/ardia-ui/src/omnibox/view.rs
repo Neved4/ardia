@@ -1195,6 +1195,7 @@ pub fn command_panel(c: &Chrome, panel: &CommandPanel) -> AnyElement {
                         && let Some(tab) = &compact_rename_tab
                     {
                         rename_emit.send(Msg::CloseOverlays, window, cx);
+                        rename_emit.send(Msg::PressCompactAddress(tab.clone()), window, cx);
                         rename_emit.send(
                             Msg::Rename(Some(crate::msg::RenameTarget::Tab(tab.clone()))),
                             window,

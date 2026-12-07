@@ -524,6 +524,8 @@ fn press_handlers_in(
         crate::sidebar::strip_hover::chip_pressed(&press_window, &press_tab, window, cx);
         if compact_active && crate::sidebar::tab_row::plain_modifiers(event.modifiers) {
             if event.click_count >= 3 {
+                pick.send(Msg::CloseOverlays, window, cx);
+                pick.send(Msg::PressCompactAddress(id.clone()), window, cx);
                 pick.send(Msg::Rename(Some(RenameTarget::Tab(id.clone()))), window, cx);
             } else {
                 pick.send(Msg::PressCompactAddress(id.clone()), window, cx);
