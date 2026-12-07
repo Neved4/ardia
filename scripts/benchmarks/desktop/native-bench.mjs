@@ -898,14 +898,16 @@ async function sleepWakeRun(side, i) {
     const workspace = await app.ctl.must("workspace", { window: afterSleep.id });
     const stateTabs = workspace.windows.flatMap((item) => item.spaces.flatMap((space) => space.tabs));
     const asleep = stateTabs.filter((tab) => tab.asleep);
-    if (asleep.length !== 19) throw new Error(`expected 19 tabs in Ardia's sleeping state, found ${asleep.length}`);
+    const sleepingIds = new Set(asleep.map((tab) => tab.id));
+    if (asleep.length !== 19 || !sleepers.every((tab) => sleepingIds.has(tab.id))) throw new Error(`expected the 19 background fixture tabs to be asleep, found ${asleep.length} sleeping tabs`);
     r.asleep = asleep.length;
     r.after = footprint(usage(app.pid));
     const wake = asleep[0];
     const start = Date.now();
     await app.ctl.must("activate_tab", { tab: wake.id });
     const paint = await app.pageState(wake.url.split("id=")[1], 30_000, (s) => s.fcp);
-    r.wakeToFcp = paint?.fcp ? paint.fcp - start : null;
+    if (!paint?.fcp || paint.fcp < start) throw new Error("the selected sleeping tab did not reach a new first contentful paint");
+    r.wakeToFcp = paint.fcp - start;
   } finally {
     await app.done();
   }
@@ -925,8 +927,11 @@ async function syntheticRun(side, i) {
     for (let k = 0; k < 5; k++) {
       const dom = await app.cdp.send(target, "Runtime.evaluate", { expression: `(() => { const t = performance.now(); const d = document.implementation.createHTMLDocument('dom'); const f = d.createDocumentFragment(); for (let i = 0; i < 10000; i++) { const e = d.createElement('div'); e.textContent = String(i); f.append(e); } d.body.append(f); return performance.now() - t; })()`, returnByValue: true });
       const javascript = await app.cdp.send(target, "Runtime.evaluate", { expression: `(() => { const t = performance.now(); let n = 0; for (let i = 0; i < 10000000; i++) n = (n + i) | 0; globalThis.__acSynthetic = n; return performance.now() - t; })()`, returnByValue: true });
-      r.dom.push(dom?.result?.value ?? null);
-      r.javascript.push(javascript?.result?.value ?? null);
+      const domMs = dom?.result?.value;
+      const javascriptMs = javascript?.result?.value;
+      if (!Number.isFinite(domMs) || !Number.isFinite(javascriptMs)) throw new Error("a synthetic engine check returned no duration");
+      r.dom.push(domMs);
+      r.javascript.push(javascriptMs);
     }
   } finally {
     await app.done();
