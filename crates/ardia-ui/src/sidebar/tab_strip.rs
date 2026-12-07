@@ -598,6 +598,9 @@ fn press_handlers_in(
     let press_switches = !c.is_active(&tab.id);
     let top_app = dock.is_some() && ardia_state::pin_share::is_top_app(tab);
     let compact_active = c.is_active(&tab.id) && c.state.compact_address_in(c.window.id.as_str());
+    let compact_editing = compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id)
+        == Some(Phase::InlineEdit);
+    let renaming = c.renaming_tab(&tab.id);
     let pick_window = c.window.id.clone();
     let card_other_profile = tab.profile_id != c.window.profile_id;
     let close_key = chip_hover_key(c.window.id.as_str());
@@ -672,10 +675,29 @@ fn press_handlers_in(
             return;
         }
         let clicks = crate::click_chain::down(&tab_press_target(&press_tab), event, window);
-        if compact_active && crate::sidebar::tab_row::plain_modifiers(event.modifiers) {
-            if clicks >= 3 {
-                pick.send(Msg::CloseOverlays, window, cx);
-                pick.send(Msg::PressCompactAddress(id.clone()), window, cx);
+        if compact_active
+            && !renaming
+            && event.modifiers.shift
+            && !event.modifiers.platform
+            && !event.modifiers.control
+            && !event.modifiers.alt
+        {
+            pick.send(
+                Msg::OpenCommandPanel {
+                    new_tab: false,
+                    text: None,
+                },
+                window,
+                cx,
+            );
+            return;
+        }
+        if compact_active && renaming && crate::sidebar::tab_row::plain_modifiers(event.modifiers) {
+            return;
+        }
+        if compact_active && !renaming && crate::sidebar::tab_row::plain_modifiers(event.modifiers)
+        {
+            if compact_editing {
                 pick.send(Msg::Rename(Some(RenameTarget::Tab(id.clone()))), window, cx);
             } else {
                 pick.send(Msg::PressCompactAddress(id.clone()), window, cx);
@@ -1078,12 +1100,11 @@ fn strip_split_preview(
         .gap(px(4.))
         .child(render_favicon(&c.favicon(tab), 14.0, c.p))
         .when(!compact, |d| {
-            d.child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(fade_label(tab_title(tab), c.p.text_tab, 11.0)),
-            )
+            d.child(div().relative().flex_1().min_w_0().child(fade_label(
+                tab_title(tab),
+                c.p.text_tab,
+                11.0,
+            )))
         });
     let dragged = crate::sidebar::strip_drag::local_dragged(&c.window.id)
         .and_then(|id| c.state.tab(id.as_str()).cloned());
@@ -1424,6 +1445,9 @@ fn native_tab_chip(c: &Chrome, tab: &Tab, width: f32, tuck: Option<TabId>) -> An
         container.filter(|_| active && !floating() && c.state.split_of(tab.id.as_str()).is_none());
     let lift = chip_favicon_lift(c, &favicon, active, band, surface_wash);
     let compact_row = active && c.state.compact_address_in(c.window.id.as_str());
+    let compact_url_editing = compact_row
+        && compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id)
+            == Some(Phase::InlineEdit);
     let row = item_row(
         c,
         SharedString::from(format!("strip-row:{}", tab.id)),
@@ -1448,17 +1472,19 @@ fn native_tab_chip(c: &Chrome, tab: &Tab, width: f32, tuck: Option<TabId>) -> An
                 move || format!("strip-icon:{id}")
             })
             .flex_none()
+            .size(px(FAVICON))
             .relative()
             .when(marks.icon_dimmed(), |this| {
                 this.opacity(marks.icon_opacity(&lift))
             })
-            .children(row_look::favicon_chip(&lift, FAVICON))
-            .child(crate::media::tab_badges::with_badges(
-                c,
-                tab,
-                FAVICON,
-                render_favicon(&favicon, FAVICON, c.p),
-            ))
+            .when(!compact_url_editing, |this| {
+                this.children(row_look::favicon_chip(&lift, FAVICON)).child(crate::media::tab_badges::with_badges(
+                    c,
+                    tab,
+                    FAVICON,
+                    render_favicon(&favicon, FAVICON, c.p),
+                ))
+            })
             .when(
                 compact && speaker_frame.visible() && c.host.tab_capture(&tab.id).is_none(),
                 |this| {
@@ -1533,7 +1559,18 @@ fn native_tab_chip(c: &Chrome, tab: &Tab, width: f32, tuck: Option<TabId>) -> An
                 .child(c.rename_input.clone()),
         )
     })
-    .when(!compact && !renaming, |this| {
+    .when(compact_url_editing && !renaming, |this| {
+        this.child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .ml(px(CHIP_LABEL_GAP))
+                .rounded(px(crate::sidebar::row_look::chrome_radius()))
+                .bg(p.text.opacity(0.18))
+                .child(c.panel_input.clone()),
+        )
+    })
+    .when(!compact && !renaming && !compact_url_editing, |this| {
         let full =
             compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id) == Some(Phase::Full);
         this.child(
@@ -1736,12 +1773,14 @@ fn split_chip(c: &Chrome, tabs: &[TabId], width: f32) -> AnyElement {
                     let lift = chip_favicon_lift(c, &favicon, active, band, None);
                     div()
                         .flex_none()
+                        .size(px(FAVICON))
                         .relative()
                         .when(marks.icon_dimmed(), |this| {
                             this.opacity(marks.icon_opacity(&lift))
                         })
-                        .children(row_look::favicon_chip(&lift, FAVICON))
-                        .child(render_favicon(&favicon, FAVICON, c.p))
+                        .when(compact_phase != Some(Phase::InlineEdit), |this| {
+                            this.children(row_look::favicon_chip(&lift, FAVICON)).child(render_favicon(&favicon, FAVICON, c.p))
+                        })
                 })
                 .child(
                     div()
@@ -1764,13 +1803,24 @@ fn split_chip(c: &Chrome, tabs: &[TabId], width: f32) -> AnyElement {
                         .when(c.renaming_tab(id), |this| {
                             this.child(c.rename_input.clone())
                         })
+                        .when(
+                            compact_active
+                                && compact_phase == Some(Phase::InlineEdit)
+                                && !c.renaming_tab(id),
+                            |this| {
+                                this.rounded(px(crate::sidebar::row_look::chrome_radius()))
+                                    .bg(p.text.opacity(0.18))
+                                    .child(c.panel_input.clone())
+                            },
+                        )
                         .when(!c.renaming_tab(id), |this| {
-                            this.when_some(compact_text, |this, text| {
-                                this.child(fade_label(text, color, 12.))
-                            })
-                            .when(!compact_active, |this| {
-                                this.child(fade_label(tab_title(tab), color, 12.))
-                            })
+                            this.when(compact_phase != Some(Phase::InlineEdit), |this| this)
+                                .when_some(compact_text, |this, text| {
+                                    this.child(fade_label(text, color, 12.))
+                                })
+                                .when(!compact_active, |this| {
+                                    this.child(fade_label(tab_title(tab), color, 12.))
+                                })
                         }),
                 );
             Some(slots::split_part(

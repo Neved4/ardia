@@ -356,6 +356,7 @@ pub enum SubmitKind {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum InputEvent {
     Changed { deleting: bool },
+    MouseDown { shift: bool },
     Submit(SubmitKind),
     Cancel,
     Up,
@@ -471,6 +472,7 @@ pub struct TextInput {
     spelling: Spelling,
     words: Option<std::sync::Arc<dyn editing::TextFieldServices>>,
     refused_long: bool,
+    report_mouse_down: bool,
 }
 
 #[derive(Default)]
@@ -991,11 +993,18 @@ impl TextInput {
             spelling: Spelling::default(),
             words,
             refused_long: false,
+            report_mouse_down: false,
         }
     }
 
     pub fn set_verbatim_placeholder(&mut self, raw: bool) {
         self.options.verbatim_placeholder = raw;
+    }
+
+    pub fn set_report_mouse_down(&mut self, report: bool, cx: &mut Context<Self>) {
+        self.report_mouse_down = report;
+        cx.notify();
+    }
     }
 
     pub fn substitutions(&self) -> Substitutions {
@@ -2493,6 +2502,12 @@ impl TextInput {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.report_mouse_down {
+            cx.emit(InputEvent::MouseDown {
+                shift: event.modifiers.shift,
+            });
+            cx.stop_propagation();
+        }
         window.focus(&self.focus, cx);
         let index = self.index_for_position(event.position);
         self.pointer.drag = PointerDrag::Idle;
