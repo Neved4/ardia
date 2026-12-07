@@ -16,8 +16,7 @@ use super::super::manifest::{MANIFEST_FILE, valid_id};
 use super::super::pillars::Pillars;
 use super::super::ui::{DockMount, ShortcutBind, SlotMount, UiOp, ViewMount};
 use super::{
-    MAX_INSTALL_BYTES, MAX_INSTALL_FILES, Manager, Running, SHUTDOWN_BUDGET, STALE_REVIEW,
-    STOP_TIMEOUT, WorkGuard,
+    Manager, PushedPalette, Running, SHUTDOWN_BUDGET, STALE_REVIEW, STOP_TIMEOUT, WorkGuard,
 };
 
 impl Manager {
@@ -60,7 +59,7 @@ impl Manager {
                     && !manager.closing()
                 {
                     telemetry.run(|| {
-                        manager.discover();
+                        manager.rediscover();
                         manager.env.changed();
                         let current = manager.folder_watch.lock().clone();
                         if let Some(watcher) = current {
@@ -85,6 +84,32 @@ impl Manager {
         }
     }
 
+    pub fn rediscover(self: &Arc<Self>) {
+        let _serial = self.lifecycle.lock();
+        let broken: Vec<String> = self
+            .plugins
+            .lock()
+            .iter()
+            .filter(|(_, entry)| entry.found.manifest.is_err() && entry.running.is_none())
+            .map(|(id, _)| id.clone())
+            .collect();
+        self.discover_locked();
+        for id in broken {
+            let fixed = self
+                .effective(&id)
+                .is_some_and(|effective| effective.enabled);
+            if fixed
+                && !self.is_running(&id)
+                && !self.refuses_in_safe_mode()
+                && !self.closing()
+                && let Err(problem) = self.enable_locked(&id)
+            {
+                log::warn!(target: "ardia_app::plugins::v3", "{id} didn't start after its plugin.json was fixed: {problem}");
+            }
+        }
+        self.refresh_hot();
+    }
+
     pub fn install_from(self: &Arc<Self>, source: &Path) -> Result<String, String> {
         let text = discovery::read_manifest_text(source)
             .ok_or_else(|| format!("{} has no readable {MANIFEST_FILE}", source.display()))?;
@@ -95,8 +120,7 @@ impl Manager {
         self.stop_locked(&manifest.id, false);
         let staged = target.with_extension("installing");
         let _ = std::fs::remove_dir_all(&staged);
-        let mut budget = (MAX_INSTALL_BYTES, MAX_INSTALL_FILES);
-        copy_tree(source, &staged, &mut budget).inspect_err(|_| {
+        super::super::staging::copy_tree(source, &staged).inspect_err(|_| {
             let _ = std::fs::remove_dir_all(&staged);
         })?;
         let _ = std::fs::remove_dir_all(&target);
@@ -126,6 +150,11 @@ impl Manager {
 
     pub fn shutdown(&self) -> usize {
         self.stopped.store(true, Ordering::Release);
+        self.stop_hot_reload();
+        super::super::crash_guard::mark_healthy(
+            &super::super::crash_guard::path(&self.config.data_dir),
+            ardia_shell::diagnostics::now_ms(),
+        );
         let deadline = Instant::now() + SHUTDOWN_BUDGET;
         let watcher = self.folder_watch.lock().take();
         let (stopped, waiting) = std::sync::mpsc::channel();
@@ -200,17 +229,21 @@ impl Manager {
     }
 
     pub fn set_theme(&self, palette: ThemePalette, dark: bool) -> bool {
+        let mut pushed = self.palette.write();
         self.pillar_shared.themes.set_dark(dark);
-        let revision = self.theme.read().revision + 1;
-        let info = theme_info(&palette, dark, revision);
-        {
+        let info = {
             let mut theme = self.theme.write();
+            let info = theme_info(&palette, dark, theme.revision + 1);
             if theme.dark == info.dark && theme.tokens == info.tokens {
                 return false;
             }
             *theme = info.clone();
-        }
-        *self.palette.write() = Some(palette.clone());
+            info
+        };
+        *pushed = PushedPalette {
+            palette: Some(palette.clone()),
+            revision: info.revision,
+        };
         let running: Vec<(Arc<PluginCtx>, ShellRuntime)> = self
             .plugins
             .lock()
@@ -396,6 +429,23 @@ impl Manager {
             .and_then(|running| running.pillars.clone())
     }
 
+    pub(super) fn discovered(&self) -> Vec<super::super::discovery::Found> {
+        let mut found = super::super::discovery::discover(&self.roots());
+        let known = self
+            .plugins
+            .lock()
+            .iter()
+            .map(|(id, entry)| (id.clone(), entry.found.dir.clone(), entry.found.source))
+            .collect();
+        super::super::discovery::keep_broken(&mut found, known);
+        found
+    }
+
+    pub fn active_tab_url(&self) -> Option<String> {
+        let state = self.env.state()?;
+        super::super::host::browser::active_tab(&state, false).map(|tab| tab.url)
+    }
+
     pub fn settle_extensions(&self, within: Duration) -> bool {
         self.pillar_shared.lane.settle(within)
     }
@@ -440,34 +490,4 @@ fn keep_off_switch(card: &mut AccessDisclosure) {
     card.toggles
         .retain(|state| state.toggle != AccessToggle::Enabled);
     card.toggles.insert(0, on);
-}
-
-fn copy_tree(from: &Path, to: &Path, budget: &mut (u64, usize)) -> Result<(), String> {
-    std::fs::create_dir_all(to).map_err(|error| error.to_string())?;
-    for entry in std::fs::read_dir(from).map_err(|error| error.to_string())? {
-        let entry = entry.map_err(|error| error.to_string())?;
-        let kind = entry.file_type().map_err(|error| error.to_string())?;
-        let name = entry.file_name();
-        if name.to_string_lossy().starts_with('.') {
-            continue;
-        }
-        if budget.1 == 0 {
-            return Err(format!("a plugin holds at most {MAX_INSTALL_FILES} files"));
-        }
-        budget.1 -= 1;
-        if kind.is_dir() {
-            copy_tree(&entry.path(), &to.join(&name), budget)?;
-        } else if kind.is_file() {
-            let size = entry.metadata().map_err(|error| error.to_string())?.len();
-            if size > budget.0 {
-                return Err(format!(
-                    "a plugin holds at most {} MB",
-                    MAX_INSTALL_BYTES / 1024 / 1024
-                ));
-            }
-            budget.0 -= size;
-            std::fs::copy(entry.path(), to.join(&name)).map_err(|error| error.to_string())?;
-        }
-    }
-    Ok(())
 }

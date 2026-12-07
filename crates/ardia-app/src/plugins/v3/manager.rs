@@ -24,11 +24,15 @@ pub const SHUTDOWN_BUDGET: Duration = Duration::from_secs(4);
 pub const CLOSING: &str = "Ardia is closing";
 pub const STALE_REVIEW: &str =
     "It changed while you were reviewing it. Review the updated card first, then turn it on.";
-pub const MAX_INSTALL_BYTES: u64 = 64 * 1024 * 1024;
-pub const MAX_INSTALL_FILES: usize = 4096;
 
 #[path = "manager_ops.rs"]
 mod ops;
+#[path = "manager_park.rs"]
+mod park;
+#[path = "manager_safe.rs"]
+mod safe;
+
+pub use safe::Inspected;
 
 pub use ops::theme_info;
 
@@ -54,12 +58,18 @@ struct Entry {
     announced: bool,
 }
 
+#[derive(Clone, Default)]
+struct PushedPalette {
+    palette: Option<ThemePalette>,
+    revision: u64,
+}
+
 pub struct Manager {
     config: ManagerConfig,
     env: Arc<dyn V3Env>,
     ui: Arc<dyn UiSink>,
     theme: Arc<RwLock<ThemeInfo>>,
-    palette: RwLock<Option<ThemePalette>>,
+    palette: RwLock<PushedPalette>,
     book: Mutex<GrantBook>,
     plugins: Mutex<BTreeMap<String, Entry>>,
     lifecycle: Mutex<()>,
@@ -68,6 +78,10 @@ pub struct Manager {
     folder_watch: Mutex<Option<Arc<crate::folder_watch::FolderWatcher>>>,
     cdp_routes: Arc<host::cdp::Routes>,
     pillar_shared: Arc<pillars::Shared>,
+    safe_mode: Mutex<Option<super::safe_mode::SafeModeReason>>,
+    safe_mode_wish: Mutex<Option<super::safe_mode::SafeModeWish>>,
+    reload_times: Mutex<BTreeMap<String, f64>>,
+    hot: Mutex<Option<Arc<super::hot_reload::HotReloader>>>,
 }
 
 struct WorkGuard(Arc<Manager>);
@@ -99,7 +113,7 @@ impl Manager {
             env,
             ui,
             theme: Arc::new(RwLock::new(theme_info(&ThemePalette::default(), true, 0))),
-            palette: RwLock::new(None),
+            palette: RwLock::new(PushedPalette::default()),
             book: Mutex::new(book),
             plugins: Mutex::new(BTreeMap::new()),
             lifecycle: Mutex::new(()),
@@ -108,12 +122,35 @@ impl Manager {
             folder_watch: Mutex::new(None),
             cdp_routes: Arc::default(),
             pillar_shared,
+            safe_mode: Mutex::new(None),
+            safe_mode_wish: Mutex::new(None),
+            reload_times: Mutex::new(BTreeMap::new()),
+            hot: Mutex::new(None),
         })
     }
 
     #[cfg(test)]
     pub fn settled(&self) -> bool {
         self.pending_work.load(Ordering::Acquire) == 0
+    }
+
+    #[cfg(test)]
+    pub fn theme_snapshot(&self) -> (ThemeInfo, Option<ThemePalette>, u64) {
+        let pushed = self.palette.read();
+        (
+            self.theme.read().clone(),
+            pushed.palette.clone(),
+            pushed.revision,
+        )
+    }
+
+    #[cfg(test)]
+    pub fn runtime_palette(&self, id: &str) -> Option<Arc<ardia_shell::ThemePalette>> {
+        self.plugins
+            .lock()
+            .get(id)
+            .and_then(|entry| entry.running.as_ref())
+            .map(|running| running.runtime.palette())
     }
 
     pub fn roots(&self) -> [(PathBuf, Source); 2] {
@@ -123,6 +160,7 @@ impl Manager {
     pub fn start(self: &Arc<Self>) {
         let started = Instant::now();
         self.discover();
+        self.recover_parked();
         telemetry::took(Timing::Discovery, started.elapsed());
         let keep: BTreeSet<String> = self
             .ids()
@@ -133,16 +171,19 @@ impl Manager {
             })
             .collect();
         self.pillar_shared.reconcile_orphans(keep);
+        self.pillar_shared.set_safe(self.refuses_in_safe_mode());
         for id in self.ids() {
-            if self
-                .effective(&id)
-                .is_some_and(|effective| effective.enabled)
+            if !self.refuses_in_safe_mode()
+                && self
+                    .effective(&id)
+                    .is_some_and(|effective| effective.enabled)
                 && let Err(problem) = self.enable(&id)
             {
                 log::warn!(target: "ardia_app::plugins::v3", "{id} didn't start: {problem}");
             }
         }
         self.watch_folders();
+        self.start_hot_reload();
         self.env.changed();
     }
 
@@ -156,10 +197,11 @@ impl Manager {
     }
 
     fn discover_locked(&self) {
-        let found = discovery::discover(&self.roots());
+        let found = self.discovered();
         let listed: BTreeSet<String> = found.iter().map(|found| found.id.clone()).collect();
         let mut fresh = Vec::new();
         let mut stale = Vec::new();
+        let mut dropped = Vec::new();
         {
             let book = self.book.lock();
             let mut plugins = self.plugins.lock();
@@ -169,7 +211,13 @@ impl Manager {
                     .filter(|(id, entry)| entry.running.is_some() && !listed.contains(*id))
                     .map(|(id, _)| id.clone()),
             );
-            plugins.retain(|id, entry| entry.running.is_some() || listed.contains(id));
+            plugins.retain(|id, entry| {
+                let kept = entry.running.is_some() || listed.contains(id);
+                if !kept {
+                    dropped.push(id.clone());
+                }
+                kept
+            });
             for found in found {
                 let problems = found.manifest.as_ref().err().cloned().unwrap_or_default();
                 if !problems.is_empty() {
@@ -211,10 +259,11 @@ impl Manager {
                 }
             }
         }
+        for id in &dropped {
+            self.retire_leftovers(id);
+        }
         for id in &stale {
-            if self.disable_locked(id) {
-                log::warn!(target: "ardia_app::plugins::v3", "{id} stopped: its plugin.json changed, so it needs a fresh review");
-            }
+            self.stop_stale(id);
         }
         if !stale.is_empty() {
             self.plugins
@@ -272,8 +321,19 @@ impl Manager {
     }
 
     fn enable_locked(self: &Arc<Self>, id: &str) -> Result<(), String> {
+        let started = self.start_locked(id);
+        if started.is_err() && !self.closing() {
+            self.refresh_hot();
+        }
+        started
+    }
+
+    fn start_locked(self: &Arc<Self>, id: &str) -> Result<(), String> {
         if self.closing() {
             return Err(CLOSING.into());
+        }
+        if self.refuses_in_safe_mode() {
+            return Err(super::safe_mode::SAFE_MODE_ON.into());
         }
         if self.is_running(id) {
             return Ok(());
@@ -348,7 +408,8 @@ impl Manager {
             .widgets(Arc::new(widgets))
             .carry(crate::counted::stamp, crate::counted::deliver_stamped);
         config.thread_name = format!("ardia-plugin-{id}");
-        if let Some(palette) = self.palette.read().clone() {
+        let started_palette = self.palette.read().clone();
+        if let Some(palette) = started_palette.palette.clone() {
             config = config.palette(palette);
         }
         for module in &modules {
@@ -382,6 +443,7 @@ impl Manager {
             return Err(problem);
         }
         self.mount_contributions(&ctx, &runtime);
+        let current_palette = self.palette.read();
         let mut plugins = self.plugins.lock();
         let refused = if self.closing() {
             Some(CLOSING.to_owned())
@@ -392,6 +454,7 @@ impl Manager {
         };
         if let Some(problem) = refused {
             drop(plugins);
+            drop(current_palette);
             ctx.teardown.close();
             self.ui.send(UiOp::Release { owner: ctx.owner() });
             ctx.detach();
@@ -402,6 +465,7 @@ impl Manager {
             });
             return Err(problem);
         }
+        let joined = (Arc::clone(&ctx), runtime.clone());
         if let Some(entry) = plugins.get_mut(id) {
             entry.problems.clear();
             entry.running = Some(Running {
@@ -413,9 +477,20 @@ impl Manager {
             });
         }
         drop(plugins);
+        if current_palette.revision != started_palette.revision
+            && let Some(palette) = current_palette.palette.clone()
+        {
+            let (ctx, runtime) = joined;
+            runtime.set_palette(palette);
+            let info = self.theme.read().to_json();
+            ctx.emit(host::theme::MODULE, host::theme::CHANGED, &info);
+        }
+        drop(current_palette);
+        self.env.theme_stale();
         if let Some(pillars) = &pillars {
             pillars.start();
         }
+        self.refresh_hot();
         telemetry::note(Event::Enabled);
         telemetry::took(Timing::Enable, started.elapsed());
         Ok(())
@@ -424,29 +499,6 @@ impl Manager {
     pub fn disable(&self, id: &str) -> bool {
         let _serial = self.lifecycle.lock();
         self.disable_locked(id)
-    }
-
-    fn disable_locked(&self, id: &str) -> bool {
-        let stopped = self.stop_locked(id, true);
-        if !stopped {
-            self.retire_leftovers(id);
-        }
-        stopped
-    }
-
-    fn retire_leftovers(&self, id: &str) {
-        if self.pillar_shared.holds(id) {
-            self.pillar_shared
-                .retire_plugin(id, pillars::latest_generation());
-        }
-    }
-
-    fn start_or_retire(self: &Arc<Self>, id: &str) -> Result<(), String> {
-        let started = self.enable_locked(id);
-        if started.is_err() || !self.is_running(id) {
-            self.retire_leftovers(id);
-        }
-        started
     }
 
     fn stop_locked(&self, id: &str, retire: bool) -> bool {
@@ -474,6 +526,7 @@ impl Manager {
         if !runtime.shutdown(STOP_TIMEOUT) {
             telemetry::failed(Failure::Teardown);
         }
+        self.refresh_hot();
         telemetry::note(Event::Disabled);
         telemetry::took(Timing::Teardown, started.elapsed());
         true
@@ -481,6 +534,9 @@ impl Manager {
 
     pub fn reload(self: &Arc<Self>, id: &str) -> Result<(), String> {
         let _serial = self.lifecycle.lock();
+        if self.refuses_in_safe_mode() {
+            return Err(super::safe_mode::SAFE_MODE_ON.into());
+        }
         self.stop_locked(id, false);
         self.discover_locked();
         telemetry::note(Event::Reloaded);
@@ -520,33 +576,6 @@ impl Manager {
             telemetry::note(Event::GrantChanged);
         }
         changed
-    }
-
-    pub fn reconcile(self: &Arc<Self>, id: &str) -> Result<(), String> {
-        let _serial = self.lifecycle.lock();
-        self.reconcile_locked(id)
-    }
-
-    fn reconcile_locked(self: &Arc<Self>, id: &str) -> Result<(), String> {
-        let wanted = self
-            .manifest(id)
-            .and_then(|manifest| Some((self.effective(id)?, manifest)))
-            .filter(|(effective, _)| effective.enabled);
-        match (wanted, self.running(id)) {
-            (Some((effective, manifest)), Some(ctx)) => {
-                if ctx.effective == effective && ctx.manifest == manifest {
-                    return Ok(());
-                }
-                self.stop_locked(id, false);
-                self.start_or_retire(id)
-            }
-            (Some(_), None) => self.enable_locked(id),
-            (None, Some(_)) => {
-                self.disable_locked(id);
-                Ok(())
-            }
-            (None, None) => Ok(()),
-        }
     }
 
     fn closing(&self) -> bool {

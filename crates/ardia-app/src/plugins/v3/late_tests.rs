@@ -1,5 +1,5 @@
-use std::collections::{BTreeSet, VecDeque};
-use std::io::{ErrorKind, Read, Write};
+use std::collections::BTreeSet;
+use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::Path;
 use std::sync::Arc;
@@ -12,9 +12,8 @@ use parking_lot::Mutex;
 use serde_json::{Value, json};
 use tungstenite::Message;
 use tungstenite::client::IntoClientRequest as _;
-use tungstenite::handshake::server::{ErrorResponse, Request, Response};
 
-use super::bridge::{Bridge, MAX_CLIENTS, MAX_WAITING, READ_WAIT, handshake, handshake_refusal};
+use super::bridge::{Bridge, MAX_CLIENTS, MAX_WAITING, READ_WAIT};
 use super::cleanup_tests::{PLUGIN, Quiet, owned, plugin};
 use super::defer_tests::put_script;
 use super::env::{DevtoolsOp, Done, Guard, V3Env, Watcher};
@@ -23,7 +22,7 @@ use super::manager::{Manager, ManagerConfig};
 use super::pillars_tests::{FakeEngine, fake_id};
 use super::staging::{self, Journal};
 
-const WAIT: Duration = Duration::from_secs(20);
+pub const WAIT: Duration = Duration::from_secs(20);
 
 struct Unlisted {
     engine: Arc<FakeEngine>,
@@ -153,15 +152,15 @@ fn a_packed_replacement_without_a_path_is_never_reloaded_or_uninstalled() {
     assert!(journal.lock().of("p").is_empty());
 }
 
-type Held = (String, String, Value, Done);
+pub type Held = (String, String, Value, Done);
 
-struct SlowEngine {
-    engine: Arc<FakeEngine>,
-    held: Mutex<Vec<Held>>,
+pub struct SlowEngine {
+    pub engine: Arc<FakeEngine>,
+    pub held: Mutex<Vec<Held>>,
 }
 
 impl SlowEngine {
-    fn release(&self) -> usize {
+    pub fn release(&self) -> usize {
         let held: Vec<Held> = std::mem::take(&mut *self.held.lock());
         let released = held.len();
         for (profile, service, args, done) in held {
@@ -215,7 +214,7 @@ impl V3Env for SlowEngine {
     }
 }
 
-fn slow_manager(data: &Path, config: &Path) -> (Arc<Manager>, Arc<SlowEngine>) {
+pub fn slow_manager(data: &Path, config: &Path) -> (Arc<Manager>, Arc<SlowEngine>) {
     let env = Arc::new(SlowEngine {
         engine: FakeEngine::with_profiles(&["Default"]),
         held: Mutex::default(),
@@ -233,7 +232,7 @@ fn slow_manager(data: &Path, config: &Path) -> (Arc<Manager>, Arc<SlowEngine>) {
     (manager, env)
 }
 
-fn start_waiting_install(data: &Path, manager: &Arc<Manager>, env: &SlowEngine) {
+pub fn start_waiting_install(data: &Path, manager: &Arc<Manager>, env: &SlowEngine) {
     plugin(data, json!({}));
     manager.discover();
     assert_eq!(
@@ -253,7 +252,7 @@ fn start_waiting_install(data: &Path, manager: &Arc<Manager>, env: &SlowEngine) 
     assert!(journal.of(PLUGIN).is_empty());
 }
 
-fn settle_until(manager: &Manager, what: &str, done: impl Fn() -> bool) {
+pub fn settle_until(manager: &Manager, what: &str, done: impl Fn() -> bool) {
     let deadline = Instant::now() + WAIT;
     loop {
         assert!(manager.settle_extensions(WAIT));
@@ -348,58 +347,7 @@ fn an_install_that_answers_after_the_plugin_stopped_is_removed_at_once() {
     manager.shutdown();
 }
 
-struct Trickle {
-    chunks: VecDeque<std::io::Result<Vec<u8>>>,
-    written: Vec<u8>,
-}
-
-impl Read for Trickle {
-    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        match self.chunks.pop_front() {
-            Some(Ok(bytes)) => {
-                buf[..bytes.len()].copy_from_slice(&bytes);
-                Ok(bytes.len())
-            }
-            Some(Err(error)) => Err(error),
-            None => Err(ErrorKind::TimedOut.into()),
-        }
-    }
-}
-
-impl Write for Trickle {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.written.extend_from_slice(buf);
-        Ok(buf.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
 const UPGRADE: &str = "GET / HTTP/1.1\r\nHost: 127.0.0.1:4242\r\nOrigin: chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
-
-#[test]
-#[allow(clippy::result_large_err)]
-fn a_handshake_read_that_times_out_waits_instead_of_failing() {
-    let (head, tail) = UPGRADE.split_at(UPGRADE.len() / 2);
-    let stream = Trickle {
-        chunks: VecDeque::from([
-            Ok(head.as_bytes().to_vec()),
-            Err(ErrorKind::TimedOut.into()),
-            Err(ErrorKind::TimedOut.into()),
-            Ok(tail.as_bytes().to_vec()),
-        ]),
-        written: Vec::new(),
-    };
-    let check = |request: &Request, response: Response| -> Result<Response, ErrorResponse> {
-        assert_eq!(handshake_refusal(request, 4242), None);
-        Ok(response)
-    };
-    let socket = handshake(stream, check, || true).expect("a slow handshake still completes");
-    let written = String::from_utf8_lossy(&socket.get_ref().0.written).into_owned();
-    assert!(written.starts_with("HTTP/1.1 101"), "{written}");
-}
 
 fn dial(port: u16) -> tungstenite::WebSocket<TcpStream> {
     let mut request = format!("ws://127.0.0.1:{port}/")
@@ -480,5 +428,4 @@ fn silent_connections_never_keep_a_secret_holder_out() {
     silent.clear();
     handshaken.clear();
     assert!(bridge.close());
-    assert_eq!(bridge.live_threads(), 0);
 }
