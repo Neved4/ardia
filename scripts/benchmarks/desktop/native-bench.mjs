@@ -904,9 +904,9 @@ async function sleepWakeRun(side, i) {
     if (!active) throw new Error("the seed fixture has no active tab");
     await app.ctl.must("activate_tab", { tab: active.id });
     const sleepers = tabs.filter((tab) => tab.id !== active.id);
+    await app.cdp.detachPages();
     const before = footprint(usage(app.pid));
     r.before = before;
-    await app.cdp.detachPages();
     r.sleep = await app.ctl.must("apply", { ops: sleepers.map((tab) => ({ op: "tab.sleep", tabs: [tab.id] })) });
     const afterSleep = await gpuiOps.focusedWindow(app.ctl);
     const workspace = await app.ctl.must("workspace", { window: afterSleep.id });
