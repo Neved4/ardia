@@ -289,6 +289,9 @@ pub fn url_host(url: &str) -> String {
         .split(['/', '?', '#'])
         .next()
         .unwrap_or_default()
+        .rsplit('@')
+        .next()
+        .unwrap_or_default()
         .to_owned()
 }
 
