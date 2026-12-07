@@ -452,7 +452,7 @@ settings! {
     compact_cli_pill: "compactCliPill" => bool = false, any, true;
     show_bookmarks: "showBookmarks" => bool = true, any, true;
     bookmarks_bar: "bookmarksBar" => BookmarksBar = BookmarksBar::Never, any, true;
-    show_untitled_bookmark_urls: "showUntitledBookmarkUrls" => bool = true, any, true;
+    show_untitled_bookmark_urls: "showUntitledBookmarkUrls" => bool = false, any, true;
     bookmarks_import_dismissed: "bookmarksImportDismissed" => bool = false, any, false;
     appearance: "appearance" => Appearance = Appearance::Auto, any, true;
     page_scroll_bars: "pageScrollBars" => PageScrollBars = PageScrollBars::System, any, true;
@@ -908,8 +908,8 @@ mod tests {
     }
 
     #[test]
-    fn unnamed_bookmark_urls_are_on_by_default_and_round_trip() {
-        assert!(Settings::default().show_untitled_bookmark_urls);
+    fn unnamed_bookmark_urls_are_off_by_default_and_round_trip() {
+        assert!(!Settings::default().show_untitled_bookmark_urls);
         let mut settings = Settings::default();
         settings
             .set("showUntitledBookmarkUrls", &json!(false))
