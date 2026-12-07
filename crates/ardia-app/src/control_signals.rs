@@ -235,6 +235,13 @@ mod platform {
     }
 
     fn app_active() -> bool {
+        #[link(name = "AppKit", kind = "framework")]
+        unsafe extern "C" {
+            static NSApp: *mut AnyObject;
+        }
+        if unsafe { NSApp }.is_null() {
+            return false;
+        }
         unsafe {
             let app: Option<Retained<AnyObject>> =
                 msg_send![class!(NSApplication), sharedApplication];
