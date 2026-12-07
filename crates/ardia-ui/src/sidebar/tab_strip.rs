@@ -24,7 +24,7 @@ use gpui::{
     prelude::*,
 };
 
-use crate::msg::{MenuTarget, Msg};
+use crate::msg::{MenuTarget, Msg, RenameTarget};
 use crate::primitives::controls::{IconButton, tooltip};
 use crate::primitives::fade_label::fade_label;
 use crate::primitives::favicon::{Favicon, render_favicon};
