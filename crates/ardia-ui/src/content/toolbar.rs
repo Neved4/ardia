@@ -1786,7 +1786,8 @@ fn stock_pane_bar(
         pane.upper,
         pane.in_split.then_some(badges),
     );
-    let field_hidden = c.state.compact_address_in(c.window.id.as_str());
+    let field_hidden = c.state.compact_address_in(c.window.id.as_str())
+        && pane.tab.is_none_or(|tab| tab.pin.is_none());
     let incognito_badge = shows_incognito_badge(c, pane.owns_incognito);
     let mut plan = plan(
         row,
