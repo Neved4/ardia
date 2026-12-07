@@ -115,7 +115,7 @@ pub fn font_panel() -> f32 {
 }
 pub const HERO_FIELD_LIFT: f32 = -1.0;
 pub const FIELD_LIFT: f32 = -0.5;
-pub const COMPACT_SELECTION_LEFT_EXTENSION: f32 = 3.0;
+pub const COMPACT_SELECTION_LEFT_EXTENSION: f32 = 6.0;
 pub fn font_title() -> f32 {
     crate::primitives::tokens::type_size::title()
 }
