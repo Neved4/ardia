@@ -5981,12 +5981,10 @@ impl BrowserWindowView {
             )
             .track_focus(&self.focus)
             .on_any_mouse_down(cx.listener(Self::keep_focus_on_chrome_press))
-            .capture_any_mouse_down(cx.listener(
-                |view, event: &gpui::MouseDownEvent, _, cx| {
-                    view.pointer_exited = false;
-                    view.leave_compact_full_on_press(event.position, cx);
-                },
-            ))
+            .capture_any_mouse_down(cx.listener(|view, event: &gpui::MouseDownEvent, _, cx| {
+                view.pointer_exited = false;
+                view.leave_compact_full_on_press(event.position, cx);
+            }))
             .children(self.backdrop.fallback(window))
             .child(pointer_tracker(cx))
             .child(crate::sidebar::tab_switcher::press_catcher(
