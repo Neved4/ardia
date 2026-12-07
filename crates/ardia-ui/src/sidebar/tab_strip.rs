@@ -524,8 +524,6 @@ fn press_handlers_in(
         crate::sidebar::strip_hover::chip_pressed(&press_window, &press_tab, window, cx);
         if compact_active && crate::sidebar::tab_row::plain_modifiers(event.modifiers) {
             if event.click_count >= 3 {
-                // Keep the compact address row in Full while opening tab rename.
-                // Closing overlays here resets the row and replaces its URL display.
                 pick.send(Msg::Rename(Some(RenameTarget::Tab(id.clone()))), window, cx);
             } else {
                 pick.send(Msg::PressCompactAddress(id.clone()), window, cx);
@@ -1507,7 +1505,13 @@ fn split_chip(c: &Chrome, tabs: &[TabId], width: f32) -> AnyElement {
             let compact_active = is_focused && c.state.compact_address_in(c.window.id.as_str());
             let compact_phase = compact_address::phase_of(c.ui.compact_address.as_ref(), id);
             let compact_text = compact_active
-                .then(|| compact_address::shown_text(compact_phase, &tab.url, SharedString::from(tab_title(tab))))
+                .then(|| {
+                    compact_address::shown_text(
+                        compact_phase,
+                        &tab.url,
+                        SharedString::from(tab_title(tab)),
+                    )
+                })
                 .flatten();
             let compact_full = compact_phase == Some(Phase::Full);
             let marks = crate::sidebar::row_look::shown_marks(
@@ -1580,7 +1584,9 @@ fn split_chip(c: &Chrome, tabs: &[TabId], width: f32) -> AnyElement {
                             let id = id.clone();
                             move || format!("strip-split-title:{id}")
                         })
-                        .when_some(compact_text, |this, text| this.child(fade_label(text, color, 12.)))
+                        .when_some(compact_text, |this, text| {
+                            this.child(fade_label(text, color, 12.))
+                        })
                         .when(!compact_active, |this| {
                             this.child(fade_label(tab_title(tab), color, 12.))
                         }),

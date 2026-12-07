@@ -2290,14 +2290,32 @@ mod tests {
         assert!((alone.field_right - 6.2).abs() < 1e-4);
         let round = trailing_layout(&toolbar::REGULAR, 0, 16.0);
         assert!((round.field_right - 8.0).abs() < 1e-4);
-        let plan = plan(&toolbar::REGULAR, 1300.0, 10.0, true, false, 0, false, false);
+        let plan = plan(
+            &toolbar::REGULAR,
+            1300.0,
+            10.0,
+            true,
+            false,
+            0,
+            false,
+            false,
+        );
         assert_eq!(plan.field_left, 145.0);
         assert!((plan.field_left + plan.field_width - (1300.0 - 6.2)).abs() < 1e-3);
     }
 
     #[test]
     fn a_hidden_field_gives_its_floor_back_to_the_trailing_items() {
-        let shown = plan(&toolbar::REGULAR, 400.0, 10.0, true, false, 20, false, false);
+        let shown = plan(
+            &toolbar::REGULAR,
+            400.0,
+            10.0,
+            true,
+            false,
+            20,
+            false,
+            false,
+        );
         let hidden = plan(&toolbar::REGULAR, 400.0, 10.0, true, false, 20, true, false);
         assert!(hidden.items.actions > shown.items.actions);
         assert!(hidden.field_width >= 0.0);
@@ -2335,7 +2353,16 @@ mod tests {
         assert_eq!(trailing_items(false, 0, 0).count(), 0);
         assert_eq!(items_fitting(&toolbar::REGULAR, 88.0), 3);
         assert_eq!(items_fitting(&toolbar::REGULAR, 27.0), 0);
-        let narrow = plan(&toolbar::REGULAR, 400.0, 10.0, true, false, 20, false, false);
+        let narrow = plan(
+            &toolbar::REGULAR,
+            400.0,
+            10.0,
+            true,
+            false,
+            20,
+            false,
+            false,
+        );
         assert!(narrow.field_width >= FIELD_MIN_WIDTH - 1e-3);
         assert!(narrow.items.overflow);
     }
