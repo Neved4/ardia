@@ -22,6 +22,8 @@ pub struct ChromeUi {
     pub menu: Option<(MenuTarget, Point<Pixels>)>,
     pub rename: Option<RenameTarget>,
     pub compact_address: Option<crate::sidebar::compact_address::CompactAddress>,
+    pub top_app_expansion: Option<(TabId, bool, u64)>,
+    pub top_app_expansion_epoch: u64,
     pub url_hover: bool,
     pub zoom_bubble: bool,
     pub overlay_closed_epoch: u64,
