@@ -3,7 +3,7 @@ use ardia_state::{Action, TabId};
 use gpui::TestAppContext;
 
 use super::support::{Browser, tab_row_selector};
-use crate::sidebar::compact_address::Phase;
+use crate::sidebar::compact_address::{self, Phase};
 
 fn open_with_style(cx: &mut TestAppContext, style: &str) -> Browser {
     let browser = Browser::open(cx);
@@ -25,6 +25,31 @@ fn phase(browser: &Browser, cx: &mut TestAppContext) -> Option<Phase> {
 
 fn panel_open(browser: &Browser, cx: &mut TestAppContext) -> bool {
     browser.view(cx, |view| view.panel.is_open())
+}
+
+fn page_press(browser: &Browser, cx: &mut TestAppContext) {
+    compact_address::note_page_press(browser.window.as_str());
+    browser
+        .handle
+        .update(cx, |view, window, cx| {
+            view.sync_store(window, cx);
+            window.refresh();
+        })
+        .expect("the window is open");
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn a_page_press_returns_the_full_compact_row_to_host(cx: &mut TestAppContext) {
+    let browser = open_with_style(cx, "compact");
+    let tab = browser.new_tab(cx, "https://www.example.com/docs/page");
+    browser.redraw(cx);
+    browser.click(cx, tab_row_selector(&tab));
+    assert_eq!(phase(&browser, cx), Some(Phase::Full));
+
+    page_press(&browser, cx);
+    assert_eq!(phase(&browser, cx), None);
+    assert!(!panel_open(&browser, cx));
 }
 
 #[gpui::test]
