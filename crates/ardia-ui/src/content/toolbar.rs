@@ -926,6 +926,14 @@ fn address(
     blank: bool,
 ) -> (AnyElement, PaneOverflow) {
     let c = bar.c;
+    let compact_top_app_expanded = c.state.compact_address_in(c.window.id.as_str())
+        && c.ui
+            .top_app_expansion
+            .as_ref()
+            .is_some_and(|(expanded, open, _)| *open && expanded == &tab.id);
+    if compact_top_app_expanded {
+        return div().into_any_element();
+    }
     let ink = &bar.ink;
     let row = bar.row;
     let site_open = popover_is(c, &Popover::SiteControls);
@@ -1791,7 +1799,9 @@ fn stock_pane_bar(
         pane.in_split.then_some(badges),
     );
     let field_hidden = c.state.compact_address_in(c.window.id.as_str())
-        && pane.tab.is_none_or(|tab| tab.pin.is_none());
+        && pane
+            .tab
+            .is_none_or(|tab| tab.pin.is_none() || ardia_state::pin_share::is_top_app(tab));
     let incognito_badge = shows_incognito_badge(c, pane.owns_incognito);
     let field_floor = if field_hidden {
         if incognito_badge {

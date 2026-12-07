@@ -619,6 +619,7 @@ fn press_handlers_in(
     let press_switches = !c.is_active(&tab.id);
     let top_app = dock.is_some() && ardia_state::pin_share::is_top_app(tab);
     let compact_active = c.is_active(&tab.id) && c.state.compact_address_in(c.window.id.as_str());
+    let compact_top_app = dock.is_some() && ardia_state::pin_share::is_top_app(tab);
     let compact_editing = compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id)
         == Some(Phase::InlineEdit);
     let renaming = c.renaming_tab(&tab.id);
@@ -702,6 +703,20 @@ fn press_handlers_in(
             && !event.modifiers.platform
             && !event.modifiers.control
             && !event.modifiers.alt
+        {
+            pick.send(
+                Msg::OpenCommandPanel {
+                    new_tab: false,
+                    text: None,
+                },
+                window,
+                cx,
+            );
+            return;
+        }
+        if compact_active
+            && compact_top_app
+            && crate::sidebar::tab_row::plain_modifiers(event.modifiers)
         {
             pick.send(
                 Msg::OpenCommandPanel {
@@ -1112,17 +1127,10 @@ fn strip_split_preview(
         .gap(px(space::XS))
         .child(render_favicon(&c.favicon(tab), 14.0, c.p))
         .when(!compact, |d| {
-<<<<<<< HEAD
-            d.child(div().flex_1().min_w_0().child(fade_label(
-                tab_title(tab),
-                c.p.text_tab,
-                type_size::caption(),
-=======
             d.child(div().relative().flex_1().min_w_0().child(fade_label(
                 tab_title(tab),
                 c.p.text_tab,
-                11.0,
->>>>>>> 87f530c6c (fix(tabs): correct compact address click flow)
+                type_size::caption(),
             )))
         });
     let dragged = crate::sidebar::strip_drag::local_dragged(&c.window.id)

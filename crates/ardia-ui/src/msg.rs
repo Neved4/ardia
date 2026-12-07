@@ -219,6 +219,8 @@ pub enum Msg {
     NativePopoverClosed(u64),
     Rename(Option<RenameTarget>),
     PressCompactAddress(TabId),
+    TopAppExpansion(Option<TabId>, bool),
+    TopAppExpansionHover(TabId, u64, bool),
     TileLetters(Option<TabId>),
     HoverTab(Option<TabId>),
     EdgeHover(bool),
