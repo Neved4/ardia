@@ -1169,7 +1169,7 @@
   "schema": {
    "type": "boolean"
   },
-  "default": true,
+  "default": false,
   "writable": true,
   "synced": true
  },
