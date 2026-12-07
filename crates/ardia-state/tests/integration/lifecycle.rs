@@ -1559,4 +1559,21 @@ fn folding_the_parent_carries_over_rows_kept_in_a_folded_descendant() {
     e.collapse(&outer);
     assert_eq!(e.select(e.index_of(&a) + 2), b);
     e.check();
+
+fn tidy_tabs_is_refused_while_its_setting_is_off() {
+    let mut e = Env::new();
+    for i in 0..30 {
+        e.tab(&format!("site{i}.com"));
+    }
+    let before = e.s().session_json();
+    let win = e.win.clone();
+    assert!(
+        e.w.try_act(Action::TidyTabs {
+            window: win,
+            profile: None,
+        })
+        .is_err()
+    );
+    assert_eq!(e.s().session_json(), before);
+
 }
