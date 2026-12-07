@@ -175,6 +175,7 @@ impl BrowserWindowView {
             return;
         }
         let outcome = match event {
+            InputEvent::MouseDown { .. } => Outcome::Stay,
             InputEvent::Changed { deleting } => {
                 self.panel.extensions =
                     crate::omnibox::extension_candidates(&self.host.extensions(&self.window_id));

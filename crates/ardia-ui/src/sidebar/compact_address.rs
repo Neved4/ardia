@@ -9,6 +9,7 @@ use gpui::{AnyElement, Bounds, IntoElement, Pixels, SharedString, Styled, canvas
 pub enum Phase {
     Full,
     Edit,
+    InlineEdit,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -36,15 +37,10 @@ pub fn after_page_press(current: Option<CompactAddress>) -> Option<CompactAddres
     current.filter(|state| state.phase == Phase::Edit)
 }
 
-pub fn after_press(current: Option<&CompactAddress>, tab: &TabId) -> Option<CompactAddress> {
-    let phase = if current.is_some_and(|state| &state.tab == tab) {
-        Phase::Edit
-    } else {
-        Phase::Full
-    };
+pub fn after_press(_current: Option<&CompactAddress>, tab: &TabId) -> Option<CompactAddress> {
     Some(CompactAddress {
         tab: tab.clone(),
-        phase,
+        phase: Phase::InlineEdit,
     })
 }
 
@@ -64,8 +60,8 @@ pub fn phase_of(current: Option<&CompactAddress>, tab: &TabId) -> Option<Phase> 
 
 pub fn shown_text(phase: Option<Phase>, url: &str, title: SharedString) -> Option<SharedString> {
     match phase {
-        Some(Phase::Edit) => None,
-        Some(Phase::Full) => Some(SharedString::from(url.to_owned())),
+        Some(Phase::Edit | Phase::Full) => Some(SharedString::from(url.to_owned())),
+        Some(Phase::InlineEdit) => None,
         None => match url_host(url) {
             host if host.is_empty() => Some(title),
             host => Some(SharedString::from(host)),
@@ -102,24 +98,20 @@ mod tests {
     }
 
     #[test]
-    fn plain_presses_on_the_active_row_go_host_then_full_then_edit() {
-        let first = after_press(None, &tab("a")).expect("first press shows the full address");
-        assert_eq!(first.phase, Phase::Full);
-        let second = after_press(Some(&first), &tab("a")).expect("second press edits");
-        assert_eq!(second.phase, Phase::Edit);
-        let third = after_press(Some(&second), &tab("a")).expect("edit stays editing");
-        assert_eq!(third.phase, Phase::Edit);
+    fn a_press_shows_the_full_url_without_opening_the_command_panel() {
+        let full = after_press(None, &tab("a")).expect("press shows the full address");
+        assert_eq!(full.phase, Phase::InlineEdit);
     }
 
     #[test]
-    fn a_press_on_another_row_starts_again_at_full() {
+    fn a_press_on_another_row_enters_editing_for_that_tab() {
         let edit = CompactAddress {
             tab: tab("a"),
             phase: Phase::Edit,
         };
         let other = after_press(Some(&edit), &tab("b")).expect("other row starts at full");
         assert_eq!(other.tab, tab("b"));
-        assert_eq!(other.phase, Phase::Full);
+        assert_eq!(other.phase, Phase::InlineEdit);
     }
 
     #[test]
@@ -154,7 +146,7 @@ mod tests {
         );
         assert_eq!(
             shown_text(Some(Phase::Edit), url, SharedString::from("Title")),
-            None
+            Some(SharedString::from(url))
         );
     }
 
@@ -162,9 +154,9 @@ mod tests {
     fn phase_is_only_reported_for_the_tab_it_belongs_to() {
         let edit = CompactAddress {
             tab: tab("a"),
-            phase: Phase::Edit,
+            phase: Phase::Full,
         };
-        assert_eq!(phase_of(Some(&edit), &tab("a")), Some(Phase::Edit));
+        assert_eq!(phase_of(Some(&edit), &tab("a")), Some(Phase::Full));
         assert_eq!(phase_of(Some(&edit), &tab("b")), None);
         assert_eq!(phase_of(None, &tab("a")), None);
     }

@@ -262,7 +262,7 @@ impl QuickPickView {
                 return self.settle(outcome, cx);
             }
             InputEvent::Cancel => return self.cancel(cx),
-            InputEvent::Tab => {}
+            InputEvent::Tab | InputEvent::MouseDown { .. } => {}
         }
         cx.notify();
     }

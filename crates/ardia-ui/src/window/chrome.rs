@@ -49,6 +49,7 @@ pub struct Chrome<'a> {
     pub ui: &'a ChromeUi,
     pub active: Option<&'a Arc<Tab>>,
     pub rename_input: &'a Entity<TextInput>,
+    pub panel_input: &'a Entity<TextInput>,
     pub sections: &'a Sections,
     pub toast_focus: Option<&'a [gpui::FocusHandle; 2]>,
 }

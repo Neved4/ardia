@@ -372,6 +372,7 @@ impl BrowserWindowView {
                 })
             }),
             cx.subscribe_in(&panel.input, window, Self::on_panel_input),
+            cx.subscribe_in(&panel.input, window, Self::on_panel_mouse_down),
             cx.subscribe_in(&find_input, window, Self::on_find_input),
             cx.subscribe_in(&replace_input, window, Self::on_replace_input),
             cx.subscribe_in(&rename_input, window, Self::on_rename_input),
@@ -2280,12 +2281,21 @@ impl BrowserWindowView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let variant = crate::omnibox::hero::panel_variant(
-            &self.state,
-            self.window_id.as_str(),
-            target.is_some(),
-            &placement,
-        );
+        let compact_top_strip = target.is_none()
+            && self.state.compact_address_in(self.window_id.as_str())
+            && self
+                .layout
+                .is_some_and(|layout| layout.layout == EffectiveLayout::TopStrip);
+        let variant = if compact_top_strip {
+            crate::omnibox::frame::Variant::Panel
+        } else {
+            crate::omnibox::hero::panel_variant(
+                &self.state,
+                self.window_id.as_str(),
+                target.is_some(),
+                &placement,
+            )
+        };
         if variant == crate::omnibox::frame::Variant::Floating {
             crate::omnibox::motion::forget_window(self.window_id.as_str());
         }
@@ -2338,18 +2348,35 @@ impl BrowserWindowView {
     }
 
     fn press_compact_address(&mut self, tab: TabId, window: &mut Window, cx: &mut Context<Self>) {
-        let was_editing = self
-            .ui
-            .compact_address
-            .as_ref()
-            .is_some_and(|state| state.tab == tab && state.phase == Phase::Edit);
+        if self.panel.is_open() && !self.panel.is_hero() {
+            self.close_panel(window, cx);
+        }
         let next = compact_address::after_press(self.ui.compact_address.as_ref(), &tab);
-        let editing = next
+        let inline_edit = next
             .as_ref()
-            .is_some_and(|state| state.phase == Phase::Edit);
+            .is_some_and(|address| address.phase == Phase::InlineEdit);
         self.ui.compact_address = next;
-        if editing && !was_editing {
-            self.open_panel(false, None, window, cx);
+        if inline_edit {
+            let mut style = crate::omnibox::view::field_style(
+                &self.look,
+                crate::omnibox::frame::Variant::Dropdown,
+            );
+            style.font_size = self.look.points(12.0);
+            let text = self
+                .state
+                .tab(tab.as_str())
+                .map(|current| current.url.clone())
+                .unwrap_or_default();
+            self.panel.input.update(cx, |input, cx| {
+                input.set_style(style, cx);
+                input.set_text(text, true, cx);
+                input.set_report_mouse_down(true, cx);
+            });
+            crate::primitives::text_input::focus_input(&self.panel.input, window, cx);
+            self.ui.compact_address = Some(compact_address::CompactAddress {
+                tab,
+                phase: Phase::InlineEdit,
+            });
         }
         cx.notify();
     }
@@ -2395,6 +2422,11 @@ impl BrowserWindowView {
 
     pub(crate) fn close_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.ui.compact_address = None;
+        cx.defer_in(window, |this, _, cx| {
+            this.panel
+                .input
+                .update(cx, |input, cx| input.set_report_mouse_down(false, cx));
+        });
         if !self.panel.is_open() || self.panel.is_hero() {
             return;
         }
@@ -2526,6 +2558,48 @@ impl BrowserWindowView {
         cx: &mut Context<Self>,
     ) {
         self.panel_input(event, window, cx);
+    }
+
+    fn on_panel_mouse_down(
+        &mut self,
+        _: &Entity<TextInput>,
+        event: &InputEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let InputEvent::MouseDown { shift } = event else {
+            return;
+        };
+        let Some(address) = self.ui.compact_address.as_ref() else {
+            return;
+        };
+        if address.phase != Phase::InlineEdit {
+            return;
+        }
+        let tab = address.tab.clone();
+        if *shift {
+            cx.defer_in(window, move |this, window, cx| {
+                this.panel
+                    .input
+                    .update(cx, |input, cx| input.set_report_mouse_down(false, cx));
+                this.emit.send(
+                    Msg::OpenCommandPanel {
+                        new_tab: false,
+                        text: None,
+                    },
+                    window,
+                    cx,
+                );
+            });
+        } else {
+            cx.defer_in(window, move |this, window, cx| {
+                this.ui.compact_address = None;
+                this.panel
+                    .input
+                    .update(cx, |input, cx| input.set_report_mouse_down(false, cx));
+                this.start_rename(Some(RenameTarget::Tab(tab)), window, cx);
+            });
+        }
     }
 
     fn find_state(&self) -> Option<(TabId, FindState)> {
@@ -2678,7 +2752,7 @@ impl BrowserWindowView {
             InputEvent::Submit(SubmitKind::Shift) => self.find(FindMsg::Previous, window, cx),
             InputEvent::Submit(_) => self.find(FindMsg::Next, window, cx),
             InputEvent::Cancel => self.find(FindMsg::Close, window, cx),
-            InputEvent::Up | InputEvent::Down | InputEvent::Tab => {}
+            InputEvent::Up | InputEvent::Down | InputEvent::Tab | InputEvent::MouseDown { .. } => {}
         }
     }
 
@@ -2689,6 +2763,9 @@ impl BrowserWindowView {
         cx: &mut Context<Self>,
     ) {
         self.ui.menu = None;
+        if self.panel.is_open() && !self.panel.is_hero() {
+            self.close_panel(window, cx);
+        }
         let Some(target) = target else {
             self.ui.rename = None;
             cx.notify();
@@ -5593,6 +5670,7 @@ impl BrowserWindowView {
             ui: &ui,
             active: active.as_ref(),
             rename_input: &self.rename_input,
+            panel_input: &self.panel.input,
             sections: &sections,
             toast_focus: Some(&self.toast_focus),
         };

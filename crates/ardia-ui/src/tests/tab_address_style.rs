@@ -27,6 +27,10 @@ fn panel_open(browser: &Browser, cx: &mut TestAppContext) -> bool {
     browser.view(cx, |view| view.panel.is_open())
 }
 
+fn rename_open(browser: &Browser, cx: &mut TestAppContext) -> bool {
+    browser.view(cx, |view| view.ui().rename.is_some())
+}
+
 fn page_press(browser: &Browser, cx: &mut TestAppContext) {
     compact_address::note_page_press(browser.window.as_str());
     browser
@@ -53,9 +57,7 @@ fn a_page_press_returns_the_full_compact_row_to_host(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn compact_active_row_goes_host_then_full_then_edit_and_escape_returns_to_host(
-    cx: &mut TestAppContext,
-) {
+fn compact_active_row_shows_the_url_then_renames_on_the_next_click(cx: &mut TestAppContext) {
     let browser = open_with_style(cx, "compact");
     let tab = browser.new_tab(cx, "https://www.example.com/docs/page");
     browser.redraw(cx);
@@ -67,11 +69,12 @@ fn compact_active_row_goes_host_then_full_then_edit_and_escape_returns_to_host(
     assert!(!panel_open(&browser, cx));
 
     browser.click(cx, tab_row_selector(&tab));
-    assert_eq!(phase(&browser, cx), Some(Phase::Edit));
-    assert!(panel_open(&browser, cx));
+    assert_eq!(phase(&browser, cx), Some(Phase::Full));
+    assert!(rename_open(&browser, cx));
+    assert!(!panel_open(&browser, cx));
 
     browser.keys(cx, "escape");
-    assert_eq!(phase(&browser, cx), None);
+    assert!(!rename_open(&browser, cx));
     assert!(!panel_open(&browser, cx));
 }
 
@@ -109,9 +112,7 @@ fn strip_title_selector(tab: &TabId) -> &'static str {
 }
 
 #[gpui::test]
-fn compact_top_strip_chip_goes_host_then_full_then_edit_and_escape_returns_to_host(
-    cx: &mut TestAppContext,
-) {
+fn compact_top_strip_chip_shows_the_url_then_renames_on_the_next_click(cx: &mut TestAppContext) {
     let browser = open_top_strip_compact(cx);
     let tab = browser.new_tab(cx, "https://www.example.com/docs/page");
     browser.redraw(cx);
@@ -124,11 +125,12 @@ fn compact_top_strip_chip_goes_host_then_full_then_edit_and_escape_returns_to_ho
     assert!(!panel_open(&browser, cx));
 
     browser.click(cx, strip_tab_selector(&tab));
-    assert_eq!(phase(&browser, cx), Some(Phase::Edit));
-    assert!(panel_open(&browser, cx));
+    assert_eq!(phase(&browser, cx), Some(Phase::Full));
+    assert!(rename_open(&browser, cx));
+    assert!(!panel_open(&browser, cx));
 
     browser.keys(cx, "escape");
-    assert_eq!(phase(&browser, cx), None);
+    assert!(!rename_open(&browser, cx));
     assert!(!panel_open(&browser, cx));
 }
 
