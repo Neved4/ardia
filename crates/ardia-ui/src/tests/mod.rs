@@ -16,6 +16,7 @@ mod close_tab_entry;
 mod command_bar_appearance;
 mod command_routes;
 mod config_matrix;
+mod container_menus;
 mod control_pill;
 mod download_files;
 mod downloads_drag;
