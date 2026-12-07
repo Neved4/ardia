@@ -794,6 +794,7 @@ impl BrowserWindowView {
     fn on_host_data(&mut self, topics: HostTopics, window: &mut Window, cx: &mut Context<Self>) {
         if topics.contains(HostTopics::PAGE_PRESSED) && self.host.take_page_press(&self.window_id) {
             compact_address::note_page_press(self.window_id.as_str());
+            self.reconcile_page_press(cx);
             if self.overlay_was_occluding && !self.removed {
                 ardia_telemetry::counts::count("overlays_closed_by_page_press");
                 self.handle(Msg::CloseOverlays, window, cx);
