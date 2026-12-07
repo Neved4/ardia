@@ -461,6 +461,8 @@ pub struct AppCoordinator {
     jobs: Mutex<VecDeque<Job>>,
     pub(crate) feed: Arc<EngineFeed>,
     waker: Mutex<Option<Waker>>,
+    chromium_activation_requested: AtomicBool,
+    chromium_activation_waiters: Mutex<Vec<futures::channel::oneshot::Sender<bool>>>,
     touched: Mutex<HashSet<WindowId>>,
     dirty: AtomicBool,
     menu_revision: AtomicU64,
@@ -592,6 +594,8 @@ impl AppCoordinator {
             jobs: Mutex::new(VecDeque::new()),
             feed,
             waker: Mutex::new(None),
+            chromium_activation_requested: AtomicBool::new(false),
+            chromium_activation_waiters: Mutex::new(Vec::new()),
             touched: Mutex::new(HashSet::new()),
             dirty: AtomicBool::new(true),
             menu_revision: AtomicU64::new(1),
@@ -1119,6 +1123,34 @@ impl AppCoordinator {
         }
     }
 
+    pub(crate) async fn wait_for_chromium_activation(self: &Arc<Self>) -> bool {
+        if self.engine().is_some_and(|engine| engine.is_started()) {
+            return true;
+        }
+        let (sender, receiver) = futures::channel::oneshot::channel();
+        self.chromium_activation_waiters.lock().push(sender);
+        self.chromium_activation_requested
+            .store(true, Ordering::Release);
+        self.wake();
+        if self.engine().is_some_and(|engine| engine.is_started()) {
+            self.finish_chromium_activation(true);
+        }
+        receiver.await.unwrap_or(false)
+    }
+
+    pub(crate) fn chromium_activation_requested(&self) -> bool {
+        self.chromium_activation_requested.load(Ordering::Acquire)
+    }
+
+    pub(crate) fn finish_chromium_activation(&self, ready: bool) {
+        self.chromium_activation_requested
+            .store(false, Ordering::Release);
+        let waiters = std::mem::take(&mut *self.chromium_activation_waiters.lock());
+        for waiter in waiters {
+            let _ = waiter.send(ready);
+        }
+    }
+
     pub fn attach_spawner(&self, spawner: impl Fn(LocalTask) + 'static) {
         let Some(side) = self.side.get() else {
             log::error!("the spawner must be attached on the main thread");
@@ -1356,10 +1388,15 @@ impl AppCoordinator {
 
     pub fn start(&self) {
         if let Some(engine) = self.engine()
-            && engine.is_started()
+            && (engine.is_started()
+                || (cfg!(target_os = "macos")
+                    && self.store.snapshot().settings.engine_mode
+                        == ardia_state::settings::EngineMode::Webkit))
             && !self.started.swap(true, Ordering::AcqRel)
         {
-            if let Err(problem) = engine.ask_before_terminating() {
+            if engine.is_started()
+                && let Err(problem) = engine.ask_before_terminating()
+            {
                 ardia_telemetry::counts::count("quit_asks_not_installed");
                 log::error!("a quit from the system won't ask first: {problem}");
             }
@@ -6433,6 +6470,34 @@ mod tests {
     };
     use ardia_state::settings::SettingsPatch;
     use ardia_state::windows::WindowKind;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn webkit_mode_starts_the_hosted_session_before_chromium() {
+        let mut session = ardia_state::persistence::session::SessionData::fresh(
+            ardia_state::persistence::session::LoadOptions::default(),
+        );
+        session.settings.engine_mode = ardia_state::settings::EngineMode::Webkit;
+        let store = Arc::new(BrowserStore::in_memory(
+            ardia_state::BrowserState::from_session(session, 1_795_000_000_000),
+            ardia_state::ids::IdGen::with_launch("webkit-boot"),
+        ));
+        let mock = Arc::new(MockBrowserEngine::new());
+        let engine: Arc<dyn BrowserEngine> = mock.clone();
+        let app = AppCoordinator::new(store.clone(), engine, CoordinatorConfig::default());
+
+        app.start();
+
+        assert!(app.is_started());
+        assert!(!mock.is_started());
+        assert!(
+            store
+                .snapshot()
+                .windows
+                .values()
+                .any(|window| window.kind.has_tabs())
+        );
+    }
 
     fn unstarted_app(launch: &str) -> (Arc<AppCoordinator>, Arc<MockBrowserEngine>) {
         unstarted_app_with(launch, CoordinatorConfig::default())

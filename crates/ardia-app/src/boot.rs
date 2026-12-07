@@ -571,6 +571,10 @@ fn launch(mut config: LaunchConfig) -> anyhow::Result<i32> {
     crate::profiling::start(&config.data_dir);
     #[cfg(target_os = "macos")]
     if config.engine == EngineChoice::Auto {
+        if saved_webkit_mode(&config) {
+            let engine = chromium::deferred()?;
+            return chromium::run_webkit(config, engine, adopts);
+        }
         match chromium::load() {
             Ok(engine) => return chromium::run(config, engine, adopts),
             Err(problem) if !config.scratch => {
@@ -596,6 +600,29 @@ fn launch(mut config: LaunchConfig) -> anyhow::Result<i32> {
         _ => None,
     };
     run_standalone(config, engine, adoption)
+}
+
+fn saved_webkit_mode(config: &LaunchConfig) -> bool {
+    let data = DataDir::new(&config.data_dir);
+    data.read_json(
+        ardia_state::persistence::session::SESSION,
+        ardia_state::persistence::Limits::SESSION,
+    )
+    .ok()
+    .flatten()
+    .as_ref()
+    .and_then(engine_mode_from_session)
+        == Some(ardia_state::settings::EngineMode::Webkit)
+}
+
+fn engine_mode_from_session(
+    document: &serde_json::Value,
+) -> Option<ardia_state::settings::EngineMode> {
+    document
+        .get("settings")?
+        .get("engineMode")
+        .cloned()
+        .and_then(|mode| serde_json::from_value(mode).ok())
 }
 
 pub fn take_adoption(
@@ -829,9 +856,26 @@ mod chromium {
         coordinator: Arc<AppCoordinator>,
         wakes: Option<UnboundedReceiver<()>>,
         app: Option<gpui::ApplicationHandle>,
+        shell_started: bool,
         booted: Arc<AtomicBool>,
         once_owned: Option<Owned>,
         kept: Vec<Box<dyn std::any::Any>>,
+        webkit_ready: bool,
+        chromium_marked: bool,
+        deferred: Option<DeferredStart>,
+    }
+
+    struct DeferredStart {
+        config: LaunchConfig,
+        engine: Arc<MacEngine>,
+        adopts: bool,
+    }
+
+    enum BootAction {
+        StartShell(Arc<AppCoordinator>, UnboundedReceiver<()>, bool),
+        LaunchDeferred(DeferredStart),
+        None,
+        Retry,
     }
 
     thread_local! {
@@ -839,51 +883,105 @@ mod chromium {
     }
 
     impl Boot {
-        fn tick(&mut self) {
-            if self.app.is_some() {
-                return;
+        fn tick(&mut self) -> BootAction {
+            if self.shell_started && (self.webkit_ready || self.app.is_some()) {
+                if !self.chromium_marked
+                    && self
+                        .coordinator
+                        .engine()
+                        .is_some_and(|engine| engine.is_started())
+                {
+                    crate::telemetry_events::mark_engine_started();
+                    self.chromium_marked = true;
+                }
+                if self.deferred.is_some() && self.coordinator.chromium_activation_requested() {
+                    return self
+                        .deferred
+                        .take()
+                        .map_or(BootAction::None, BootAction::LaunchDeferred);
+                }
+                return BootAction::None;
             }
             let started = self
                 .coordinator
                 .engine()
                 .is_some_and(|engine| engine.is_started());
-            if !started {
+            if !started && !self.webkit_ready {
                 self.coordinator.pump();
-                return;
+                return BootAction::None;
             }
-            crate::telemetry_events::mark_engine_started();
+            if started {
+                crate::telemetry_events::mark_engine_started();
+                self.chromium_marked = true;
+            }
             let Some(wakes) = self.wakes.take() else {
-                return;
+                return BootAction::Retry;
             };
             if let Some(owned) = self.once_owned.take() {
                 self.kept = owned();
             }
             self.booted.store(true, Ordering::Release);
             let coordinator = self.coordinator.clone();
-            let app = gpui_platform::attached_macos_application()
-                .run_embedded(move |cx| shell::install(cx, coordinator, wakes, ShellMode::Hosted));
-            self.app = Some(app);
+            self.shell_started = true;
+            BootAction::StartShell(coordinator, wakes, !self.webkit_ready)
         }
     }
 
     extern "C" fn boot_tick(_: *mut c_void) {
         main_queue::ran();
-        let ran = BOOT.with(|slot| match slot.try_borrow_mut() {
+        let action = BOOT.with(|slot| match slot.try_borrow_mut() {
             Ok(mut slot) => {
                 if let Some(boot) = slot.as_mut() {
-                    boot.tick();
+                    boot.tick()
+                } else {
+                    BootAction::None
                 }
-                true
             }
-            Err(_) => false,
+            Err(_) => BootAction::Retry,
         });
-        if !ran {
-            main_queue::schedule(boot_tick);
+        match action {
+            BootAction::StartShell(coordinator, wakes, embedded) => {
+                if embedded {
+                    let app = gpui_platform::attached_macos_application().run_embedded(move |cx| {
+                        shell::install(cx, coordinator, wakes, ShellMode::Hosted)
+                    });
+                    BOOT.with_borrow_mut(|slot| {
+                        if let Some(boot) = slot.as_mut() {
+                            boot.app = Some(app);
+                        }
+                    });
+                } else {
+                    let app = gpui_platform::application();
+                    {
+                        let coordinator = coordinator.clone();
+                        app.on_reopen(move |cx| coordinator.reopen(cx));
+                    }
+                    {
+                        let coordinator = coordinator.clone();
+                        app.on_open_urls(move |urls| {
+                            crate::link_activation::link_arrived(&urls);
+                            crate::link_sources::remember(
+                                &urls,
+                                &crate::link_sources::current_sender(),
+                            );
+                            coordinator.queue_urls(urls)
+                        });
+                    }
+                    app.run(move |cx| shell::install(cx, coordinator, wakes, ShellMode::Hosted));
+                }
+            }
+            BootAction::LaunchDeferred(start) => launch_deferred(start),
+            BootAction::Retry => main_queue::schedule(boot_tick),
+            BootAction::None => {}
         }
     }
 
     pub fn load() -> EngineResult<Arc<MacEngine>> {
         unsafe { MacEngine::load() }.map(Arc::new)
+    }
+
+    pub fn deferred() -> EngineResult<Arc<MacEngine>> {
+        MacEngine::deferred().map(Arc::new)
     }
 
     enum Acquired {
@@ -915,6 +1013,184 @@ mod chromium {
 
     pub const PROFILE_REFUSED_EXIT: i32 = 4;
 
+    pub fn run_webkit(
+        config: LaunchConfig,
+        engine: Arc<MacEngine>,
+        adopts: bool,
+    ) -> anyhow::Result<i32> {
+        crate::symbols::register_icon_symbols();
+        ardia_ui::primitives::haptics::install_performer(crate::profile_sync::haptic_alignment);
+        crate::window_frames::use_defaults_dir(config.scratch.then_some(config.data_dir.as_path()));
+        let hooks = install_hosted_window_hooks(GpuiInputRoutes)?;
+        platform::install_app_events(true, true)?;
+        platform::install_background_guard_if_requested()?;
+        crate::adopt::wait_for_test_gate(&config);
+        let shared: Arc<dyn BrowserEngine> = engine.clone();
+        let reserved = reserved_chords(&native::menu_bar(&MenuContext::default()));
+        let HostedBoot {
+            coordinator,
+            once_owned,
+        } = super::hosted_coordinator(&config, shared, true, reserved)?;
+        let (sender, wakes) = unbounded();
+        let booted = Arc::new(AtomicBool::new(false));
+        BOOT.with_borrow_mut(|slot| {
+            *slot = Some(Boot {
+                coordinator: coordinator.clone(),
+                wakes: Some(wakes),
+                app: None,
+                shell_started: false,
+                booted: booted.clone(),
+                once_owned: Some(once_owned),
+                kept: vec![Box::new(hooks)],
+                webkit_ready: true,
+                chromium_marked: false,
+                deferred: Some(DeferredStart {
+                    config: config.clone(),
+                    engine,
+                    adopts,
+                }),
+            })
+        });
+        coordinator.set_waker(move || {
+            let _ = sender.unbounded_send(());
+            main_queue::schedule(boot_tick);
+        });
+        boot_tick(std::ptr::null_mut());
+        let coordinator =
+            BOOT.with_borrow(|slot| slot.as_ref().map(|boot| boot.coordinator.clone()));
+        let boot = BOOT.with_borrow_mut(Option::take);
+        drop(boot);
+        if let Some(coordinator) = coordinator {
+            if !coordinator.store().is_shut_down() {
+                crate::webkit::page::close_main_pump();
+                coordinator.begin_shutdown();
+                crate::telemetry::quit();
+                crate::profiling::stop();
+                coordinator.flush();
+                coordinator.stop_control_socket();
+            }
+        }
+        Ok(0)
+    }
+
+    fn launch_deferred(start: DeferredStart) {
+        let DeferredStart {
+            config,
+            engine,
+            adopts,
+        } = start;
+        let coordinator =
+            BOOT.with_borrow(|slot| slot.as_ref().map(|boot| boot.coordinator.clone()));
+        let Some(coordinator) = coordinator else {
+            return;
+        };
+        if let Err(problem) = unsafe { engine.activate() } {
+            log::warn!("Chromium couldn't be activated after the engine mode changed: {problem}");
+            coordinator.finish_chromium_activation(false);
+            restore_deferred(DeferredStart {
+                config,
+                engine,
+                adopts,
+            });
+            coordinator.change_engine_mode(ardia_state::settings::EngineMode::Webkit);
+            return;
+        }
+        if !engine.reports_profile_acquisition() {
+            log::warn!(
+                "Chromium can't report profile ownership, so the live engine switch was refused"
+            );
+            coordinator.finish_chromium_activation(false);
+            restore_deferred(DeferredStart {
+                config,
+                engine,
+                adopts,
+            });
+            coordinator.change_engine_mode(ardia_state::settings::EngineMode::Webkit);
+            return;
+        }
+        let acquired = std::rc::Rc::new(RefCell::new(Acquired::Waiting));
+        {
+            let acquired = acquired.clone();
+            let engine_for_profile = engine.clone();
+            let coordinator_for_profile = coordinator.clone();
+            let config_for_profile = config.clone();
+            engine.on_profile_acquired(move |user_data_dir| {
+                if let Err(problem) =
+                    crate::adopt::holds_engine_lock(&config_for_profile.data_dir, user_data_dir)
+                {
+                    *acquired.borrow_mut() = Acquired::Foreign(problem);
+                    return PROFILE_REFUSED_EXIT;
+                }
+                if let crate::adopt::Prepared::Needed(adoption) =
+                    crate::adopt::decide(&config_for_profile.data_dir, adopts)
+                    && let Err(refusal) = super::take_adoption(adoption, &config_for_profile)
+                {
+                    *acquired.borrow_mut() = Acquired::Refused(refusal);
+                    return PROFILE_REFUSED_EXIT;
+                }
+                crate::native_messaging::sync_at_launch(user_data_dir);
+                let drained = coordinator_for_profile.clone();
+                engine_for_profile.on_shutdown_will_begin(|session_ending| {
+                    super::arm_shutdown_watchdog(super::drain_budget(session_ending));
+                });
+                engine_for_profile.on_will_shut_down(move |session_ending| {
+                    drain_hosted(&drained, session_ending);
+                });
+                crate::launch_journey::mark_chromium();
+                coordinator_for_profile.finish_chromium_activation(true);
+                *acquired.borrow_mut() =
+                    Acquired::Owned(coordinator_for_profile, Arc::new(AtomicBool::new(true)));
+                0
+            });
+        }
+        if let Err(problem) = engine.launch(&config.launch_options()) {
+            log::warn!("Chromium exited during the live engine switch: {problem}");
+        }
+        let started = match std::mem::replace(&mut *acquired.borrow_mut(), Acquired::Waiting) {
+            Acquired::Owned(_, _) => {
+                if !coordinator.store().is_shut_down() {
+                    drain_hosted(&coordinator, false);
+                }
+                true
+            }
+            Acquired::Waiting => {
+                log::warn!("Chromium did not acquire the profile after the live engine switch");
+                false
+            }
+            Acquired::Refused(refusal) => {
+                log::warn!("Chromium refused the live engine switch: {refusal}");
+                false
+            }
+            Acquired::Foreign(problem) => {
+                log::warn!(
+                    "Chromium found another profile owner after the live engine switch: {problem}"
+                );
+                false
+            }
+            Acquired::Failed(problem) => {
+                log::warn!("Chromium failed during the live engine switch: {problem:#}");
+                false
+            }
+        };
+        if !started {
+            coordinator.finish_chromium_activation(false);
+            restore_deferred(DeferredStart {
+                config,
+                engine,
+                adopts,
+            });
+            coordinator.change_engine_mode(ardia_state::settings::EngineMode::Webkit);
+        }
+    }
+
+    fn restore_deferred(start: DeferredStart) {
+        BOOT.with_borrow_mut(|slot| {
+            if let Some(boot) = slot.as_mut() {
+                boot.deferred = Some(start);
+            }
+        });
+    }
+
     fn own_profile(
         config: &LaunchConfig,
         engine: &Arc<MacEngine>,
@@ -932,9 +1208,13 @@ mod chromium {
                 coordinator: coordinator.clone(),
                 wakes: Some(wakes),
                 app: None,
+                shell_started: false,
                 booted: booted.clone(),
                 once_owned: Some(once_owned),
                 kept: Vec::new(),
+                webkit_ready: false,
+                chromium_marked: false,
+                deferred: None,
             })
         });
         {
@@ -950,7 +1230,9 @@ mod chromium {
     }
 
     pub fn run(config: LaunchConfig, engine: Arc<MacEngine>, adopts: bool) -> anyhow::Result<i32> {
-        log::info!("Chromium from {}", engine.framework_path().display());
+        if let Some(path) = engine.framework_path() {
+            log::info!("Chromium from {}", path.display());
+        }
         if !engine.reports_profile_acquisition() {
             return Ok(crate::adopt::refuse_without_engine(
                 "its engine can't say when it holds the profile: it is older than this app",
@@ -1055,6 +1337,34 @@ mod tests {
 
     use ardia_state::persistence::session::LoadOptions;
     use ardia_state::{Action, BrowserStore, DataDir};
+
+    #[test]
+    fn saved_webkit_mode_is_the_only_mode_that_defers_chromium() {
+        use ardia_state::settings::EngineMode;
+
+        assert_eq!(
+            super::engine_mode_from_session(&serde_json::json!({
+                "settings": {"engineMode": "webkit"}
+            })),
+            Some(EngineMode::Webkit)
+        );
+        assert_eq!(
+            super::engine_mode_from_session(&serde_json::json!({
+                "settings": {"engineMode": "chromium"}
+            })),
+            Some(EngineMode::Chromium)
+        );
+        assert_eq!(
+            super::engine_mode_from_session(&serde_json::json!({
+                "settings": {"engineMode": "automatic"}
+            })),
+            Some(EngineMode::Automatic)
+        );
+        assert_eq!(
+            super::engine_mode_from_session(&serde_json::json!({"settings": {}})),
+            None
+        );
+    }
 
     fn download(id: &str, received: u64) -> Box<ardia_state::downloads::Download> {
         Box::new(

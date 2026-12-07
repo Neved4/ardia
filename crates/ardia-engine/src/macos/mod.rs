@@ -526,17 +526,24 @@ unsafe extern "C" fn will_shut_down(session_ending: bool) {
 
 pub struct MacEngine {
     shared: Arc<MacShared>,
-    library: &'static EngineLibrary,
-    dispatch: Option<AcEngineDispatch>,
+    library: std::cell::OnceCell<&'static EngineLibrary>,
+    dispatch: std::cell::OnceCell<Option<AcEngineDispatch>>,
     services: Mutex<HashMap<ServiceName, Option<AcEngineCall>>>,
+    active: AtomicBool,
     _main_thread_only: PhantomData<*const ()>,
 }
 
 impl std::fmt::Debug for MacEngine {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("MacEngine")
-            .field("framework", &self.library.path())
-            .field("dispatcher", &self.dispatch.is_some())
+            .field(
+                "framework",
+                &self.library.get().map(|library| library.path()),
+            )
+            .field(
+                "dispatcher",
+                &self.dispatch.get().is_some_and(Option::is_some),
+            )
             .finish()
     }
 }
@@ -558,6 +565,63 @@ impl MacEngine {
         unsafe { Self::with_library(library) }
     }
 
+    pub fn deferred() -> EngineResult<Self> {
+        if !is_main_thread() {
+            return Err(EngineError::WrongThread);
+        }
+        Ok(Self {
+            shared: Arc::new(MacShared {
+                bus: EventBus::new(),
+                policy: RwLock::new(Arc::new(DefaultPolicy::new())),
+            }),
+            library: std::cell::OnceCell::new(),
+            dispatch: std::cell::OnceCell::new(),
+            services: Mutex::new(HashMap::new()),
+            active: AtomicBool::new(false),
+            _main_thread_only: PhantomData,
+        })
+    }
+
+    pub unsafe fn activate(&self) -> EngineResult<()> {
+        if self.active.load(Ordering::Acquire) {
+            return Ok(());
+        }
+        if !is_main_thread() {
+            return Err(EngineError::WrongThread);
+        }
+        let library = unsafe {
+            EngineLibrary::find_with(
+                Platform::Mac,
+                &LoaderEnvironment::current(Platform::Mac),
+                preflight,
+            )
+        }
+        .map_err(|attempts| EngineError::NotLoaded(describe_attempts(&attempts)))?;
+        unsafe { self.activate_with_library(library) }
+    }
+
+    unsafe fn activate_with_library(&self, library: &'static EngineLibrary) -> EngineResult<()> {
+        if !is_main_thread() {
+            return Err(EngineError::WrongThread);
+        }
+        preflight(library).map_err(|problem| {
+            EngineError::NotLoaded(format!("{}: {problem}", library.path().display()))
+        })?;
+        let set_sink = library.set_event_sink().expect("checked by the preflight");
+        ensure_bridge_host()?;
+        platform::install_background_guard_if_requested()?;
+        if ACTIVE.swap(true, Ordering::AcqRel) {
+            return Err(EngineError::AlreadyRunning);
+        }
+        *HOST.shared.write() = Some(self.shared.clone());
+        abi::install_service_sink(set_sink, self.shared.bus.clone());
+        let _ = self.library.set(library);
+        let _ = self.dispatch.set(library.dispatcher());
+        self.active.store(true, Ordering::Release);
+        self.set_page_script(Some(crate::PAGE_SCRIPT))?;
+        Ok(())
+    }
+
     #[allow(clippy::missing_safety_doc)]
     pub unsafe fn with_library(library: &'static EngineLibrary) -> EngineResult<Self> {
         unsafe { Self::with_library_and_bus(library, EventBus::new()) }
@@ -571,38 +635,27 @@ impl MacEngine {
         if !is_main_thread() {
             return Err(EngineError::WrongThread);
         }
-        preflight(library).map_err(|problem| {
-            EngineError::NotLoaded(format!("{}: {problem}", library.path().display()))
-        })?;
-        let set_sink = library.set_event_sink().expect("checked by the preflight");
-        ensure_bridge_host()?;
-        platform::install_background_guard_if_requested()?;
-        if ACTIVE.swap(true, Ordering::AcqRel) {
-            return Err(EngineError::AlreadyRunning);
-        }
-        let shared = Arc::new(MacShared {
-            bus,
-            policy: RwLock::new(Arc::new(DefaultPolicy::new())),
-        });
-        *HOST.shared.write() = Some(shared.clone());
-        abi::install_service_sink(set_sink, shared.bus.clone());
         let engine = Self {
-            shared,
-            library,
-            dispatch: library.dispatcher(),
+            shared: Arc::new(MacShared {
+                bus,
+                policy: RwLock::new(Arc::new(DefaultPolicy::new())),
+            }),
+            library: std::cell::OnceCell::new(),
+            dispatch: std::cell::OnceCell::new(),
             services: Mutex::new(HashMap::new()),
+            active: AtomicBool::new(false),
             _main_thread_only: PhantomData,
         };
-        engine.set_page_script(Some(crate::PAGE_SCRIPT))?;
+        unsafe { engine.activate_with_library(library)? };
         Ok(engine)
     }
 
-    pub fn framework_path(&self) -> &Path {
-        self.library.path()
+    pub fn framework_path(&self) -> Option<&Path> {
+        self.library.get().map(|library| library.path())
     }
 
     pub fn has_dispatcher(&self) -> bool {
-        self.dispatch.is_some()
+        self.dispatch.get().is_some_and(Option::is_some)
     }
 
     pub fn reports_profile_acquisition(&self) -> bool {
@@ -625,6 +678,7 @@ impl MacEngine {
     }
 
     pub fn launch(&self, options: &LaunchOptions) -> EngineResult<i32> {
+        unsafe { self.activate()? };
         if options.background {
             platform::install_background_guard()?;
         }
@@ -634,20 +688,25 @@ impl MacEngine {
     pub fn resolves_service(&self, name: &str) -> bool {
         ServiceName::new(name).is_ok_and(|name| {
             name.is_registered()
-                && (self.dispatch.is_some() || self.direct_service(&name).is_some())
+                && (self.dispatch.get().is_some_and(Option::is_some)
+                    || self.direct_service(&name).is_some())
         })
     }
 
     fn direct_service(&self, name: &ServiceName) -> Option<AcEngineCall> {
+        let library = self.library.get()?;
         *self
             .services
             .lock()
             .entry(name.clone())
-            .or_insert_with(|| self.library.service(name))
+            .or_insert_with(|| library.service(name))
     }
 
     fn route(&self, name: &ServiceName) -> EngineResult<ServiceRoute> {
-        if let Some(dispatch) = self.dispatch {
+        if self.library.get().is_none() {
+            return Err(EngineError::NotStarted);
+        }
+        if let Some(dispatch) = self.dispatch.get().copied().flatten() {
             return Ok(ServiceRoute::Dispatch(dispatch));
         }
         self.direct_service(name)
@@ -835,7 +894,9 @@ pub(crate) fn ownership() -> ObjectOwnership {
 
 impl Drop for MacEngine {
     fn drop(&mut self) {
-        tear_down(&self.shared.bus, &REQUESTS, abi::service_replies());
+        if self.active.swap(false, Ordering::AcqRel) {
+            tear_down(&self.shared.bus, &REQUESTS, abi::service_replies());
+        }
     }
 }
 
@@ -876,6 +937,7 @@ impl BrowserEngine for MacEngine {
     }
 
     fn run_with_args(&self, args: &[String]) -> EngineResult<i32> {
+        unsafe { self.activate()? };
         self.require_main()?;
         if args.is_empty() {
             return Err(EngineError::bad_argument(

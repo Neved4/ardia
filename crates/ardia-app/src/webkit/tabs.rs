@@ -2157,6 +2157,10 @@ impl AppCoordinator {
                     return;
                 }
             }
+            if mode != EngineMode::Webkit && !me.wait_for_chromium_activation().await {
+                me.stand_down_mode_switch(HashMap::new(), None);
+                return;
+            }
             let mut checked = first_checked;
             let still_this_switch = |me: &AppCoordinator| {
                 me.store().snapshot().settings.engine_mode == started_in
@@ -2458,6 +2462,40 @@ mod tests {
     use ardia_state::ids::IdGen;
     use ardia_state::persistence::session::{LoadOptions, SessionData};
     use ardia_state::windows::WindowKind;
+    use futures::FutureExt;
+
+    #[test]
+    fn deferred_chromium_activation_keeps_open_tabs_and_the_coordinator_engine() {
+        let session = SessionData::fresh(LoadOptions::default());
+        let store = Arc::new(BrowserStore::in_memory(
+            BrowserState::from_session(session, 1_795_000_000_000),
+            IdGen::with_launch("whost"),
+        ));
+        store
+            .dispatch(Action::OpenWindow {
+                kind: WindowKind::Main,
+                profile: None,
+                url: Some("https://example.com/".into()),
+                frame: None,
+            })
+            .unwrap();
+        let tabs = store
+            .snapshot()
+            .tabs
+            .keys()
+            .cloned()
+            .collect::<HashSet<_>>();
+        let engine: Arc<dyn BrowserEngine> = Arc::new(MockBrowserEngine::new());
+        let app = AppCoordinator::new(store.clone(), engine, crate::CoordinatorConfig::default());
+        let engine_before = app.engine().unwrap();
+        let mut ready = Box::pin(app.wait_for_chromium_activation());
+        assert!(ready.as_mut().now_or_never().is_none());
+        assert!(app.chromium_activation_requested());
+        app.finish_chromium_activation(true);
+        assert!(futures::executor::block_on(ready));
+        assert!(Arc::ptr_eq(&engine_before, &app.engine().unwrap()));
+        assert_eq!(tabs, app.store().snapshot().tabs.keys().cloned().collect());
+    }
 
     #[test]
     fn private_sessions_and_engine_back_entries() {
