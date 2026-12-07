@@ -254,6 +254,7 @@ impl BrowserWindowView {
                         new_tab: None,
                         placement: CommandBarPlacementState::Field,
                         style: chrome_style,
+                        selection_left_extension: px(0.),
                     },
                     window,
                     cx,

@@ -115,6 +115,7 @@ pub fn font_panel() -> f32 {
 }
 pub const HERO_FIELD_LIFT: f32 = -1.0;
 pub const FIELD_LIFT: f32 = -0.5;
+pub const COMPACT_SELECTION_LEFT_EXTENSION: f32 = 3.0;
 pub fn font_title() -> f32 {
     crate::primitives::tokens::type_size::title()
 }
@@ -961,11 +962,15 @@ fn body(c: &Chrome, variant: Variant, panel: Option<&CommandPanel>) -> gpui::Div
     let compact = c.state.settings.compact_toolbar;
     let hero = variant.hero();
     let dropdown = variant == Variant::Dropdown;
+    let compact_edit = compact_row_editing(c);
     let field = match panel {
         Some(panel) => div()
             .debug_selector(|| "command-field".into())
             .flex_1()
             .min_w_0()
+            .when(compact_edit, |this| {
+                this.ml(px(-COMPACT_SELECTION_LEFT_EXTENSION))
+            })
             .mt(px(field_lift(variant)))
             .child(panel.input.clone())
             .into_any_element(),
