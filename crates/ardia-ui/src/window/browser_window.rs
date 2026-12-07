@@ -723,6 +723,7 @@ impl BrowserWindowView {
     }
 
     pub fn sync_store(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.reconcile_page_press(cx);
         let (revision, next) = self.host.store().current();
         if revision <= self.applied_revision
             || Arc::ptr_eq(&next, &self.state)
@@ -1969,6 +1970,14 @@ impl BrowserWindowView {
         }
         self.ui.compact_address = None;
         cx.notify();
+    }
+
+    fn reconcile_page_press(&mut self, cx: &mut Context<Self>) {
+        if compact_address::take_page_press(self.window_id.as_str()) {
+            self.ui.compact_address =
+                compact_address::after_page_press(self.ui.compact_address.take());
+            cx.notify();
+        }
     }
 
     fn reconcile_compact_address(&mut self) {
