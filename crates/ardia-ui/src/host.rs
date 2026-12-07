@@ -22,6 +22,21 @@ pub struct HostTabView {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WindowCorner {
+    pub current: f32,
+    pub windowed: f32,
+}
+
+impl WindowCorner {
+    pub const fn same(radius: f32) -> Self {
+        WindowCorner {
+            current: radius,
+            windowed: radius,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RetiringPage {
     pub view: NativeViewHandle,
     pub above: bool,
@@ -59,11 +74,20 @@ pub trait UiHost: Send + Sync + 'static {
     fn enter_pip(&self, tab_id: TabId);
     fn show_cast(&self, tab_id: TabId);
     fn share_tab(&self, tab_id: TabId);
+    fn copy_screenshot(&self, tab_id: TabId);
     fn tab_native_views(&self, tab_id: TabId) -> Option<HostTabView>;
     fn tracks_page_slots(&self) -> bool {
         false
     }
-    fn page_slots(&self, _window: WindowId, _frames: Vec<(TabId, ardia_engine::Rect)>) {}
+    fn set_mounted_viewports(&self, _window: WindowId, _tabs: Vec<TabId>) {}
+    fn set_chrome_recoverable(&self, _window: WindowId, _recoverable: bool) {}
+    fn page_slots(
+        &self,
+        _window: WindowId,
+        _frames: Vec<(TabId, ardia_engine::Rect)>,
+        _holes: Vec<(TabId, ardia_engine::PageHole)>,
+    ) {
+    }
     fn devtools_layout(
         &self,
         _tab_id: TabId,
@@ -129,6 +153,12 @@ pub trait UiHost: Send + Sync + 'static {
     fn new_tab_home(&self, _window_id: &WindowId) -> NewTabChoice {
         NewTabChoice::without_extensions(&self.store().snapshot().settings)
     }
+
+    fn extension_new_tab_page(&self, _window_id: &WindowId, _tab_id: &TabId) -> Option<String> {
+        None
+    }
+
+    fn opened_new_tab_home(&self, _tab_id: &TabId, _home: &NewTabChoice) {}
 
     fn settle_new_tab_home(&self, _window_id: &WindowId, _tab_id: &TabId) {}
 
@@ -222,6 +252,14 @@ pub trait UiHost: Send + Sync + 'static {
 
     fn menu_bar_shown_over(&self, _window: &gpui::Window) -> bool {
         false
+    }
+
+    fn window_corner(&self, _window: &gpui::Window) -> Option<WindowCorner> {
+        None
+    }
+
+    fn page_editing_text(&self, _tab_id: &TabId) -> Option<bool> {
+        None
     }
 
     fn shows_mini_player(&self, _tab_id: &TabId) -> bool {
@@ -371,6 +409,10 @@ pub trait UiHost: Send + Sync + 'static {
     ) -> Option<Arc<gpui::RenderImage>> {
         let _ = (icon, look);
         None
+    }
+
+    fn warm_pinned_backdrop(&self, icon: &crate::primitives::favicon::Favicon, dark: bool) {
+        let _ = (icon, dark);
     }
 
     fn has_retired_backdrops(&self) -> bool {
@@ -532,10 +574,10 @@ pub trait UiHost: Send + Sync + 'static {
     fn confirm_attached(
         &self,
         window: &mut gpui::Window,
+        cx: &mut App,
         question: Confirmation,
     ) -> futures::channel::oneshot::Receiver<bool> {
-        let _ = window;
-        self.confirm_in_window(WindowId::new(SETTINGS_WINDOW_ID), question)
+        prompt_confirmation(window, cx, &question)
     }
 
     fn confirm_in_window(
@@ -774,6 +816,10 @@ pub trait UiHost: Send + Sync + 'static {
         None
     }
 
+    fn frozen_picture_for_tab(&self, _window_id: &WindowId, _tab_id: &TabId) -> Option<Arc<Image>> {
+        None
+    }
+
     fn tab_picture(&self, _tab_id: &TabId) -> Option<Arc<gpui::RenderImage>> {
         None
     }
@@ -783,6 +829,12 @@ pub trait UiHost: Send + Sync + 'static {
     fn has_retired_tab_pictures(&self) -> bool {
         false
     }
+
+    fn take_page_press(&self, _window: &WindowId) -> bool {
+        false
+    }
+
+    fn set_page_inert(&self, _window: WindowId, _inert: bool) {}
 
     fn take_retired_tab_pictures(&self) -> Vec<Arc<gpui::RenderImage>> {
         Vec::new()
@@ -1056,6 +1108,10 @@ pub trait UiHost: Send + Sync + 'static {
         let _ = id;
     }
 
+    fn app_icon_note(&self) -> Option<&'static str> {
+        None
+    }
+
     fn about(&self) -> Option<AboutInfo> {
         None
     }
@@ -1107,6 +1163,14 @@ pub trait UiHost: Send + Sync + 'static {
         false
     }
 
+    fn offers_calendar(&self) -> bool {
+        false
+    }
+
+    fn offers_global_shortcut(&self) -> bool {
+        false
+    }
+
     fn settings_value(
         &self,
         query: &crate::settings::data::SettingsQuery,
@@ -1141,6 +1205,14 @@ pub trait UiHost: Send + Sync + 'static {
 
     fn plugin_rows(&self) -> Vec<PluginRow> {
         Vec::new()
+    }
+
+    fn access_disclosures(&self) -> Vec<crate::plugins::disclosure::AccessDisclosure> {
+        Vec::new()
+    }
+
+    fn set_access_toggle(&self, change: crate::plugins::disclosure::AccessChange) {
+        let _ = change;
     }
 
     fn plugin_folder(&self) -> Option<String> {
@@ -1307,6 +1379,31 @@ pub struct Confirmation {
     pub message: String,
     pub confirm: String,
     pub destructive: bool,
+}
+
+pub fn prompt_confirmation(
+    window: &mut gpui::Window,
+    cx: &mut App,
+    question: &Confirmation,
+) -> futures::channel::oneshot::Receiver<bool> {
+    let level = if question.destructive {
+        gpui::PromptLevel::Critical
+    } else {
+        gpui::PromptLevel::Warning
+    };
+    let detail = (!question.message.is_empty()).then_some(question.message.as_str());
+    let buttons = [
+        gpui::PromptButton::ok(question.confirm.clone()),
+        gpui::PromptButton::cancel("Cancel"),
+    ];
+    let choice = window.prompt(level, &question.title, detail, &buttons, cx);
+    let (answer, reply) = futures::channel::oneshot::channel();
+    cx.foreground_executor()
+        .spawn(async move {
+            let _ = answer.send(choice.await.is_ok_and(|chosen| chosen == 0));
+        })
+        .detach();
+    reply
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1496,6 +1593,7 @@ impl UtilityWindowKind {
 }
 
 pub fn bind_global_keybindings(cx: &mut App) {
+    crate::keybindings::follow_platform_shift_layer(cx);
     crate::keybindings::bind_defaults(cx);
 }
 
@@ -1629,4 +1727,75 @@ pub enum PluginCommand {
     Restart,
     ShowLog,
     Remove,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Blank;
+
+    impl gpui::Render for Blank {
+        fn render(
+            &mut self,
+            _: &mut gpui::Window,
+            _: &mut gpui::Context<Self>,
+        ) -> impl gpui::IntoElement {
+            gpui::Empty
+        }
+    }
+
+    fn remove_question() -> Confirmation {
+        Confirmation {
+            title: "Remove “Dark Reader”?".to_owned(),
+            message: String::new(),
+            confirm: "Remove".to_owned(),
+            destructive: true,
+        }
+    }
+
+    #[gpui::test]
+    fn an_attached_confirmation_asks_in_the_window_and_answers_with_the_button_chosen(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        let (_, cx) = cx.add_window_view(|_, _| Blank);
+        let mut confirmed =
+            cx.update(|window, cx| prompt_confirmation(window, cx, &remove_question()));
+        cx.run_until_parked();
+        assert_eq!(
+            cx.pending_prompt(),
+            Some(("Remove “Dark Reader”?".to_owned(), String::new())),
+            "the question shows in the window instead of being answered for the person"
+        );
+        assert_eq!(
+            confirmed.try_recv(),
+            Ok(None),
+            "nothing is decided before a click"
+        );
+        cx.simulate_prompt_answer("Remove");
+        cx.run_until_parked();
+        assert_eq!(confirmed.try_recv(), Ok(Some(true)));
+
+        let mut declined = cx.update(|window, cx| {
+            prompt_confirmation(
+                window,
+                cx,
+                &Confirmation {
+                    message: "Its data goes too.".to_owned(),
+                    ..remove_question()
+                },
+            )
+        });
+        cx.run_until_parked();
+        assert_eq!(
+            cx.pending_prompt(),
+            Some((
+                "Remove “Dark Reader”?".to_owned(),
+                "Its data goes too.".to_owned()
+            ))
+        );
+        cx.simulate_prompt_answer("Cancel");
+        cx.run_until_parked();
+        assert_eq!(declined.try_recv(), Ok(Some(false)));
+    }
 }

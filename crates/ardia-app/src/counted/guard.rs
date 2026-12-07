@@ -49,7 +49,7 @@ const REVIEWED: &[(&str, &str)] = &[
         "download_hooks.rs recover_download_moves thread",
         "token-captured",
     ),
-    ("favicons.rs start thread", "token-captured"),
+    ("favicons.rs start_with_prune_idle thread", "token-captured"),
     ("file_coordination.rs moving block", "synchronous"),
     ("file_coordination.rs read block", "synchronous"),
     ("file_coordination.rs with_deadline thread", "no-telemetry"),
@@ -62,6 +62,7 @@ const REVIEWED: &[(&str, &str)] = &[
         "per-event",
     ),
     ("global_hotkey.rs watch_activation block", "per-event"),
+    ("held_keys.rs install block", "no-telemetry"),
     ("hidden_frames.rs nudge_on_demand executor", "per-event"),
     ("import.rs save_imported_folders thread", "no-telemetry"),
     ("import_readers/dia_tabs.rs drain thread", "no-telemetry"),
@@ -76,6 +77,14 @@ const REVIEWED: &[(&str, &str)] = &[
     ("link_activation.rs hold block", "per-event"),
     ("link_activation.rs install_hook block", "no-telemetry"),
     ("link_activation.rs observe block", "per-event"),
+    (
+        "linux_page_keys.rs dispatch_page_shortcut executor",
+        "no-telemetry",
+    ),
+    (
+        "linux_page_keys.rs dispatch_page_shortcut executor",
+        "no-telemetry",
+    ),
     ("little_handoff.rs observe_resign_active block", "per-event"),
     (
         "little_handoff.rs observe_workspace_activations block",
@@ -92,6 +101,10 @@ const REVIEWED: &[(&str, &str)] = &[
     ("notifications_freedesktop.rs listen thread", "per-event"),
     ("ntp_extras.rs change thread", "no-telemetry"),
     ("ntp_extras.rs set_sharing thread", "no-telemetry"),
+    (
+        "page_keys.rs give_back_if_untouched executor",
+        "no-telemetry",
+    ),
     ("page_swipe.rs hit_chain block", "per-event"),
     ("page_window_drag.rs install block", "per-event"),
     ("peek_links.rs watch_mouse block", "per-event"),
@@ -107,6 +120,8 @@ const REVIEWED: &[(&str, &str)] = &[
     ("plugins/process.rs spawn thread", "per-event"),
     ("plugins/process.rs spawn thread", "per-event"),
     ("plugins/service.rs stop_process_if thread", "no-telemetry"),
+    ("plugins/v3/mod.rs install_ui executor", "no-telemetry"),
+    ("plugins/v3/ui.rs install executor", "per-event"),
     (
         "plugins/service/program_links.rs queue_program_job thread",
         "token-captured",
@@ -234,7 +249,6 @@ const REVIEWED: &[(&str, &str)] = &[
     ("webkit/page.rs fallback_find block", "no-telemetry"),
     ("webkit/page.rs fallback_find block", "no-telemetry"),
     ("webkit/page.rs find block", "no-telemetry"),
-    ("webkit/page_safety.rs show_next_dialog block", "per-event"),
     (
         "webkit/site_data/native.rs all_cookies block",
         "no-telemetry",
@@ -272,6 +286,8 @@ const QUEUE_REASONS: &[&str] = &[
 ];
 
 const REVIEWED_QUEUES: &[(&str, &str)] = &[
+    ("app_link_tabs.rs notes", "no-telemetry"),
+    ("app_link_tabs.rs openings", "no-telemetry"),
     ("capture/save.rs items", "data"),
     ("control_doorbell.rs queued", "token-captured"),
     ("control_events.rs queues", "data"),
@@ -289,12 +305,15 @@ const REVIEWED_QUEUES: &[(&str, &str)] = &[
     ("link_clicks.rs notes", "no-telemetry"),
     ("link_clicks.rs tabs", "no-telemetry"),
     ("link_sources.rs SENDERS", "data"),
+    ("linux_page_keys.rs held", "data"),
     ("notifications_freedesktop.rs early", "data"),
     ("notifications_freedesktop.rs shown", "data"),
     ("page_swipe.rs queued", "data"),
     ("page_window_drag.rs queued", "data"),
     ("plugins/service.rs commits", "token-captured"),
     ("plugins/service.rs outbox", "token-captured"),
+    ("plugins/v3/host/cdp.rs closed_unseen", "data"),
+    ("plugins/v3/journal.rs pending", "data"),
     ("power_up.rs frames", "data"),
     ("program_control.rs queue", "token-captured"),
     ("strip_follow.rs echoes", "data"),
@@ -334,6 +353,7 @@ const REVIEWED_QUEUES: &[(&str, &str)] = &[
     ("webkit/page.rs held_decisions", "no-telemetry"),
     ("webkit/page_safety.rs PENDING_EXTERNAL", "no-telemetry"),
     ("webkit/permissions.rs pending", "per-event"),
+    ("webkit/plugin_scripts.rs pending", "data"),
     ("webkit/tabs.rs pending_moves", "token-captured"),
 ];
 
@@ -347,6 +367,7 @@ const REVIEWED_SAMPLES: &[(&str, &str)] = &[
     ("scripting/mac.rs install after-hop", "per-event"),
     ("little_handoff.rs watch_app_links after-hop", "per-event"),
     ("auto_clean_up.rs sweep current", "current-period"),
+    ("gpu_access.rs watch_later current", "current-period"),
     ("live/mod.rs worker current", "current-period"),
     (
         "telemetry.rs share_native_consent current",

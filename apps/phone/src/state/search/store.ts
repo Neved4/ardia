@@ -159,7 +159,7 @@ function feedSourcesQuietly() {
   fedSources = key;
   const profile = selectedProfile();
   const local = history().summary();
-  setSources(buildSources(spaceTabs(currentTabs()), profile ? mergeSyncedHistory(local, profile.history) : local, profile ? syncedBookmarks(profile) : []));
+  setSources(buildSources(spaceTabs(currentTabs()), profile ? mergeSyncedHistory(local, profile.history) : local, profile ? syncedBookmarks(profile) : undefined));
 }
 
 export function feedSources() {
@@ -214,7 +214,7 @@ export const refreshSearchRows = () => useSearch.setState((state) => ({ rows: ro
 let searched: { revision: number; byQuery: Map<string, string[]> } | null = null;
 
 function searchedUrls(query: string): readonly string[] {
-  const revision = history().revision();
+  const revision = idleCache.searchesRevision();
   if (searched?.revision !== revision) searched = { revision, byQuery: searchesByQuery(history().summary()) };
   return searched.byQuery.get(query.trim().toLowerCase()) ?? [];
 }
@@ -280,8 +280,11 @@ export function presentSearch(origin: SearchOrigin, text = "", incognitoOnCancel
 }
 
 export function dismissSearch(ending: SearchEnding = "cancelled") {
-  if (useSearch.getState().open) markSearchClosing();
-  useSearch.setState({ open: false, ending, incognitoOnCancel: null });
+  const current = useSearch.getState();
+  if (current.open) markSearchClosing();
+  if (current.open || ending !== current.ending || current.incognitoOnCancel !== null) {
+    useSearch.setState({ open: false, ending, incognitoOnCancel: null });
+  }
   paste = null;
   dropQueuedDraft();
 }

@@ -59,6 +59,7 @@ export type PageViewProps = ViewProps & {
   title?: string;
   isPrivate?: boolean;
   savedState?: string;
+  waitForSavedState?: boolean;
   toneInsets?: PageToneInsets;
   toneSamplingPaused?: boolean;
   bottomInsetTransitionMs?: number;
@@ -82,6 +83,7 @@ export type PageViewProps = ViewProps & {
   onPageError?: (error: PageError) => void;
   onPageDrawn?: (document?: number) => void;
   onPageHosted?: () => void;
+  onSavedStateNeeded?: (pageId: string) => void;
   coverNativeId?: string;
   onPageCoverHidden?: (reason: "drawn" | "cap", found: boolean, cover?: string, document?: number) => void;
 };
@@ -235,7 +237,8 @@ export type PageEngineEvent =
   | { name: "pages.fullPagePdf" }
   | { name: "pages.scrollCapture"; outcome: string }
   | { name: "pages.scriptlets"; isPrivate: boolean }
-  | { name: "pages.tabWritesFailed" };
+  | { name: "pages.tabWritesFailed" }
+  | { name: "pages.hostHidden" };
 
 export type WebVideoOutcome = "floated" | "keptPlaying" | "playingInBackground" | "resumeRefused" | "pausedOnLeaving" | "answerLate" | "departureUndone" | "departureUndoRefused" | "pictureInPictureStarted" | "pictureInPictureRefused" | "returnedToTab";
 
@@ -271,6 +274,7 @@ export type PageEventPayload =
   | { name: "tone"; top?: string; bottom?: string; barDark?: boolean }
   | { name: "drawn"; document?: number }
   | { name: "hosted" }
+  | { name: "savedStateNeeded"; pageId: string }
   | { name: "coverHidden"; reason: "drawn" | "cap"; found: boolean; cover?: string; document?: number }
   | { name: "swipedPastHistory"; direction: PageSwipeDirection }
   | ({ name: "error" } & PageError);

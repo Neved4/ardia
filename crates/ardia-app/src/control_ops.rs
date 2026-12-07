@@ -16,6 +16,7 @@ pub mod media;
 pub mod menus;
 pub mod offscreen;
 pub mod old;
+pub mod page_window_drag;
 #[cfg(test)]
 mod parity;
 pub mod peek;
@@ -395,7 +396,7 @@ pub fn openable_url(value: &str) -> Result<String, String> {
     if url == "about:blank" || internal_page(&url) {
         return Ok(url);
     }
-    if url == "ardia://newtab" || url == "ardia://newtab/" {
+    if ardia_state::tabs::is_new_tab_address(&url) {
         return Ok(String::new());
     }
     match crate::control_decide::url_parts(&url) {

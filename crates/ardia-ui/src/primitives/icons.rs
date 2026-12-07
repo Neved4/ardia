@@ -93,6 +93,7 @@ icons! {
     Return => "return", "<path d=\"M13 3.5v3.75A1.75 1.75 0 0 1 11.25 9H3.5M6.25 6 3.25 9l3 3\"/>";
     Link => "link", "<path d=\"M7 9a3 3 0 0 0 4.24 0l2-2a3 3 0 0 0-4.24-4.24l-.75.75M9 7a3 3 0 0 0-4.24 0l-2 2a3 3 0 0 0 4.24 4.24l.75-.75\"/>";
     Share => "square.and.arrow.up", "<path d=\"M8 1.75v8M5 4.5l3-3 3 3M5.25 6.5h-1A1.25 1.25 0 0 0 3 7.75v5A1.25 1.25 0 0 0 4.25 14h7.5A1.25 1.25 0 0 0 13 12.75v-5a1.25 1.25 0 0 0-1.25-1.25h-1\"/>";
+    LineThree => "line.3.horizontal", "<path d=\"M2.75 4.25h10.5M2.75 8h10.5M2.75 11.75h10.5\"/>";
     Ellipsis => "ellipsis", "<circle cx=\"3.5\" cy=\"8\" r=\"1.15\" fill=\"#000\" stroke=\"none\"/><circle cx=\"8\" cy=\"8\" r=\"1.15\" fill=\"#000\" stroke=\"none\"/><circle cx=\"12.5\" cy=\"8\" r=\"1.15\" fill=\"#000\" stroke=\"none\"/>";
     Tv => "tv", "<rect x=\"1.75\" y=\"2.75\" width=\"12.5\" height=\"8.5\" rx=\"1.5\"/><path d=\"M5.5 13.75h5M8 11.25v2.5\"/>";
     Display => "display", "<rect x=\"1.75\" y=\"2.25\" width=\"12.5\" height=\"8.75\" rx=\"1.25\"/><path d=\"M6.25 11v2.75M9.75 11v2.75M4.75 13.75h6.5\"/>";
@@ -119,6 +120,7 @@ icons! {
     CreditCard => "creditcard", "<rect x=\"1.75\" y=\"3.25\" width=\"12.5\" height=\"9.5\" rx=\"1.75\"/><path d=\"M1.75 6.5h12.5M4.25 10h2.5\"/>";
     Plug => "powerplug", "<path d=\"M5.5 1.75v3M10.5 1.75v3M3.75 4.75h8.5v2.5a4.25 4.25 0 0 1-8.5 0ZM8 11.5v2.75\"/>";
     Window => "macwindow", "<rect x=\"1.75\" y=\"2.75\" width=\"12.5\" height=\"10.5\" rx=\"2\"/><path d=\"M1.75 5.75h12.5\"/>";
+    Square => "square", "<rect x=\"3.5\" y=\"3.5\" width=\"9\" height=\"9\" rx=\"1.25\"/>";
     Tabs => "square.on.square", "<rect x=\"3.75\" y=\"4.75\" width=\"10.5\" height=\"9\" rx=\"1.75\"/><path d=\"M1.75 11V3.75A1.75 1.75 0 0 1 3.5 2h7.25\"/>";
     Wrench => "wrench", "<path d=\"M10.4 2.1a3.5 3.5 0 0 0-4.2 4.6L2.25 10.65a1.6 1.6 0 0 0 2.25 2.25l3.95-3.95a3.5 3.5 0 0 0 4.6-4.2l-2.05 2.05-1.8-.45-.45-1.8Z\"/>";
     Info => "info.circle", "<circle cx=\"8\" cy=\"8\" r=\"6.25\"/><path d=\"M8 7.25v4M8 4.9v.1\"/>";

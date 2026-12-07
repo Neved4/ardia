@@ -52,6 +52,7 @@ class PageView(context: Context, appContext: AppContext) : ExpoView(context, app
     internal val glassTone: PageTone? get() = sentTone
     private var toneSampledSinceBind = false
     private var failedId: String? = null
+    private var restoreRequestedId: String? = null
     private var document = PageDocument()
     private val summaryPresenter = PageSummaryPresenter().also { it.onClose = { dismissSummary(animated = true) } }
     private var summaryLayer: View? = null
@@ -60,12 +61,14 @@ class PageView(context: Context, appContext: AppContext) : ExpoView(context, app
     private val hideSummary = Runnable { if (!summaryPresenter.shown) hideSummaryNow() }
     private var loginChip: android.widget.TextView? = null
     private var touchesLoginChip = false
+    private val savePrompt = com.ardia.logins.LoginSavePrompt()
 
     var pageId: String? = null
     var initialUrl: String? = null
     var title: String? = null
     var isPrivate: Boolean = false
     var savedState: String? = null
+    var waitForSavedState: Boolean = false
     private val toneResamples = MutableStateFlow(0L)
     private var toneSampleRevision = 0L
     private val countDiscardedTone = PendingCounts.counter(context, "page_tone_samples_discarded")
@@ -115,7 +118,10 @@ class PageView(context: Context, appContext: AppContext) : ExpoView(context, app
         val web = PageDrawnWatch.webViewIn(host)
         val x = web?.scrollX ?: 0
         val y = web?.scrollY ?: 0
-        if (web === observedWeb && (x != observedScrollX || y != observedScrollY)) insetSettlement.scrolled(SystemClock.uptimeMillis())
+        if (web != null && web === observedWeb && (x != observedScrollX || y != observedScrollY)) {
+            insetSettlement.scrolled(SystemClock.uptimeMillis())
+            page?.let { PhonePages.pageScrolled(it.id) }
+        }
         observedWeb = web
         observedScrollX = x
         observedScrollY = y
@@ -382,12 +388,18 @@ class PageView(context: Context, appContext: AppContext) : ExpoView(context, app
     fun bind() {
         val id = pageId ?: return
         if (page?.id == id || failedId == id) return
+        if (waitForSavedState && restoreRequestedId == id) return
         unbind()
         val opened = try {
-            PhonePages.open(context, id, PhonePages.setup(initialUrl, title, isPrivate, savedState))
+            PhonePages.open(context, id, initialUrl, title, isPrivate, savedState, waitForSavedState)
         } catch (error: CodedException) {
             failedId = id
             onPageEvent(mapOf("name" to "error", "code" to error.code, "message" to (error.message ?: error.code)))
+            return
+        }
+        if (opened == null) {
+            restoreRequestedId = id
+            onPageEvent(mapOf("name" to "savedStateNeeded", "pageId" to id))
             return
         }
         page = opened
@@ -401,6 +413,7 @@ class PageView(context: Context, appContext: AppContext) : ExpoView(context, app
         (opened as? com.ardia.browser.WebViewPage)?.logins?.let { logins ->
             if (isAttachedToWindow) logins.show(this) else logins.hide(this)
             running.launch { logins.offer.collect { showLoginChip(logins, it) } }
+            running.launch { logins.saveAsk.collect { savePrompt.update(appContext.currentActivity, logins, it) } }
         }
         running.launch { opened.state.collect(::sendState) }
         if (opened is WebViewPage) running.launch { opened.coverNavigationAborted.collect { releaseAbortedSwipeCover() } }
@@ -417,6 +430,7 @@ class PageView(context: Context, appContext: AppContext) : ExpoView(context, app
         dismissSummary(animated = false)
         (page as? com.ardia.browser.WebViewPage)?.logins?.hide(this)
         showLoginChip(null, null)
+        savePrompt.update(null, null, null)
         drawn.reset()
         page?.id?.let { PhonePages.viewLeaves(it, this) }
         scope?.cancel()
@@ -425,6 +439,7 @@ class PageView(context: Context, appContext: AppContext) : ExpoView(context, app
         gestures.page = null
         gestures.detach()
         failedId = null
+        restoreRequestedId = null
         sampled = null
         sentTone = null
         toneSampledSinceBind = false
@@ -465,6 +480,8 @@ class PageView(context: Context, appContext: AppContext) : ExpoView(context, app
         if (view != null && view.parent === host && host.childCount == 1) return
         applyObscuredInsets()
         observedWeb = null
+        observedScrollX = 0
+        observedScrollY = 0
         documentChanged(document.replaced())
         val hadView = host.childCount > 0
         host.removeAllViews()
@@ -478,6 +495,10 @@ class PageView(context: Context, appContext: AppContext) : ExpoView(context, app
         android.os.Trace.beginSection("ardia:webview transfer")
         host.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         android.os.Trace.endSection()
+        val web = PageDrawnWatch.webViewIn(host)
+        observedWeb = web
+        observedScrollX = web?.scrollX ?: 0
+        observedScrollY = web?.scrollY ?: 0
         layOutChildren()
         lab {
             val from = if (owner != null) ", taken from another view (${owner.javaClass.simpleName}${(owner.parent as? PageView)?.let { " of page view ${it.pageId}" } ?: ""})" else ""
@@ -691,7 +712,7 @@ class PageView(context: Context, appContext: AppContext) : ExpoView(context, app
         if (!moment.isVisible || moment.isLoading) return false
         val generation = document.generation
         summaryPresenter.session?.let { current ->
-            if (current.pageId == opened.id && current.document == generation && summaryPresenter.shown && current.phase !is PageSummarySession.Phase.Failed) return true
+            if (current.pageId == opened.id && current.document == generation && summaryPresenter.shown && current.phase !is PageSummarySession.Phase.Failed && current.phase !is PageSummarySession.Phase.Interrupted) return true
         }
         dismissSummary(animated = false)
         val web = opened.view.value
@@ -704,6 +725,7 @@ class PageView(context: Context, appContext: AppContext) : ExpoView(context, app
             document = generation,
             isPrivate = opened.isPrivate,
             title = opened.state.value.title,
+            url = opened.state.value.url.orEmpty(),
             provider = provider,
             writing = PageSummaryWriting.live(account),
             read = { opened.readableContent() },
@@ -718,7 +740,7 @@ class PageView(context: Context, appContext: AppContext) : ExpoView(context, app
         summaryPresenter.shown = true
         layer.visibility = View.VISIBLE
         layOutChildren()
-        if (made.usesChatGPT) summaryWatch = scope?.launch { account.state.collect { if (!it.isConnected) made.chatGPTDisconnected() } }
+        if (made.usesChatGPT || made.isPrivate) summaryWatch = scope?.launch { account.state.collect { made.cloudConnectivityChanged(it.isConnected) } }
         made.start()
         PhonePages.report(opened.id, "page.summaryOpened", "trigger" to trigger.raw, "isPrivate" to opened.isPrivate)
         return true
