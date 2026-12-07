@@ -1266,6 +1266,7 @@ impl RenderOnce for BarView {
                     },
                 ))
         });
+        let shown_closed_count = lane.len();
         let closed_lane = (!lane.is_empty()).then(|| {
             div()
                 .flex()
@@ -1325,7 +1326,7 @@ impl RenderOnce for BarView {
                 ))
         });
         let closed_groups_popup = self.closed_groups_overflow.map(|anchor| {
-            let hidden = self.closed.iter().skip(lane.len());
+            let hidden = self.closed.iter().skip(shown_closed_count);
             let items: Vec<_> = hidden
                 .map(|(id, title)| NativeMenuItem::new(id.as_str(), title.clone(), "folder"))
                 .collect();
