@@ -204,6 +204,15 @@ pub fn url_anchor(c: &Chrome) -> UrlAnchor {
         crate::window::caption_buttons::platform(),
         card.w,
     );
+    let field_floor = if c.state.compact_address_in(c.window.id.as_str()) {
+        if crate::content::toolbar::shows_incognito_badge_for_active(c) {
+            crate::content::toolbar::ToolbarFieldFloor::IncognitoBadge
+        } else {
+            crate::content::toolbar::ToolbarFieldFloor::None
+        }
+    } else {
+        crate::content::toolbar::ToolbarFieldFloor::Address
+    };
     let plan = crate::content::toolbar::plan(
         row,
         (card.w - corner_room).max(0.0),
@@ -211,8 +220,7 @@ pub fn url_anchor(c: &Chrome) -> UrlAnchor {
         sidebar_toggle,
         casting,
         feed.actions_of(&c.window.profile_id).len(),
-        c.state.compact_address_in(c.window.id.as_str()),
-        crate::content::toolbar::shows_incognito_badge_for_active(c),
+        field_floor,
     );
     UrlAnchor {
         left: card.x + plan.field_left,

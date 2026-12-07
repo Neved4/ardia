@@ -1465,6 +1465,13 @@ pub struct ToolbarPlan {
     pub field_width: f32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ToolbarFieldFloor {
+    Address,
+    IncognitoBadge,
+    None,
+}
+
 pub fn plan(
     row: &toolbar::ToolbarRow,
     card_width: f32,
@@ -1472,17 +1479,14 @@ pub fn plan(
     sidebar_toggle: bool,
     casting: bool,
     actions: usize,
-    field_hidden: bool,
-    incognito_badge: bool,
+    field_floor: ToolbarFieldFloor,
 ) -> ToolbarPlan {
     let field_left = breadcrumb_x(sidebar_toggle) - FIELD_TEXT_LEFT;
     let alone = trailing_layout(row, 0, card_radius);
-    let field_floor = if !field_hidden {
-        FIELD_MIN_WIDTH
-    } else if incognito_badge {
-        INCOGNITO_BADGE_MIN_WIDTH
-    } else {
-        0.0
+    let field_floor = match field_floor {
+        ToolbarFieldFloor::Address => FIELD_MIN_WIDTH,
+        ToolbarFieldFloor::IncognitoBadge => INCOGNITO_BADGE_MIN_WIDTH,
+        ToolbarFieldFloor::None => 0.0,
     };
     let room = card_width - field_left - field_floor - alone.items_right - alone.field_right;
     let items = trailing_items(casting, actions, items_fitting(row, room.max(0.0)));
@@ -1721,6 +1725,15 @@ fn pane_bar(c: &Chrome, pane: PaneBar, feed: &ToolbarFeed) -> AnyElement {
     let field_hidden = c.state.compact_address_in(c.window.id.as_str())
         && pane.tab.is_none_or(|tab| tab.pin.is_none());
     let incognito_badge = shows_incognito_badge(c, pane.owns_incognito);
+    let field_floor = if field_hidden {
+        if incognito_badge {
+            ToolbarFieldFloor::IncognitoBadge
+        } else {
+            ToolbarFieldFloor::None
+        }
+    } else {
+        ToolbarFieldFloor::Address
+    };
     let mut plan = plan(
         row,
         width,
@@ -1728,8 +1741,7 @@ fn pane_bar(c: &Chrome, pane: PaneBar, feed: &ToolbarFeed) -> AnyElement {
         sidebar_toggle,
         casting,
         shown_actions,
-        field_hidden,
-        incognito_badge,
+        field_floor,
     );
     let split_room = split_trailing(row);
     if pane.in_split {
@@ -2340,8 +2352,7 @@ mod tests {
             true,
             false,
             0,
-            false,
-            false,
+            ToolbarFieldFloor::Address,
         );
         assert_eq!(plan.field_left, 145.0);
         assert!((plan.field_left + plan.field_width - (1300.0 - 6.2)).abs() < 1e-3);
@@ -2356,10 +2367,17 @@ mod tests {
             true,
             false,
             20,
-            false,
-            false,
+            ToolbarFieldFloor::Address,
         );
-        let hidden = plan(&toolbar::REGULAR, 400.0, 10.0, true, false, 20, true, false);
+        let hidden = plan(
+            &toolbar::REGULAR,
+            400.0,
+            10.0,
+            true,
+            false,
+            20,
+            ToolbarFieldFloor::None,
+        );
         assert!(hidden.items.actions > shown.items.actions);
         assert!(hidden.field_width >= 0.0);
         assert!(hidden.field_left + hidden.field_width <= 400.0);
@@ -2403,8 +2421,7 @@ mod tests {
             true,
             false,
             20,
-            false,
-            false,
+            ToolbarFieldFloor::Address,
         );
         assert!(narrow.field_width >= FIELD_MIN_WIDTH - 1e-3);
         assert!(narrow.items.overflow);
