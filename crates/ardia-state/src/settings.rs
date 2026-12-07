@@ -905,11 +905,8 @@ mod tests {
         assert_eq!(keys.len(), SETTINGS.len());
         assert_eq!(Settings::from_value(Some(&Value::Object(fields))), defaults);
         assert_eq!(SETTINGS.len(), 144);
-<<<<<<< HEAD
+        assert_eq!(SETTINGS.len(), 145);
         assert_eq!(SETTINGS.iter().filter(|s| !s.config_file).count(), 18);
-=======
-        assert_eq!(SETTINGS.iter().filter(|s| !s.config_file).count(), 19);
->>>>>>> 67e99314e (feat(settings): add the tabAddressStyle setting)
     }
 
     #[test]
