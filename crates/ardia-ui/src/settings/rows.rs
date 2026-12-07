@@ -639,7 +639,7 @@ const TAB_ADDRESS_STYLES: Cards = &[
     (
         "separate",
         "Separate",
-        "The address sits above the page, as always.",
+        "Keeps the address field in its configured position.",
     ),
     (
         "compact",

@@ -55,7 +55,7 @@ Ardia never creates the folder. `ardia config init` does, or the user does.
   `engineSwitchAsksAboutUnsavedWork`, `engineSwitchCarriesSiteData`, `webKitFraudWarnings`. `searchEngine` must name an engine that already exists (built in, or
   one the user added in Settings).
 - `tabAddressStyle` (`separate` or `compact`, default `separate`) is Settings › Tabs › Layout › Tab address. `separate`
-  keeps the address above the page, as before. `compact` shows the page's host in the active tab (a row in the vertical
+  keeps the address field in its configured position. `compact` shows the page's host in the active tab (a row in the vertical
   sidebar, a chip in the top strip) and drops the address field from the toolbar and the sidebar. Minimalism and Little
   Ardia keep their address field either way. A second click on the active tab opens the editable address
   (`spec/omnibox-ux.md`, Compact tab address).
