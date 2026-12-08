@@ -1418,6 +1418,8 @@ fn favicon_speaker_badge(
             })
             .into_any_element()
     }
+}
+
 fn compact_chip_title(c: &Chrome, tab: &Tab, active: bool) -> Option<SharedString> {
     let title = crate::sidebar::strip_modes::short_title(&c.window.id, &tab.id)
         .map(SharedString::from)
