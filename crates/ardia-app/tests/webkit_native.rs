@@ -58,6 +58,7 @@ mod macos {
 <img src="/youtube-ad-resource">
 <video src="/youtube-video-resource" autoplay muted preload="auto"></video>
 "#;
+    const YOUTUBE_VIDEO: &[u8] = include_bytes!("../resources/youtube-video-standin.mp4");
 
     const UPLOAD: &str = r#"<!doctype html><title>upload</title><input id="one" type="file" accept="image/*,.txt"><input id="many" type="file" multiple>
 <script>for (const field of document.querySelectorAll("input")) field.addEventListener("change", () => { document.body.dataset[field.id] = [...field.files].map((f) => f.name).join(","); });</script>"#;
@@ -129,9 +130,7 @@ mod macos {
                 "",
                 b"{\"playabilityStatus\":\"OK\"}".to_vec(),
             ),
-            "/youtube-video-resource" => {
-                ("200 OK", "video/mp4", "", vec![0; 32])
-            }
+            "/youtube-video-resource" => ("200 OK", "video/mp4", "", YOUTUBE_VIDEO.to_vec()),
             "/hsts" => (
                 "200 OK",
                 "text/html",
@@ -1308,6 +1307,10 @@ document.dispatchEvent(new MouseEvent("click", {{ bubbles: true, cancelable: tru
                 .lock()
                 .is_ok_and(|requests| requests.contains("/youtube-video-resource"))
         });
+        let video_loaded = evaluated_on(
+            &youtube_tab,
+            "const video = document.querySelector('video'); post('result', String(video.readyState > 0 && video.error === null))",
+        );
         let cosmetic_visibility = evaluated_on(
             &youtube_tab,
             concat!(
@@ -1323,6 +1326,7 @@ document.dispatchEvent(new MouseEvent("click", {{ bubbles: true, cancelable: tru
             youtube_loaded
                 && player.as_deref() == Some("200")
                 && video_requested
+                && video_loaded.as_deref() == Some("true")
                 && cosmetic_visibility.as_deref() == Some("[\"none\",\"block\"]")
                 && youtube_requests.as_ref().is_some_and(|requests| {
                     requests.contains("/youtubei/v1/player")
