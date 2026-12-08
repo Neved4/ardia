@@ -650,6 +650,7 @@ fn tile(
         .flex()
         .items_center()
         .justify_center()
+        .when(expanded, |this| this.justify_start())
         .when(drag::is_dragged(c, &tab.id), |this| this.invisible())
         .when(
             !expanded && glass && !quiet && !joined && !(bare && !active && !selected),
