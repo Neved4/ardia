@@ -1617,7 +1617,14 @@ impl BrowserWindowView {
             return;
         };
         if !matches!(&msg, Msg::PressCompactTopApp(..)) {
-            self.ui.compact_top_app_click_armed = None;
+            let active = self
+                .state
+                .active_tab(self.window_id.as_str())
+                .map(|tab| tab.id.clone());
+            self.ui.compact_top_app_click_armed = compact_address::reconcile_top_app_click_arm(
+                self.ui.compact_top_app_click_armed.take(),
+                active.as_ref(),
+            );
         }
         match msg {
             Msg::Command(id) if crate::onboarding::tour::handle(&id, cx) => cx.notify(),
@@ -2449,6 +2456,14 @@ impl BrowserWindowView {
             self.ui.compact_top_app_click_armed = None;
             if expand_in_place {
                 self.top_app_expansion(Some(tab.clone()), true, cx);
+                if let Some(epoch) = self
+                    .ui
+                    .top_app_expansion
+                    .as_ref()
+                    .map(|(_, _, epoch)| *epoch)
+                {
+                    self.top_app_expansion_hover(tab.clone(), epoch, true, cx);
+                }
             }
             self.press_compact_address(tab, window, cx);
             return;
@@ -2507,14 +2522,11 @@ impl BrowserWindowView {
         hovered: bool,
         cx: &mut Context<Self>,
     ) {
-        if !self
-            .ui
-            .top_app_expansion
-            .as_ref()
-            .is_some_and(|(current, open, current_epoch)| {
-                current == &tab && *open && *current_epoch == epoch
-            })
-        {
+        if !compact_address::top_app_expansion_hover_is_current(
+            self.ui.top_app_expansion.as_ref(),
+            &tab,
+            epoch,
+        ) {
             return;
         }
         if hovered {
@@ -2530,10 +2542,10 @@ impl BrowserWindowView {
                 .timer(std::time::Duration::from_millis(180))
                 .await;
             let _ = view.update(cx, |view, cx| {
-                if view.ui.top_app_expansion.as_ref().is_some_and(
-                    |(current, open, current_epoch)| {
-                        current == &tab && *open && *current_epoch == epoch
-                    },
+                if compact_address::top_app_expansion_hover_is_current(
+                    view.ui.top_app_expansion.as_ref(),
+                    &tab,
+                    epoch,
                 ) {
                     view.top_app_expansion(Some(tab), false, cx);
                 }

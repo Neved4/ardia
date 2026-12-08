@@ -62,6 +62,20 @@ pub fn should_expand_top_app(armed: Option<&TabId>, active: Option<&TabId>, tab:
     armed == Some(tab) && active == Some(tab)
 }
 
+pub fn reconcile_top_app_click_arm(armed: Option<TabId>, active: Option<&TabId>) -> Option<TabId> {
+    armed.filter(|tab| active == Some(tab))
+}
+
+pub fn top_app_expansion_hover_is_current(
+    current: Option<&(TabId, bool, u64)>,
+    tab: &TabId,
+    epoch: u64,
+) -> bool {
+    current.is_some_and(|(current_tab, open, current_epoch)| {
+        current_tab == tab && *open && *current_epoch == epoch
+    })
+}
+
 pub fn shown_text(phase: Option<Phase>, url: &str, title: SharedString) -> Option<SharedString> {
     match phase {
         Some(Phase::Edit | Phase::Full) => Some(SharedString::from(url.to_owned())),
@@ -172,5 +186,40 @@ mod tests {
         assert!(!should_expand_top_app(Some(&id), None, &id));
         assert!(should_expand_top_app(Some(&id), Some(&id), &id));
         assert!(!should_expand_top_app(Some(&id), Some(&tab("b")), &id));
+    }
+
+    #[test]
+    fn an_armed_top_app_survives_unrelated_events_while_it_stays_active() {
+        let id = tab("a");
+        assert_eq!(
+            reconcile_top_app_click_arm(Some(id.clone()), Some(&id)),
+            Some(id.clone())
+        );
+        assert_eq!(reconcile_top_app_click_arm(Some(id), Some(&tab("b"))), None);
+    }
+
+    #[test]
+    fn expansion_rearm_ignores_stale_tile_leave_and_accepts_lane_leave() {
+        let id = tab("a");
+        assert!(top_app_expansion_hover_is_current(
+            Some(&(id.clone(), true, 8)),
+            &id,
+            8
+        ));
+        assert!(!top_app_expansion_hover_is_current(
+            Some(&(id.clone(), true, 9)),
+            &id,
+            8
+        ));
+        assert!(top_app_expansion_hover_is_current(
+            Some(&(id.clone(), true, 9)),
+            &id,
+            9
+        ));
+        assert!(!top_app_expansion_hover_is_current(
+            Some(&(id.clone(), false, 8)),
+            &id,
+            8
+        ));
     }
 }
