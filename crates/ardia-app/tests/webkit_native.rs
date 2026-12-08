@@ -252,8 +252,8 @@ mod macos {
         let rule = r#"{"action":{"type":"block"},"trigger":{"url-filter":"blocked-by-rules"}}"#;
         let youtube_ad =
             r#"{"action":{"type":"block"},"trigger":{"url-filter":"youtube-ad-resource"}}"#;
-        let youtube_cosmetic = r#"{"action":{"selector":"#youtube-ad-slot","type":"css-display-none"},
-            "trigger":{"url-filter":".*"}}"#;
+        let youtube_cosmetic = r##"{"action":{"selector":"#youtube-ad-slot","type":"css-display-none"},
+            "trigger":{"url-filter":".*"}}"##;
         let _ = std::fs::write(
             folder.join("native.rules"),
             deflate(&format!(

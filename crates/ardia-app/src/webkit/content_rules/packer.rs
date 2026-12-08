@@ -234,7 +234,11 @@ mod tests {
                 .replace('*', ".*");
             let converted = format!(
                 r#"{{"action":{{"type":"{}"}},"trigger":{{"url-filter":"{}"}}}}"#,
-                if tag == "a30" { "ignore-previous-rules" } else { "block" },
+                if tag == "a30" {
+                    "ignore-previous-rules"
+                } else {
+                    "block"
+                },
                 pattern
             );
             source.push_str(tag);
