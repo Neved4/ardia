@@ -663,6 +663,7 @@ fn read_manifest(backup: &Path) -> Option<(Vec<Listed>, String)> {
 
 fn kept_document(name: &str) -> bool {
     name != ADOPTED_FILE
+        && !name.starts_with("sync-journal-")
         && !name.starts_with('.')
         && (name.ends_with(".json") || name.ends_with(".nns"))
 }
