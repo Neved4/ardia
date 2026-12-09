@@ -129,12 +129,7 @@ fn reconciled_engine_history(
         .collect();
     let started: HashMap<String, &HistoryEntry> = started
         .iter()
-        .map(|entry| {
-            (
-                ardia_state::omnibox::suggest::page_key(&entry.url),
-                entry,
-            )
-        })
+        .map(|entry| (ardia_state::omnibox::suggest::page_key(&entry.url), entry))
         .collect();
     let retained: Vec<HistoryEntry> = kept
         .iter()
@@ -286,9 +281,7 @@ impl AppCoordinator {
                             .is_some_and(|rows| rows.len() < MAX_ENTRIES);
                         let mut engine_urls: std::collections::HashSet<String> = engine
                             .iter()
-                            .map(|entry| {
-                                ardia_state::omnibox::suggest::page_key(&entry.url)
-                            })
+                            .map(|entry| ardia_state::omnibox::suggest::page_key(&entry.url))
                             .collect();
                         let kept: Vec<HistoryEntry> = current_state
                             .history_of(&profile)
@@ -308,10 +301,7 @@ impl AppCoordinator {
                             .lock()
                             .engine_history_urls
                             .insert(profile.clone(), engine_urls);
-                        me.dispatch_quietly(Action::ReplaceHistory {
-                            entries,
-                            profile,
-                        });
+                        me.dispatch_quietly(Action::ReplaceHistory { entries, profile });
                     }
                     Err(problem) => {
                         log::warn!("{profile}'s history couldn't be read: {problem}");
