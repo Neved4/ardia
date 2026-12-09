@@ -295,7 +295,7 @@ test("an Apple Silicon stable carries the latest release's appcast-x86_64.xml in
 
   const carried = setup(t, { arch: "arm64", version: stable, releasesWith: { "v0.2.50": { "appcast.xml": armFeed, "appcast-x86_64.xml": intelFeed } } }).run(["--dry-run"]);
   assert.equal(carried.status, 0, carried.err + carried.out);
-  assert.match(create(carried), / <work>\/intel-feed\/appcast-x86_64\.xml$/);
+  assert.match(create(carried), / <work>\/intel-feed\/appcast-x86_64\.xml -- /);
   assert.match(carried.out, /PASS {2}v0\.2\.50's appcast-x86_64\.xml carries over to v0\.2\.52/);
 
   const none = setup(t, { arch: "arm64", version: stable, releasesWith: { "v0.2.50": { "appcast.xml": armFeed } } }).run(["--dry-run"]);
