@@ -278,6 +278,7 @@ pub struct Bridge {
     pub next_profile_wait: u64,
     pub profile_generations: HashMap<ProfileId, u64>,
     pub history_removals: HashMap<ProfileId, u64>,
+    pub(crate) engine_history_urls: HashMap<ProfileId, HashSet<String>>,
     pub stale_profile_recoveries: HashMap<ProfileId, u32>,
     pub recovering_stale_folders: HashSet<String>,
     pub profile_failures: HashMap<ProfileId, u32>,
