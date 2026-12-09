@@ -1288,6 +1288,7 @@ impl RenderOnce for BarView {
                         false,
                         &p,
                         Some(tip.into()),
+                        true,
                         move |_, _, _| {
                             host.dispatch(Action::RestoreClosed {
                                 id: id.clone(),
@@ -1314,6 +1315,7 @@ impl RenderOnce for BarView {
                     false,
                     &p,
                     Some("More closed groups".into()),
+                    false,
                     move |_, _, cx| {
                         let Some(anchor) = opener.ui.read(cx).rect("closed-groups-overflow") else {
                             return;
