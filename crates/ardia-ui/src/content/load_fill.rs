@@ -264,6 +264,7 @@ pub struct Glide {
     delay: Duration,
     duration: Duration,
     exit: bool,
+    smooth: bool,
 }
 
 impl Glide {
@@ -275,6 +276,7 @@ impl Glide {
             delay: Duration::ZERO,
             duration: Duration::ZERO,
             exit: false,
+            smooth: false,
         }
     }
 
@@ -287,7 +289,11 @@ impl Glide {
             return self.to;
         }
         let t = (elapsed - self.delay).as_secs_f32() / self.duration.as_secs_f32();
-        let eased = if self.exit {
+        let eased = if self.smooth {
+            let t = t.clamp(0.0, 1.0);
+            let curve = 4.6;
+            (1.0 - (-curve * t).exp()) / (1.0 - (-curve).exp())
+        } else if self.exit {
             ease_exit(t)
         } else {
             ease_enter(t)
@@ -312,6 +318,19 @@ impl Glide {
             delay,
             duration,
             exit,
+            smooth: false,
+        };
+    }
+
+    fn follow(&mut self, to: f32, duration: Duration, now: Instant) {
+        *self = Glide {
+            from: self.value(now),
+            to,
+            start: now,
+            delay: Duration::ZERO,
+            duration,
+            exit: false,
+            smooth: true,
         };
     }
 
@@ -392,7 +411,7 @@ impl LoadFill {
         if still {
             self.filled.set(to, now);
         } else {
-            self.filled.go(to, PROGRESS, Duration::ZERO, false, now);
+            self.filled.follow(to, PROGRESS, now);
         }
     }
 
@@ -808,6 +827,28 @@ mod tests {
         fill.sync(false, 1.0, 500.0, update + PROGRESS, false);
         assert_eq!(fill.phase, Phase::Finishing);
         assert!((fill.frame(update + PROGRESS + FINISH).filled - 1.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn frequent_progress_updates_keep_the_fill_moving_between_targets() {
+        let t0 = Instant::now();
+        let mut fill = LoadFill::new(t0);
+        fill.sync(true, 0.1, 500.0, t0, false);
+        fill.sync(true, 0.1, 500.0, t0 + LASTING_AFTER, false);
+        let shown = t0 + LASTING_AFTER + SHOW;
+        let mut previous = fill.frame(shown).filled;
+
+        for update_index in 0..8 {
+            let at = shown + Duration::from_millis(update_index * 50);
+            let target = 0.2 + update_index as f32 * 0.08;
+            fill.sync(true, target, 500.0, at, false);
+            let during = fill.frame(at + Duration::from_millis(25)).filled;
+            assert!(
+                during > previous,
+                "fill stalled at {during} after {previous}"
+            );
+            previous = during;
+        }
     }
 
     #[test]
