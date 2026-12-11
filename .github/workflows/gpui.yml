@@ -413,10 +413,10 @@ jobs:
           Chromium, so web pages don't load: use it to try the change's UI.
 
           It starts only with a scratch folder of its own and never opens your Ardia
-          profile. Opened by double-click it says "Ardia couldn't start" and quits, so
-          open it from Terminal:
+          profile. Double-clicked, it says "Ardia couldn't start" and quits, so start it
+          from Terminal once the dmg is mounted:
 
-            open -n "/Volumes/$volume/Ardia.app" --args --data-dir ~/ardia-pr-$PR --mock-engine
+            "/Volumes/$volume/Ardia.app/Contents/MacOS/ardia" --data-dir ~/ardia-pr-$PR --mock-engine
 
           macOS refuses an app Apple hasn't notarized when a browser downloaded it.
           Download the artifact with the GitHub CLI, which doesn't mark it:

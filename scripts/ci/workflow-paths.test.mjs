@@ -202,7 +202,7 @@ test("gpui.yml uploads a dmg of every ready pull request's macOS bundle and GPUI
   assert.match(bundle, /^    if: \$\{\{ !cancelled\(\) && needs\.plan\.result == 'success' && needs\.plan\.outputs\.macos == 'true' \}\}$/m, "the bundle runs for every non-draft change, a macOS-only one too");
   assert.match(bundle, /hdiutil create -quiet -volname "\$volume" -srcfolder "\$RUNNER_TEMP\/gpui-app\/Ardia\.app" -srcfolder "\$readme" -ov -format UDZO "\$DMG"/);
   assert.match(bundle, /^          volume="Ardia-PR-\$PR"$/m);
-  assert.match(bundle, /^            open -n "\/Volumes\/\$volume\/Ardia\.app" --args --data-dir ~\/ardia-pr-\$PR --mock-engine$/m, "the dmg says how to start the mock-engine build on a scratch folder, the only way it starts");
+  assert.match(bundle, /^            "\/Volumes\/\$volume\/Ardia\.app\/Contents\/MacOS\/ardia" --data-dir ~\/ardia-pr-\$PR --mock-engine$/m, "the dmg says how to start the mock-engine build on a scratch folder, the only way it starts");
   assert.match(bundle, /^            gh run download \$GITHUB_RUN_ID -R \$GITHUB_REPOSITORY -n \$ARTIFACT$/m);
   assert.match(bundle, /^            cat "\$readme"$/m, "the job summary repeats the dmg's README");
   assert.match(bundle, /^          hdiutil verify -quiet "\$DMG"$/m, "a corrupt dmg fails the job instead of being uploaded");
