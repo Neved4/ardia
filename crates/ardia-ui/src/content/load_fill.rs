@@ -793,6 +793,24 @@ mod tests {
     }
 
     #[test]
+    fn frequent_chromium_updates_retarget_the_field_without_a_jump_and_finish_cleanly() {
+        let t0 = Instant::now();
+        let mut fill = LoadFill::new(t0);
+        fill.sync(true, 0.1, 500.0, t0, false);
+        fill.sync(true, 0.1, 500.0, t0 + LASTING_AFTER, false);
+        let shown = t0 + LASTING_AFTER + SHOW;
+        fill.sync(true, 0.3, 500.0, shown, false);
+        let before = fill.frame(shown + Duration::from_millis(80)).filled;
+        let update = shown + Duration::from_millis(80);
+        fill.sync(true, 0.5, 500.0, update, false);
+        assert!((fill.frame(update).filled - before).abs() < 1e-4);
+        assert!((fill.frame(update + PROGRESS).filled - 0.5).abs() < 1e-4);
+        fill.sync(false, 1.0, 500.0, update + PROGRESS, false);
+        assert_eq!(fill.phase, Phase::Finishing);
+        assert!((fill.frame(update + PROGRESS + FINISH).filled - 1.0).abs() < 1e-4);
+    }
+
+    #[test]
     fn stalled_progress_starts_a_gentle_pulse() {
         let t0 = Instant::now();
         let mut fill = LoadFill::new(t0);

@@ -11,7 +11,6 @@ use gpui::{
     ScrollDelta, ScrollEvent, SharedString, Styled, TouchPhase, Window, div, prelude::*,
 };
 
-use crate::content::load_fill::{LoadFill, LoadFrame};
 use crate::host::UiHost;
 use crate::icon_picker::symbols::SymbolWeight;
 use crate::msg::{Emit, Msg};
@@ -226,10 +225,11 @@ pub const STATUS_HIDE: Duration = Duration::from_millis(250);
 pub const STATUS_HIDE_DELAY: Duration = Duration::from_millis(180);
 pub const LOADING_SHOW_AFTER: Duration = crate::content::load_fill::LASTING_AFTER;
 pub const LOADING_LONG_SHOW: Duration = Duration::from_secs(10);
-pub const LOADING_GLOW_WIDTH: f32 = 280.0;
-pub const LOADING_GLOW_PAGE_SHARE: f32 = 0.8;
-pub const LOADING_GLOW_HEIGHT: f32 = 48.0;
-pub const LOADING_GLOW_EDGE_SHARE: f32 = 0.4;
+pub const LOADING_PILL_WIDTH: f32 = 140.0;
+pub const LOADING_PILL_HEIGHT: f32 = 10.0;
+pub const LOADING_PILL_LOOP: Duration = Duration::from_secs(1);
+pub const LOADING_PILL_FINISH: Duration = Duration::from_millis(250);
+pub const LOADING_PILL_SEGMENT: f32 = 0.32;
 pub const NOTICE_HEIGHT: f32 = 28.0;
 pub const TAB_SWIPE_DISTANCE: f32 = 16.0;
 pub const HAIRLINE: f32 = 0.5;
@@ -728,9 +728,11 @@ impl StatusPresence {
 #[derive(Clone, Debug, Default)]
 struct LoadingPresence {
     tab: Option<TabId>,
-    fill: Option<LoadFill>,
     loading_since: Option<Instant>,
+    shown_since: Option<Instant>,
+    finished_at: Option<Instant>,
     long_counted: bool,
+    reduce_motion: bool,
 }
 
 impl LoadingPresence {
@@ -744,12 +746,26 @@ impl LoadingPresence {
     }
 
     fn shown(&self, now: Instant) -> bool {
-        self.fill.as_ref().is_some_and(|fill| fill.shown(now))
+        self.shown_since.is_some()
+            && self
+                .finished_at
+                .is_none_or(|at| now < at + LOADING_PILL_FINISH)
     }
 
     fn sync(&mut self, load: LoadingInput, now: Instant) -> bool {
+        self.reduce_motion = load.reduce_motion;
         if load.loading {
             let since = *self.loading_since.get_or_insert(now);
+            if self.finished_at.is_some() {
+                self.shown_since = None;
+                self.finished_at = None;
+            }
+            if self.shown_since.is_none()
+                && now.saturating_duration_since(since) >= LOADING_SHOW_AFTER
+            {
+                self.shown_since = Some(since + LOADING_SHOW_AFTER);
+                ardia_telemetry::counts::count("loading_pill_shows");
+            }
             if !self.long_counted
                 && now.saturating_duration_since(since) >= LOADING_LONG_SHOW + LOADING_SHOW_AFTER
             {
@@ -760,28 +776,64 @@ impl LoadingPresence {
             if self.loading_since.is_some() && !self.shown(now) {
                 ardia_telemetry::counts::count("loading_pill_skips");
             }
+            if self.loading_since.is_some() && self.finished_at.is_none() && self.shown(now) {
+                self.finished_at = Some(now);
+            }
             self.loading_since = None;
             self.long_counted = false;
         }
-        let fill = self
-            .fill
-            .get_or_insert_with(|| LoadFill::counting(now, "loading_pill_shows"));
-        fill.sync(
-            load.loading,
-            load.progress,
-            loading_glow_width(load.page_width),
-            now,
-            load.reduce_motion,
-        );
-        fill.animating(now)
+        self.shown(now) || load.loading && self.loading_since.is_some()
     }
 
-    fn frame(&self, now: Instant) -> Option<LoadFrame> {
-        self.fill
-            .as_ref()
-            .filter(|fill| fill.shown(now))
-            .map(|fill| fill.frame(now))
+    fn frame(&self, now: Instant, reduce_motion: bool) -> Option<LoadingPillFrame> {
+        let since = self.shown_since?;
+        if let Some(finished) = self.finished_at {
+            let t = now.saturating_duration_since(finished).as_secs_f32()
+                / LOADING_PILL_FINISH.as_secs_f32();
+            if t >= 1.0 {
+                return None;
+            }
+            let shrink = if reduce_motion { 0.0 } else { t };
+            return Some(LoadingPillFrame {
+                left: shrink / 2.0,
+                width: 1.0 - shrink,
+                opacity: 1.0 - t,
+            });
+        }
+        if reduce_motion {
+            return Some(LoadingPillFrame {
+                left: 0.0,
+                width: 0.5,
+                opacity: 1.0,
+            });
+        }
+        let elapsed = now.saturating_duration_since(since).as_secs_f32();
+        let cycle = elapsed % LOADING_PILL_LOOP.as_secs_f32();
+        let grow = 1.0 / 3.0;
+        let wipe = 2.0 / 3.0;
+        let (left, width) = if cycle < grow {
+            (0.0, LOADING_PILL_SEGMENT * (cycle / grow))
+        } else if cycle < wipe {
+            (
+                (1.0 - LOADING_PILL_SEGMENT) * ((cycle - grow) / (wipe - grow)),
+                LOADING_PILL_SEGMENT,
+            )
+        } else {
+            (0.0, 0.0)
+        };
+        Some(LoadingPillFrame {
+            left,
+            width,
+            opacity: 1.0,
+        })
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct LoadingPillFrame {
+    left: f32,
+    width: f32,
+    opacity: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -1109,8 +1161,8 @@ impl PaneOverlays {
         } else if overlay.unresponsive {
             out.push(unresponsive_dialog(c, page, tab));
         }
-        if let Some(frame) = self.loading.frame(now) {
-            out.push(loading_glow(c, page, frame));
+        if let Some(frame) = self.loading.frame(now, self.loading.reduce_motion) {
+            out.push(loading_pill(c, page, frame));
         }
         if let Some(control) = self.control.shown.as_ref() {
             let appear = self.control.appear.map_or(0.0, |a| a.value(now));
@@ -1634,31 +1686,35 @@ fn unresponsive_dialog(c: &Chrome, page: Rect, tab: &TabId) -> AnyElement {
         .into_any_element()
 }
 
-pub fn loading_glow_width(page_width: f32) -> f32 {
-    LOADING_GLOW_WIDTH.min(page_width.max(0.0) * LOADING_GLOW_PAGE_SHARE)
-}
-
-fn loading_glow(c: &Chrome, page: Rect, frame: LoadFrame) -> AnyElement {
-    use crate::content::load_fill::{centred_fade, edge_layers};
-    let width = loading_glow_width(page.w);
-    let height = LOADING_GLOW_HEIGHT.min(page.h.max(0.0));
+fn loading_pill(c: &Chrome, page: Rect, frame: LoadingPillFrame) -> AnyElement {
+    let width = loading_pill_width(page.w);
+    let color = crate::content::toolbar::field_load_color(c);
     div()
-        .id("loading-glow")
+        .id("loading-pill")
         .a11y(Role::ProgressIndicator, "Loading page")
-        .debug_selector(|| "loading-glow".into())
+        .debug_selector(|| "loading-pill".into())
         .absolute()
         .left(px(page.x + (page.w - width) / 2.0))
-        .top(px(page.y))
+        .top(px(page.y + 16.0))
         .w(px(width))
-        .h(px(height))
-        .child(edge_layers(
-            frame,
-            crate::content::toolbar::field_load_color(c),
-            width,
-            height,
-            &centred_fade(LOADING_GLOW_EDGE_SHARE),
-        ))
+        .h(px(LOADING_PILL_HEIGHT))
+        .rounded_full()
+        .bg(color.opacity(0.16 * frame.opacity))
+        .child(
+            div()
+                .absolute()
+                .left(px(width * frame.left))
+                .top_0()
+                .w(px(width * frame.width))
+                .h(px(LOADING_PILL_HEIGHT))
+                .rounded_full()
+                .bg(color.opacity(frame.opacity)),
+        )
         .into_any_element()
+}
+
+fn loading_pill_width(page_width: f32) -> f32 {
+    LOADING_PILL_WIDTH.min(page_width.max(0.0))
 }
 
 fn control_pill_badge(c: &Chrome, control: &ProgramControl, line: &str) -> AnyElement {
@@ -2152,14 +2208,68 @@ mod tests {
         let start = Instant::now();
         let mut pill = LoadingPresence::default();
         assert!(pill.sync(load(true, 0.2), start));
-        assert!(pill.frame(start).is_none());
+        assert!(pill.frame(start, false).is_none());
         assert!(!pill.sync(load(false, 1.0), start + Duration::from_millis(100)));
-        assert!(pill.frame(start + Duration::from_millis(100)).is_none());
+        assert!(
+            pill.frame(start + Duration::from_millis(100), false)
+                .is_none()
+        );
     }
 
     #[test]
-    fn the_glow_light_follows_the_pages_progress() {
-        use crate::content::load_fill::PROGRESS;
+    fn the_pill_loops_independently_of_chromium_progress() {
+        let start = Instant::now();
+        let mut pill = LoadingPresence::default();
+        pill.sync(load(true, 0.1), start);
+        pill.sync(load(true, 0.8), start + LOADING_SHOW_AFTER);
+        let grow = pill
+            .frame(
+                start + LOADING_SHOW_AFTER + Duration::from_millis(160),
+                false,
+            )
+            .expect("visible during the grow phase");
+        let wipe = pill
+            .frame(
+                start + LOADING_SHOW_AFTER + Duration::from_millis(500),
+                false,
+            )
+            .expect("visible during the wipe phase");
+        let rest = pill
+            .frame(
+                start + LOADING_SHOW_AFTER + Duration::from_millis(800),
+                false,
+            )
+            .expect("still shown during the rest phase");
+        assert!(grow.width > 0.0 && grow.width < LOADING_PILL_SEGMENT);
+        assert!(wipe.left > 0.0 && (wipe.width - LOADING_PILL_SEGMENT).abs() < 1e-4);
+        assert_eq!(rest.width, 0.0);
+        assert_eq!(grow.opacity, 1.0);
+    }
+
+    #[test]
+    fn a_completed_load_fills_then_shrinks_and_fades_the_pill() {
+        let start = Instant::now();
+        let mut pill = LoadingPresence::default();
+        pill.sync(load(true, 0.2), start);
+        let shown = start + LOADING_SHOW_AFTER;
+        pill.sync(load(true, 0.2), shown);
+        let done = shown + Duration::from_millis(350);
+        pill.sync(load(false, 1.0), done);
+        let completed = pill.frame(done, false).expect("completion starts full");
+        assert_eq!(
+            (completed.left, completed.width, completed.opacity),
+            (0.0, 1.0, 1.0)
+        );
+        let halfway = done + LOADING_PILL_FINISH / 2;
+        pill.sync(load(false, 1.0), halfway);
+        let fading = pill.frame(halfway, false).expect("completion is fading");
+        assert!((fading.width - 0.5).abs() < 1e-4);
+        assert!((fading.opacity - 0.5).abs() < 1e-4);
+        assert!(pill.frame(done + LOADING_PILL_FINISH, false).is_none());
+    }
+
+    #[test]
+    fn tab_switches_reset_the_pill_and_interrupted_loads_complete_cleanly() {
         fn on(overlays: &mut PaneOverlays, tab: &str, load: LoadingInput, at: Instant) -> bool {
             overlays.sync(
                 OverlayInput {
@@ -2176,85 +2286,57 @@ mod tests {
         on(&mut overlays, "a", load(true, 0.2), start);
         let shown = start + LOADING_SHOW_AFTER;
         on(&mut overlays, "a", load(true, 0.2), shown);
-        let glow = &overlays.loading;
-        let early = glow.frame(shown + PROGRESS).expect("a lasting load shows");
-        assert!((early.filled - 0.2).abs() < 1e-3, "filled {}", early.filled);
-        let later = shown + Duration::from_millis(400);
-        on(&mut overlays, "a", load(true, 0.5), later);
-        let glow = &overlays.loading;
-        let mid = glow.frame(later + PROGRESS / 2).expect("still loading");
-        assert!(mid.filled > early.filled && mid.filled < 0.5);
-        let moved = glow.frame(later + PROGRESS).expect("still loading");
-        assert!((moved.filled - 0.5).abs() < 1e-3, "filled {}", moved.filled);
-        assert_eq!(moved.comet, 0.0);
-
-        let switched = later + PROGRESS;
+        let switched = shown + Duration::from_millis(400);
         on(&mut overlays, "b", load(true, 0.15), switched);
         assert!(
-            overlays.loading.frame(switched).is_none(),
-            "a's glow carried to b"
+            overlays.loading.frame(switched, false).is_none(),
+            "a's pill carried to b"
         );
         let b_shown = switched + LOADING_SHOW_AFTER;
         on(&mut overlays, "b", load(true, 0.15), b_shown);
-        let b = overlays
-            .loading
-            .frame(b_shown + PROGRESS)
-            .expect("b's lasting load shows");
-        assert!((b.filled - 0.15).abs() < 1e-3, "filled {}", b.filled);
-        let loaded = b_shown + PROGRESS;
-        assert!(!on(&mut overlays, "c", load(false, 1.0), loaded));
+        assert!(overlays.loading.frame(b_shown, false).is_some());
+        let loaded = b_shown + Duration::from_millis(100);
+        on(&mut overlays, "b", load(false, 1.0), loaded);
+        let completed = overlays.loading.frame(loaded, false).unwrap();
+        assert_eq!((completed.width, completed.opacity), (1.0, 1.0));
+        let resumed = loaded + Duration::from_millis(80);
+        on(&mut overlays, "b", load(true, 0.3), resumed);
+        assert!(overlays.loading.frame(resumed, false).is_none());
+        let switched_again = resumed + Duration::from_millis(50);
+        on(&mut overlays, "c", load(false, 1.0), switched_again);
         assert!(
-            overlays.loading.frame(loaded).is_none(),
-            "b's finish swept over c"
+            overlays.loading.frame(switched_again, false).is_none(),
+            "b's loading state carried to c"
         );
     }
 
     #[test]
-    fn a_finished_load_sweeps_the_glow_across_then_fades_it_like_the_field() {
-        use crate::content::load_fill::{FINISH, HIDE, HOLD};
-        let start = Instant::now();
-        let mut glow = LoadingPresence::default();
-        glow.sync(load(true, 0.3), start);
-        glow.sync(load(true, 0.3), start + LOADING_SHOW_AFTER);
-        let done = start + Duration::from_millis(600);
-        assert!(glow.sync(load(false, 1.0), done));
-        let swept = glow.frame(done + FINISH).expect("the sweep is still on");
-        assert!((swept.filled - 1.0).abs() < 1e-3);
-        assert!((swept.comet - 1.0).abs() < 1e-3);
-        assert!((swept.opacity - 1.0).abs() < 1e-3);
-        let fading = glow
-            .frame(done + FINISH + HOLD + HIDE / 2)
-            .expect("fading out");
-        assert!(fading.opacity > 0.0 && fading.opacity < 1.0);
-        let gone = done + FINISH + HOLD + HIDE;
-        assert!(!glow.sync(load(false, 1.0), gone));
-        assert!(glow.frame(gone).is_none());
-    }
-
-    #[test]
-    fn reduced_motion_jumps_the_glow_to_its_progress_and_finish() {
+    fn reduced_motion_uses_a_static_pill_and_fades_completion_without_shrinking() {
         let start = Instant::now();
         let still = |loading: bool, progress: f32| LoadingInput {
             reduce_motion: true,
             ..load(loading, progress)
         };
-        let mut glow = LoadingPresence::default();
-        glow.sync(still(true, 0.4), start);
+        let mut pill = LoadingPresence::default();
+        pill.sync(still(true, 0.4), start);
         let shown = start + LOADING_SHOW_AFTER;
-        glow.sync(still(true, 0.4), shown);
-        let frame = glow.frame(shown).expect("a lasting load shows");
-        assert!((frame.filled - 0.4).abs() < 1e-3);
+        pill.sync(still(true, 0.4), shown);
+        let frame = pill
+            .frame(shown + Duration::from_millis(400), true)
+            .unwrap();
+        assert_eq!((frame.left, frame.width, frame.opacity), (0.0, 0.5, 1.0));
         let done = shown + Duration::from_millis(100);
-        glow.sync(still(false, 1.0), done);
-        let finished = glow.frame(done).expect("the finish holds");
-        assert_eq!((finished.filled, finished.comet), (1.0, 1.0));
+        pill.sync(still(false, 1.0), done);
+        let finished = pill.frame(done + LOADING_PILL_FINISH / 2, true).unwrap();
+        assert_eq!(finished.width, 1.0);
+        assert!((finished.opacity - 0.5).abs() < 1e-4);
     }
 
     #[test]
-    fn the_glow_fits_narrow_pages() {
-        assert_eq!(loading_glow_width(1200.0), LOADING_GLOW_WIDTH);
-        assert_eq!(loading_glow_width(200.0), 200.0 * LOADING_GLOW_PAGE_SHARE);
-        assert_eq!(loading_glow_width(-5.0), 0.0);
+    fn the_pill_fits_a_resized_narrow_page() {
+        assert_eq!(loading_pill_width(1200.0), LOADING_PILL_WIDTH);
+        assert_eq!(loading_pill_width(80.0), 80.0);
+        assert_eq!(loading_pill_width(-5.0), 0.0);
     }
 
     #[test]
