@@ -264,7 +264,8 @@ pub struct Glide {
     delay: Duration,
     duration: Duration,
     exit: bool,
-    smooth: bool,
+    spring: bool,
+    velocity: f32,
 }
 
 impl Glide {
@@ -276,7 +277,8 @@ impl Glide {
             delay: Duration::ZERO,
             duration: Duration::ZERO,
             exit: false,
-            smooth: false,
+            spring: false,
+            velocity: 0.0,
         }
     }
 
@@ -289,11 +291,18 @@ impl Glide {
             return self.to;
         }
         let t = (elapsed - self.delay).as_secs_f32() / self.duration.as_secs_f32();
-        let eased = if self.smooth {
-            let t = t.clamp(0.0, 1.0);
-            let curve = 4.6;
-            (1.0 - (-curve * t).exp()) / (1.0 - (-curve).exp())
-        } else if self.exit {
+        if self.spring {
+            if t >= 1.0 {
+                return self.to;
+            }
+            let omega = 8.0 / self.duration.as_secs_f32();
+            let elapsed = elapsed.saturating_sub(self.delay).as_secs_f32();
+            let delta = self.from - self.to;
+            let c = self.velocity + omega * delta;
+            let decay = (-omega * elapsed).exp();
+            return self.to + (delta + c * elapsed) * decay;
+        }
+        let eased = if self.exit {
             ease_exit(t)
         } else {
             ease_enter(t)
@@ -318,20 +327,39 @@ impl Glide {
             delay,
             duration,
             exit,
-            smooth: false,
+            spring: false,
+            velocity: 0.0,
         };
     }
 
     fn follow(&mut self, to: f32, duration: Duration, now: Instant) {
+        let from = self.value(now);
+        let velocity = self.velocity_at(now);
         *self = Glide {
-            from: self.value(now),
+            from,
             to,
             start: now,
             delay: Duration::ZERO,
             duration,
             exit: false,
-            smooth: true,
+            spring: true,
+            velocity,
         };
+    }
+
+    fn velocity_at(&self, now: Instant) -> f32 {
+        if !self.spring || self.duration.is_zero() || now >= self.ends() {
+            return 0.0;
+        }
+        let elapsed = now.saturating_duration_since(self.start);
+        if elapsed < self.delay {
+            return 0.0;
+        }
+        let t = (elapsed - self.delay).as_secs_f32();
+        let omega = 8.0 / self.duration.as_secs_f32();
+        let delta = self.from - self.to;
+        let c = self.velocity + omega * delta;
+        (self.velocity - omega * c * t) * (-omega * t).exp()
     }
 
     fn set(&mut self, value: f32, now: Instant) {
@@ -849,6 +877,26 @@ mod tests {
             );
             previous = during;
         }
+    }
+
+    #[test]
+    fn progress_retargeting_preserves_the_fill_velocity() {
+        let t0 = Instant::now();
+        let mut fill = Glide::rest(0.0, t0);
+        fill.follow(0.6, PROGRESS, t0);
+
+        let retarget = t0 + Duration::from_millis(50);
+        let sample = Duration::from_millis(2);
+        let before = (fill.value(retarget) - fill.value(retarget - sample)) / sample.as_secs_f32();
+        let at_retarget = fill.value(retarget);
+        fill.follow(0.8, PROGRESS, retarget);
+        let after = (fill.value(retarget + sample) - fill.value(retarget)) / sample.as_secs_f32();
+
+        assert!((fill.value(retarget) - at_retarget).abs() < 1e-6);
+        assert!(
+            (before - after).abs() < 0.15,
+            "velocity changed from {before} to {after}"
+        );
     }
 
     #[test]
