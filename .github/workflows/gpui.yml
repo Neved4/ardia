@@ -108,7 +108,6 @@ jobs:
       macos_crates_csv: ${{ steps.scope.outputs.macos_crates_csv }}
       full: ${{ steps.scope.outputs.full }}
       desktop: ${{ steps.scope.outputs.desktop }}
-      bundle: ${{ steps.scope.outputs.bundle }}
       macos_visual: ${{ steps.scope.outputs.macos_visual }}
       macos_attached: ${{ steps.scope.outputs.macos_attached }}
       macos: ${{ steps.draft.outputs.macos }}
@@ -377,7 +376,7 @@ jobs:
   bundle:
     name: GPUI macOS bundle
     needs: plan
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.desktop == 'true' && needs.plan.outputs.macos == 'true' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.macos == 'true' }}
     runs-on: blacksmith-6vcpu-macos-27
     timeout-minutes: 30
     env:
@@ -396,12 +395,25 @@ jobs:
           metal: "true"
       - run: GPUI_CHECKS_OUT="$RUNNER_TEMP/gpui-app" scripts/gpui-checks.sh bundle
       - name: Package the app as a dmg
-        run: hdiutil create -quiet -volname Ardia -srcfolder "$RUNNER_TEMP/gpui-app/Ardia.app" -ov -format UDZO "$RUNNER_TEMP/Ardia-${GITHUB_SHA}.dmg"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'pull_request'
+        env:
+          DMG: ${{ runner.temp }}/Ardia-${{ github.event.pull_request.head.sha }}.dmg
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            hdiutil create -quiet -volname Ardia -srcfolder "$RUNNER_TEMP/gpui-app/Ardia.app" -ov -format UDZO "$DMG" && break
+            [ "$attempt" = 3 ] && { echo "::error::hdiutil create failed 3 times"; exit 1; }
+            echo "::warning::hdiutil create failed on attempt $attempt, retrying"
+            sleep $((attempt * 5))
+          done
+          echo "- macOS dmg: $(basename "$DMG"), $(du -h "$DMG" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: Ardia-${{ github.sha }}-macos-dmg
-          path: ${{ runner.temp }}/Ardia-${{ github.sha }}.dmg
+          name: Ardia-${{ github.event.pull_request.head.sha }}-macos-dmg
+          path: ${{ runner.temp }}/Ardia-${{ github.event.pull_request.head.sha }}.dmg
           if-no-files-found: error
+          compression-level: 0
           retention-days: 14
       - uses: ./.github/actions/rust-cache-save
         with:
@@ -572,7 +584,6 @@ jobs:
           LINUX_SHARDS_RESULT: ${{ needs.linux-shards.result }}
           BUNDLE_RESULT: ${{ needs.bundle.result }}
           NEED_LINUX: ${{ needs.plan.outputs.desktop }}
-          NEED_BUNDLE: ${{ needs.plan.outputs.desktop }}
           NEED_MACOS: ${{ needs.plan.outputs.macos }}
         run: |
           set -euo pipefail
@@ -580,9 +591,9 @@ jobs:
           [ "$LINT_RESULT" = success ] || { echo "::error::GPUI lint ended $LINT_RESULT"; failed=1; }
           if [ "$NEED_MACOS" = true ]; then
             [ "$MACOS_RESULT" = success ] || { echo "::error::GPUI macOS ended $MACOS_RESULT"; failed=1; }
+            [ "$BUNDLE_RESULT" = success ] || { echo "::error::GPUI macOS bundle ended $BUNDLE_RESULT"; failed=1; }
           else
             echo "::notice::GPUI macOS and the bundle skipped this draft; the Land gate refuses a draft, and marking it ready for review runs them"
-            NEED_BUNDLE=false
           fi
           if [ "$NEED_LINUX" = true ] && [ "$LINUX_RESULT" != success ]; then
             echo "::error::GPUI Linux ended $LINUX_RESULT"
@@ -590,10 +601,6 @@ jobs:
           fi
           if [ "$NEED_LINUX" = true ] && [ "$LINUX_SHARDS_RESULT" != success ]; then
             echo "::error::GPUI Linux shards ended $LINUX_SHARDS_RESULT"
-            failed=1
-          fi
-          if [ "$NEED_BUNDLE" = true ] && [ "$BUNDLE_RESULT" != success ]; then
-            echo "::error::GPUI macOS bundle ended $BUNDLE_RESULT"
             failed=1
           fi
           exit "$failed"
