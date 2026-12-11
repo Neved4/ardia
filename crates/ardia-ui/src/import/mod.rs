@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::scale::px;
+use crate::sidebar::motion_clock;
 use ardia_state::{BrowserState, Interest, ProfileId, Topics};
 use ardia_theme::layout::lights;
 use gpui::{
@@ -19,6 +20,7 @@ use crate::host_data::{
 use crate::keybindings::{Dismiss, RunCommand, RunReservedCommand};
 use crate::look::{Look, ui_font};
 use crate::msg::{Emit, Msg};
+use crate::primitives::a11y::{Accessible, Role};
 use crate::primitives::controls::{
     ButtonKind, Checkbox, MenuRow, PopUp, PushButton, popover, spinner,
 };
@@ -84,7 +86,7 @@ pub struct ImportWindowView {
     pub(crate) safari_cookies: bool,
     pub(crate) unlocking: bool,
     pub(crate) plan_source: Option<String>,
-    pub(crate) preferred: Option<String>,
+    pub(crate) preferred: Option<PreferredSource>,
     pub(crate) first_setup: bool,
     focus: FocusHandle,
     backdrop: BackdropDriver,
@@ -117,7 +119,7 @@ impl ImportWindowView {
             cx,
             Self::on_progress,
         );
-        host.refresh_import_browsers();
+        host.import_command(crate::host::ImportCommand::RefreshBrowsers);
         let target = Some(state.last_active_profile());
         let mut view = ImportWindowView {
             emit: Emit::new(cx.weak_entity(), Self::handle),
@@ -152,15 +154,19 @@ impl ImportWindowView {
             let running = matches!(view.stage, Stage::Started { .. })
                 && !view.progress.as_ref().is_some_and(|p| p.finished);
             if running {
-                view.host.cancel_import();
+                view.host.import_command(crate::host::ImportCommand::Cancel);
             }
-            view.host.forget_import_keys();
+            view.host
+                .import_command(crate::host::ImportCommand::ForgetKeys);
             cx.set_global(ImportWindowOpen(false));
         })
         .detach();
         cx.observe_window_activation(window, |view, window, cx| {
-            if window.is_window_active() && view.waits_for_access() {
-                view.host.refresh_import_browsers();
+            if window.is_window_active()
+                && (view.waits_for_access() || view.missing_source().is_some())
+            {
+                view.host
+                    .import_command(crate::host::ImportCommand::RefreshBrowsers);
                 cx.notify();
             }
         })
@@ -173,24 +179,20 @@ impl ImportWindowView {
             if view.stage != Stage::Choosing {
                 return;
             }
-            view.preferred = take_preferred_source(cx);
-            let found = view.browsers.as_ref().and_then(|list| {
-                let wanted = view.preferred.as_ref()?;
-                list.iter().find(|b| &b.id == wanted).cloned()
-            });
-            if let Some(browser) = found {
-                view.preferred = None;
-                view.choose(&browser);
-            }
+            let Some(wanted) = take_preferred_source(cx) else {
+                return;
+            };
+            view.preferred = Some(wanted);
+            view.follow_request();
             cx.notify();
         })
         .detach();
         view.backdrop.aim(
             view.look.backdrop(crate::window::looks_active(window)),
             false,
-            Instant::now(),
+            motion_clock::now(),
         );
-        view.backdrop.apply(window, Instant::now());
+        view.backdrop.apply(window, motion_clock::now());
         view.backdrop
             .place_lights(traffic_light_origin(lights::SETTINGS_CENTER), window);
         window.focus(&view.focus, cx);
@@ -217,6 +219,14 @@ impl ImportWindowView {
         self.done_ready
     }
 
+    pub fn missing_source(&self) -> Option<&str> {
+        if self.stage != Stage::Choosing {
+            return None;
+        }
+        self.browsers.as_ref()?;
+        self.preferred.as_ref().map(|wanted| wanted.name.as_str())
+    }
+
     pub fn chosen(&self) -> Option<&ImportBrowser> {
         let id = self.source.as_ref()?;
         self.browsers
@@ -238,26 +248,34 @@ impl ImportWindowView {
             self.choose(&updated);
             self.stage = Stage::Choosing;
         }
-        let preferred = self.browsers.as_ref().and_then(|list| {
-            let wanted = self.preferred.take()?;
-            list.iter().find(|b| b.id == wanted).cloned()
-        });
-        if let Some(browser) = preferred {
-            self.choose(&browser);
-            return;
-        }
+        self.follow_request();
         if self.chosen().is_none()
             && let Some(first) = self
                 .browsers
-                .as_ref()
-                .and_then(|list| {
-                    list.iter()
-                        .find(|b| b.id != SAFARI && !b.needs_full_disk_access)
-                        .or(list.first())
-                })
+                .as_deref()
+                .and_then(|list| starting_source(list, self.preferred.as_ref()))
                 .cloned()
         {
             self.choose(&first);
+        }
+    }
+
+    fn follow_request(&mut self) {
+        if self.stage != Stage::Choosing {
+            return;
+        }
+        let Some(list) = self.browsers.as_deref() else {
+            return;
+        };
+        let Some(wanted) = self.preferred.as_ref() else {
+            return;
+        };
+        match starting_source(list, Some(wanted)).cloned() {
+            Some(browser) => {
+                self.preferred = None;
+                self.choose(&browser);
+            }
+            None => self.source = None,
         }
     }
 
@@ -342,10 +360,10 @@ impl ImportWindowView {
             self.backdrop.aim(
                 self.look.backdrop(crate::window::looks_active(window)),
                 false,
-                Instant::now(),
+                motion_clock::now(),
             );
         }
-        self.backdrop.apply(window, Instant::now());
+        self.backdrop.apply(window, motion_clock::now());
         if self
             .target
             .as_ref()
@@ -411,15 +429,17 @@ impl ImportWindowView {
 
     fn start(&mut self, mut plan: ImportPlan) {
         plan.first_setup = self.first_setup;
+        self.preferred = None;
         self.plan_source = Some(plan.source_id.clone());
         let after_run = self.host.import_progress().map(|progress| progress.run);
         self.stage = Stage::Started {
             source: plan.source_name.clone(),
-            at: Instant::now(),
+            at: motion_clock::now(),
             after_run,
         };
         self.target_menu = false;
-        self.host.run_import(plan);
+        self.host
+            .import_command(crate::host::ImportCommand::Run(Box::new(plan)));
         self.refresh_progress();
     }
 
@@ -574,10 +594,7 @@ impl ImportWindowView {
             prompt: None,
         });
         cx.spawn_in(window, async move |view, cx| {
-            let Ok(Ok(Some(paths))) = paths.await else {
-                return;
-            };
-            let Some(path) = paths.into_iter().next() else {
+            let Some(path) = crate::file_prompt::chosen_path(paths, "Safari export").await else {
                 return;
             };
             let _ = view.update(cx, |view, cx| {
@@ -597,10 +614,7 @@ impl ImportWindowView {
         });
         let target = self.target.clone();
         cx.spawn_in(window, async move |view, cx| {
-            let Ok(Ok(Some(paths))) = paths.await else {
-                return;
-            };
-            let Some(path) = paths.into_iter().next() else {
+            let Some(path) = crate::file_prompt::chosen_path(paths, "bookmarks file").await else {
                 return;
             };
             let name = path
@@ -657,8 +671,12 @@ impl ImportWindowView {
                 "import:skipEncrypted" => self.skip_encrypted(),
                 "import:safariDirect" => self.import_safari_direct(),
                 "import:safariZip" => self.choose_safari_zip(window, cx),
-                "import:openAccess" => self.host.open_full_disk_access_settings(),
-                "import:recheck" => self.host.refresh_import_browsers(),
+                "import:openAccess" => self
+                    .host
+                    .import_command(crate::host::ImportCommand::OpenFullDiskAccess),
+                "import:recheck" => self
+                    .host
+                    .import_command(crate::host::ImportCommand::RefreshBrowsers),
                 "import:useEngine" => self.use_offered_engine(cx),
                 "import:targetMenu" => self.target_menu = !self.target_menu,
                 "import:again" => {
@@ -669,7 +687,7 @@ impl ImportWindowView {
                 }
                 "import:cancel" => {
                     if matches!(self.stage, Stage::Started { .. }) && !self.done_ready {
-                        self.host.cancel_import();
+                        self.host.import_command(crate::host::ImportCommand::Cancel);
                     }
                     window.remove_window()
                 }
@@ -682,6 +700,7 @@ impl ImportWindowView {
                             .and_then(|list| list.iter().find(|b| b.id == id))
                             .cloned();
                         if let Some(browser) = found {
+                            self.preferred = None;
                             self.choose(&browser);
                         }
                     } else if let Some(path) = other.strip_prefix("import:safariFile:") {
@@ -813,18 +832,73 @@ pub struct FirstSetupOpen(pub bool);
 
 impl gpui::Global for FirstSetupOpen {}
 
-pub struct PreferredSource(pub String);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PreferredSource {
+    pub id: String,
+    pub name: String,
+}
 
 impl gpui::Global for PreferredSource {}
 
-pub fn request_source(browser_id: &str, cx: &mut App) {
-    cx.set_global(PreferredSource(browser_id.to_owned()));
+pub fn request_source(browser_id: &str, name: &str, cx: &mut App) {
+    cx.set_global(PreferredSource {
+        id: browser_id.to_owned(),
+        name: name.to_owned(),
+    });
 }
 
-fn take_preferred_source(cx: &mut App) -> Option<String> {
-    let id = cx.try_global::<PreferredSource>().map(|p| p.0.clone())?;
+fn take_preferred_source(cx: &mut App) -> Option<PreferredSource> {
+    let wanted = cx.try_global::<PreferredSource>().cloned()?;
     cx.remove_global::<PreferredSource>();
-    Some(id)
+    Some(wanted)
+}
+
+pub fn starting_source<'a>(
+    list: &'a [ImportBrowser],
+    requested: Option<&PreferredSource>,
+) -> Option<&'a ImportBrowser> {
+    match requested {
+        Some(wanted) => list.iter().find(|b| b.id == wanted.id),
+        None => list
+            .iter()
+            .find(|b| b.id != SAFARI && !b.needs_full_disk_access)
+            .or(list.first()),
+    }
+}
+
+pub fn missing_note(name: &str) -> String {
+    crate::i18n::tf(
+        "{name} has no data to import yet: open it once, or pick another browser.",
+        &[("name", name)],
+    )
+}
+
+fn missing_notice(name: &str, p: &crate::look::Palette) -> gpui::AnyElement {
+    let note = missing_note(name);
+    div()
+        .id("import-missing-source")
+        .a11y_raw(Role::Status, note.clone())
+        .debug_selector(|| "import-missing-source".to_owned())
+        .mb(px(space::L))
+        .px(px(space::L))
+        .py(px(space::M))
+        .rounded(px(radius::panel()))
+        .border(px(1.))
+        .border_color(p.group_stroke)
+        .bg(p.group_box)
+        .flex()
+        .items_center()
+        .gap(px(space::M))
+        .child(icon(Icon::Info, 16., p.text_secondary))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_size(px(TypeSize::Body.points()))
+                .text_color(p.text_secondary)
+                .child(SharedString::from(note)),
+        )
+        .into_any_element()
 }
 
 pub fn kind_title(browser: &ImportBrowser, kind: &str) -> &'static str {
@@ -957,6 +1031,9 @@ fn choose_body(view: &ImportWindowView) -> gpui::AnyElement {
             false,
             &p,
         ))
+        .when_some(view.missing_source(), |this, name| {
+            this.child(missing_notice(name, &p))
+        })
         .child(if browsers.is_empty() {
             div()
                 .mt(px(space::XXL))
@@ -984,7 +1061,7 @@ fn choose_body(view: &ImportWindowView) -> gpui::AnyElement {
                                 .mb(px(space::M))
                                 .text_size(px(TypeSize::Body.points()))
                                 .font_weight(FontWeight::SEMIBOLD)
-                                .child("What to import"),
+                                .child(crate::i18n::t("What to import")),
                         )
                         .child(div().flex().flex_wrap().gap(px(space::XL)).children(
                             shown_kinds(browser).into_iter().map(|kind| {
@@ -1315,7 +1392,7 @@ fn target_picker(view: &ImportWindowView) -> gpui::AnyElement {
     let choices: Vec<PopUpChoice> = profiles
         .iter()
         .map(|(id, name)| {
-            PopUpChoice::new(
+            PopUpChoice::raw(
                 name.clone(),
                 view.target.as_ref() == Some(id),
                 vec![command(format!("import:target:{id}"))],
@@ -1332,11 +1409,11 @@ fn target_picker(view: &ImportWindowView) -> gpui::AnyElement {
             div()
                 .text_size(px(TypeSize::Small.points()))
                 .text_color(p.text_secondary)
-                .child("Import into"),
+                .child(crate::i18n::t("Import into")),
         )
         .child(
             div().debug_selector(|| "import-target".into()).child(
-                PopUp::new("import-target", SharedString::from(current), &p)
+                PopUp::raw("import-target", SharedString::from(current), &p)
                     .min_width(130.)
                     .on_click(pop_up_menu::opener(
                         &view.host,
@@ -1354,7 +1431,7 @@ fn target_picker(view: &ImportWindowView) -> gpui::AnyElement {
                         .bottom(px(26.))
                         .right_0()
                         .children(profiles.iter().map(|(id, name)| {
-                            MenuRow::new(
+                            MenuRow::raw(
                                 SharedString::from(format!("import-target:{id}")),
                                 name.clone(),
                                 &p,
@@ -1579,7 +1656,7 @@ fn progress_body(
                 .mb(px(space::L))
                 .text_size(px(TypeSize::Small.points()))
                 .text_color(p.text_secondary)
-                .child("Hold on while we fetch your data..."),
+                .child(crate::i18n::t("Hold on while we fetch your data...")),
         )
         .child(
             div()
@@ -1679,7 +1756,7 @@ fn done_body(
                     .mb(px(space::S))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_size(px(TypeSize::Body.points()))
-                    .child("Some import steps failed:"),
+                    .child(crate::i18n::t("Some import steps failed:")),
             )
             .children(failed.into_iter().map(|line| {
                 div()
@@ -1713,7 +1790,9 @@ fn done_body(
                     .mt(px(space::L))
                     .text_size(px(TypeSize::Small.points()))
                     .text_color(p.text_tertiary)
-                    .child("You can retry the import later from the app menu."),
+                    .child(crate::i18n::t(
+                        "You can retry the import later from the app menu.",
+                    )),
             )
             .into_any_element();
     }
@@ -1736,7 +1815,7 @@ fn done_body(
             div()
                 .text_size(px(DISPLAY_TITLE))
                 .font_weight(FontWeight::SEMIBOLD)
-                .child("You're all set"),
+                .child(crate::i18n::t("You're all set")),
         )
         .child(
             div()
@@ -1796,7 +1875,7 @@ fn footer_button(
 
 impl Render for ImportWindowView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.backdrop.apply(window, Instant::now());
+        self.backdrop.apply(window, motion_clock::now());
         let p = self.look.p;
         let done = self
             .progress

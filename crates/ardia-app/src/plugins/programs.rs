@@ -3,11 +3,12 @@ use std::fs::OpenOptions;
 use std::path::{Path, PathBuf};
 
 use super::folders::PinEntry;
+use super::folders::is_name;
 use super::legacy_install::{self, Adoption, LegacyInstall};
-use super::manifest::{MANIFEST_FILE, is_name};
 use super::official::{Pinned, PinnedHasher, discard, instance_value};
 use super::os_fs::{EntryKind, FileLock, is_real_folder, modified_secs, pointer, unique_tag};
 use super::records::approval_hash;
+use super::v3::manifest::MANIFEST_FILE;
 use crate::fs_modes::{NO_FOLLOW, NO_WAIT, OpenFlags, UnixMode, mode_of, set_file_mode, set_mode};
 
 pub const CURRENT: &str = "current";
@@ -18,7 +19,6 @@ pub const SCRATCH_NEEDS_BIN: &str =
     "a test instance puts programs on PATH only with ARDIA_INSTANCE cliBinDir set";
 pub const SCRATCH_OUTSIDE: &str =
     "a test instance puts programs on PATH only in a folder inside its ARDIA_DATA_DIR";
-pub const REGISTRY_UNREADABLE: &str = "Ardia's list of program names kept for its built-in plugins is missing or damaged, so no program goes on PATH";
 const RESERVED: [&str; 3] = [LEASES, ".after-update", ".after-update-claim"];
 const CACHES: &str = "__pycache__";
 const STALE_SECONDS: u64 = 3600;
@@ -36,6 +36,7 @@ pub struct Places {
     pub bin_dir: PathBuf,
     pub shadowable: Vec<PathBuf>,
     pub confined: Option<PathBuf>,
+    pub handoff: Option<PathBuf>,
 }
 
 impl Places {
@@ -45,6 +46,7 @@ impl Places {
             bin_dir,
             shadowable: os::system_dirs(),
             confined: None,
+            handoff: None,
         }
     }
 
@@ -121,7 +123,10 @@ pub fn places_for(
     #[cfg(target_os = "linux")]
     let (store, bin_dir) = (data_dir.join("Programs"), home.join(".local/bin"));
     #[cfg(windows)]
-    let (store, bin_dir) = (data_dir.join("Programs"), data_dir.join("bin"));
+    let (store, bin_dir) = {
+        let _ = home;
+        (data_dir.join("Programs"), data_dir.join("bin"))
+    };
     Ok(Places::new(store, bin_dir))
 }
 
@@ -218,8 +223,15 @@ fn lock_file(places: &Places, name: &str) -> Option<FileLock> {
     FileLock::acquire(file)
 }
 
+fn is_plugin_id(store: &Path, text: &str) -> bool {
+    is_name(text)
+        || (store.file_name().and_then(|name| name.to_str())
+            == Some(crate::plugins::v3::programs::STORE)
+            && crate::plugins::v3::manifest::valid_id(text))
+}
+
 fn plugin_lock(places: &Places, plugin: &str) -> Option<FileLock> {
-    if !is_name(plugin) {
+    if !is_plugin_id(&places.store, plugin) {
         return None;
     }
     lock_file(places, &format!(".{plugin}.lock"))
@@ -245,13 +257,6 @@ pub(crate) fn while_current<T>(
     (pointer::read(&store, CURRENT).as_deref() == Some(version)).then(|| run(&store.join(version)))
 }
 
-pub(crate) fn pinned_copy_of(
-    folder: &Path,
-    folder_id: &str,
-) -> Result<Option<std::sync::Arc<Pinned>>, String> {
-    official_pinned(folder, folder_id)
-}
-
 pub(crate) fn runnable(version_folder: &Path, relative: &str) -> bool {
     local_program(version_folder, relative)
 }
@@ -260,8 +265,25 @@ pub(crate) fn still_pinned(version_folder: &Path, pinned: &Pinned) -> bool {
     is_real_folder(version_folder) && matches_pinned(version_folder, pinned)
 }
 
-fn bin_lock(places: &Places) -> Option<FileLock> {
-    lock_file(places, ".bin.lock")
+pub(crate) fn bin_lock_path(places: &Places) -> Option<PathBuf> {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(os::path_bytes(&places.bin_dir));
+    let short: String = digest[..8].iter().map(|b| format!("{b:02x}")).collect();
+    Some(places.store.parent()?.join(format!(".bin-{short}.lock")))
+}
+
+pub(crate) fn bin_lock(places: &Places) -> Option<FileLock> {
+    real_folder(&places.store)?;
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .unix_mode(0o600)
+        .open_flags(NO_FOLLOW)
+        .open(bin_lock_path(places)?)
+        .ok()?;
+    FileLock::acquire(file)
 }
 
 pub fn link_target(path: &Path) -> Option<String> {
@@ -290,7 +312,7 @@ pub fn launcher_owner(target: &[u8], store: &Path) -> Option<String> {
         return None;
     }
     let owner = std::str::from_utf8(parts[0]).ok()?;
-    is_name(owner).then(|| owner.to_owned())
+    is_plugin_id(store, owner).then(|| owner.to_owned())
 }
 
 fn is_launcher_path(target: &[u8], store: &Path, plugin: Option<&str>) -> bool {
@@ -410,11 +432,35 @@ impl Bin {
         target: &[u8],
         before_claim: impl FnOnce(),
     ) -> Swapped {
+        self.swap_from(
+            name,
+            existing,
+            &self.store,
+            target,
+            &self.store,
+            before_claim,
+        )
+    }
+
+    fn handed_off(&self, name: &str, plugin: &str, earlier: &Path) -> Option<Vec<u8>> {
+        let old = os::read_launcher(&self.entry(name), earlier)?;
+        is_launcher_path(&old, earlier, Some(plugin)).then_some(old)
+    }
+
+    fn swap_from(
+        &self,
+        name: &str,
+        existing: &[u8],
+        existing_store: &Path,
+        target: &[u8],
+        target_store: &Path,
+        before_claim: impl FnOnce(),
+    ) -> Swapped {
         let entry = self.entry(name);
         let hidden = format!(".{}.{}", os::launcher_file(name), unique_tag());
         let staged = self.path.join(&hidden);
         let claimed = self.path.join(format!("{hidden}.old"));
-        if !os::write_launcher(&staged, target, &self.store) {
+        if !os::write_launcher(&staged, target, target_store) {
             return Swapped::Failed;
         }
         let unstaged = |outcome| {
@@ -428,7 +474,7 @@ impl Bin {
                 _ => Swapped::Failed,
             });
         }
-        if os::read_launcher(&claimed, &self.store).as_deref() != Some(existing) {
+        if os::read_launcher(&claimed, existing_store).as_deref() != Some(existing) {
             if !moved_without_replacing(&claimed, &entry) {
                 log::warn!(
                     "a launcher that changed while Ardia replaced it was kept as {}",
@@ -476,10 +522,6 @@ impl Bin {
         false
     }
 
-    fn remove(&self, name: &str) -> bool {
-        std::fs::remove_file(self.entry(name)).is_ok()
-    }
-
     fn links_into_store(&self, places: &Places) -> Vec<(String, Vec<u8>)> {
         self.names()
             .into_iter()
@@ -499,15 +541,6 @@ pub fn link_target_path(program: &Program, plugin: &str, places: &Places) -> Pat
         .join(&program.path)
 }
 
-pub fn link_problem(
-    program: &Program,
-    plugin: &str,
-    places: &Places,
-    bin: &Result<Bin, Refusal>,
-) -> Option<Refusal> {
-    link_problem_adopting(program, plugin, places, bin, None)
-}
-
 fn link_problem_adopting(
     program: &Program,
     plugin: &str,
@@ -522,6 +555,7 @@ fn link_problem_adopting(
 enum Seen {
     Absent,
     Present(Vec<u8>),
+    HandOff(Vec<u8>, PathBuf),
 }
 
 fn check_link(
@@ -582,6 +616,11 @@ fn check_link(
         ),
         Cause::Taken,
     );
+    if let Some(earlier) = places.handoff.as_deref()
+        && let Some(old) = bin.handed_off(&program.name, plugin, earlier)
+    {
+        return Ok(Seen::HandOff(old, earlier.to_path_buf()));
+    }
     let Some(existing) = bin.target_bytes(&program.name) else {
         return Err(taken);
     };
@@ -661,15 +700,29 @@ fn commit_link(
             Swapped::Changed => Err(changed),
             Swapped::Failed => Err(failed),
         },
+        Seen::HandOff(old, earlier) => {
+            match bin.swap_from(name, old, earlier, target, &bin.store, || {}) {
+                Swapped::Done => Ok(written()),
+                Swapped::Changed => Err(changed),
+                Swapped::Failed => Err(failed),
+            }
+        }
     }
 }
 
-fn put_back_launcher(bin: &Bin, name: &str, linked: &LinkedOne, before: Option<&[u8]>) -> bool {
+fn put_back_launcher(
+    bin: &Bin,
+    name: &str,
+    linked: &LinkedOne,
+    before: Option<(&[u8], &Path)>,
+) -> bool {
     let LinkedOne::Written(written) = linked else {
         return true;
     };
     match before {
-        Some(before) => bin.swap(name, written, before) == Swapped::Done,
+        Some((before, before_store)) => {
+            bin.swap_from(name, written, &bin.store, before, before_store, || {}) == Swapped::Done
+        }
         None => bin.remove_holding(name, written),
     }
 }
@@ -686,10 +739,26 @@ fn moved_without_replacing(from: &Path, to: &Path) -> bool {
 }
 
 fn unlink_others(plugin: &str, keeping: &BTreeSet<String>, places: &Places, bin: &Bin) {
-    for (name, target) in bin.links_into_store(places) {
-        if !keeping.contains(&name) && is_launcher_path(&target, &places.store, Some(plugin)) {
-            bin.remove(&name);
-        }
+    remove_still_held(bin, &owned_launchers(plugin, keeping, places, bin));
+}
+
+pub(crate) fn owned_launchers(
+    plugin: &str,
+    keeping: &BTreeSet<String>,
+    places: &Places,
+    bin: &Bin,
+) -> Vec<(String, Vec<u8>)> {
+    bin.links_into_store(places)
+        .into_iter()
+        .filter(|(name, target)| {
+            !keeping.contains(name) && is_launcher_path(target, &places.store, Some(plugin))
+        })
+        .collect()
+}
+
+pub(crate) fn remove_still_held(bin: &Bin, stale: &[(String, Vec<u8>)]) {
+    for (name, target) in stale {
+        bin.remove_holding(name, target);
     }
 }
 
@@ -1016,6 +1085,7 @@ fn stage(
     folder_id: &str,
     approved: &str,
     programs: &[Program],
+    pinned: Option<&Pinned>,
 ) -> Result<PathBuf, String> {
     let staged = plugin_store.join(format!(".stage-{}", unique_tag()));
     std::fs::DirBuilder::new()
@@ -1026,11 +1096,7 @@ fn stage(
         discard(&staged);
         Err(reason)
     };
-    let pinned = match official_pinned(folder, folder_id) {
-        Ok(pinned) => pinned,
-        Err(problem) => return refuse(problem),
-    };
-    if let Err(problem) = copy_tree(folder, &staged, "", pinned.as_deref()) {
+    if let Err(problem) = copy_tree(folder, &staged, "", pinned) {
         return refuse(problem);
     }
     if read_manifest(&staged).is_none_or(|text| approval_hash(&text, folder_id) != approved) {
@@ -1131,7 +1197,7 @@ pub fn install(
     places: &Places,
 ) -> Result<Linked, String> {
     install_adopting(
-        plugin, folder, folder_id, approved, version, programs, places, None,
+        plugin, folder, folder_id, approved, version, programs, places, None, None,
     )
 }
 
@@ -1145,6 +1211,7 @@ pub fn install_adopting(
     programs: &[Program],
     places: &Places,
     adoption: Option<&LegacyInstall>,
+    trusted: Option<std::sync::Arc<Pinned>>,
 ) -> Result<Linked, String> {
     let Some(_held) = plugin_lock(places, plugin) else {
         return Err("its program folder couldn't be locked".into());
@@ -1177,7 +1244,10 @@ pub fn install_adopting(
         .unwrap_or_default();
     rebuilt.sort();
     reusable.extend(rebuilt);
-    let pinned = official_pinned(folder, folder_id)?;
+    let pinned = match trusted {
+        Some(pinned) => Some(pinned),
+        None => official_pinned(folder, folder_id)?,
+    };
     let name = match reusable.iter().find(|n| {
         let candidate = plugin_store.join(n);
         if !holds_approved(&candidate, folder_id, approved, programs) || !leases_ready(&candidate) {
@@ -1201,7 +1271,14 @@ pub fn install_adopting(
             } else {
                 base
             };
-            let staged = stage(folder, &plugin_store, folder_id, approved, programs)?;
+            let staged = stage(
+                folder,
+                &plugin_store,
+                folder_id,
+                approved,
+                programs,
+                pinned.as_deref(),
+            )?;
             let target = plugin_store.join(&name);
             if std::fs::symlink_metadata(&target).is_ok()
                 || std::fs::rename(&staged, &target).is_err()
@@ -1286,13 +1363,20 @@ pub fn install_adopting(
             });
         }
     }
-    let snapshot: BTreeMap<String, Option<Vec<u8>>> = programs
+    let snapshot: BTreeMap<String, Option<(Vec<u8>, PathBuf)>> = programs
         .iter()
         .map(|p| {
-            (
-                p.name.clone(),
-                bin.as_ref().ok().and_then(|b| b.target_bytes(&p.name)),
-            )
+            let prior = bin.as_ref().ok().and_then(|b| {
+                b.target_bytes(&p.name)
+                    .map(|target| (target, places.store.clone()))
+                    .or_else(|| {
+                        places.handoff.as_deref().and_then(|earlier| {
+                            b.handed_off(&p.name, plugin, earlier)
+                                .map(|old| (old, earlier.to_path_buf()))
+                        })
+                    })
+            });
+            (p.name.clone(), prior)
         })
         .collect();
     if !swap_link(&plugin_store, CURRENT, &name) {
@@ -1312,9 +1396,14 @@ pub fn install_adopting(
         let before = before.unwrap_or_default();
         let mut restored = swap_link(&plugin_store, CURRENT, &before);
         for (program, done) in &linked {
-            let earlier = snapshot.get(program).cloned().flatten();
+            let earlier = snapshot.get(program).and_then(Option::as_ref);
             let put_back = match &bin {
-                Ok(bin) => put_back_launcher(bin, program, done, earlier.as_deref()),
+                Ok(bin) => put_back_launcher(
+                    bin,
+                    program,
+                    done,
+                    earlier.map(|(bytes, store)| (bytes.as_slice(), store.as_path())),
+                ),
                 Err(_) => *done == LinkedOne::Kept,
             };
             if !put_back {
@@ -1425,17 +1514,19 @@ pub fn withdraw_all_but(
     if let Some(_bin_held) = bin_lock(places)
         && let Ok(bin) = Bin::open(places, false)
     {
-        for (name, target) in bin.links_into_store(places) {
-            if launcher_owner(&target, &places.store).is_some_and(|owner| !active.contains(&owner))
-            {
-                bin.remove(&name);
-            }
-        }
+        let stale: Vec<(String, Vec<u8>)> = bin
+            .links_into_store(places)
+            .into_iter()
+            .filter(|(_, target)| {
+                launcher_owner(target, &places.store).is_some_and(|owner| !active.contains(&owner))
+            })
+            .collect();
+        remove_still_held(&bin, &stale);
     }
     let plugins: Vec<String> = std::fs::read_dir(&places.store)
         .map(|dir| {
             dir.filter_map(|e| e.ok()?.file_name().into_string().ok())
-                .filter(|n| is_name(n) && !active.contains(n))
+                .filter(|n| is_plugin_id(&places.store, n) && !active.contains(n))
                 .collect()
         })
         .unwrap_or_default();

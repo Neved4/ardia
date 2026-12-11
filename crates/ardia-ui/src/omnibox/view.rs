@@ -32,7 +32,7 @@ use crate::primitives::glass::GlassState;
 use crate::primitives::glass_states::{GlassBacking, GlassStates, stateful_glass_in};
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::text_input::{
-    AcceptCompletion, Backspace, InputStyle, NextLine, PreviousLine,
+    AcceptCompletion, Backspace, Copy, InputStyle, NextLine, PreviousLine,
 };
 use crate::primitives::theme_bridge::hsla;
 use crate::window::chrome::Chrome;
@@ -152,12 +152,8 @@ pub fn field_lift(variant: Variant) -> f32 {
 
 pub fn field_style(look: &Look, variant: Variant) -> InputStyle {
     InputStyle {
-        text: look.p.text,
-        placeholder: look.p.placeholder,
-        caret: hsla(look.theme.caret_color(FieldSurface::NtpBarSolid)),
-        selection: look.p.selection,
         font_size: field_font(variant),
-        weight: FontWeight::NORMAL,
+        ..InputStyle::themed(look, FieldSurface::NtpBarSolid)
     }
 }
 
@@ -808,7 +804,7 @@ fn add_chip(c: &Chrome) -> AnyElement {
                 .relative()
                 .text_size(px(font_panel()))
                 .text_color(p.chip_text)
-                .child("Open a tab or file"),
+                .child(crate::i18n::t("Open a tab or file")),
         )
         .into_any_element()
 }
@@ -1104,6 +1100,7 @@ pub fn command_panel(c: &Chrome, panel: &CommandPanel) -> AnyElement {
     let leave_emit = c.emit.clone();
     let next_emit = c.emit.clone();
     let previous_emit = c.emit.clone();
+    let copy_emit = c.emit.clone();
     let leaves_scope = panel.scope.is_some() && panel.typed().is_empty();
     let look = super::motion::look();
     let live = look.as_ref().is_none_or(|look| look.live);
@@ -1117,8 +1114,7 @@ pub fn command_panel(c: &Chrome, panel: &CommandPanel) -> AnyElement {
         None => (frame.left, frame.top, frame.width),
     };
     let clip = pose.as_ref().and_then(|pose| pose.clip);
-    surface(c, variant)
-        .id("command-panel")
+    crate::content::web_slot::page_hole_shell(surface(c, variant).id("command-panel"), radius)
         .debug_selector(|| "command-panel".into())
         .opacity_group()
         .absolute()
@@ -1145,6 +1141,9 @@ pub fn command_panel(c: &Chrome, panel: &CommandPanel) -> AnyElement {
                 .capture_action(move |_: &PreviousLine, window, cx| {
                     cx.stop_propagation();
                     previous_emit.send(Msg::Panel(PanelMsg::Key(PanelKey::Previous)), window, cx);
+                })
+                .capture_action(move |_: &Copy, window, cx| {
+                    copy_emit.send(Msg::Panel(PanelMsg::Copying), window, cx);
                 })
                 .capture_action(move |_: &Backspace, window, cx| {
                     if leaves_scope {
@@ -1179,7 +1178,6 @@ pub fn command_panel(c: &Chrome, panel: &CommandPanel) -> AnyElement {
                 })
                 .child(body(c, variant, Some(panel))),
         )
-        .child(crate::content::web_slot::page_hole(radius))
         .children(menu)
         .into_any_element()
 }

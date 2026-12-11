@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use ardia_engine::{DownloadCommand, NativeViewHandle, PermissionResult};
+use ardia_engine::{
+    AutofillPromptAction, DownloadCommand, NativeViewHandle, PasswordPromptAction, PermissionResult,
+};
 use ardia_state::new_tab_extensions::NewTabChoice;
 use ardia_state::{Action, BrowserStore, ProfileId, TabId, WindowId};
 use ardia_theme::IconTheme;
@@ -49,6 +51,145 @@ pub struct OpenWindowTarget {
     pub background: bool,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CastCommand {
+    Show(TabId),
+    Start { tab: TabId, device: String },
+    Stop { tab: TabId, device: String },
+    Source { tab: TabId, screen: bool },
+    StopRoute(String),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum IntroMusicCommand {
+    Play { muted: bool },
+    SetMuted(bool),
+    Stop { fade: f64 },
+    SaveMuted(bool),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UpdateCommand {
+    SetAutomatic(bool),
+    SetChannel(UpdateChannel),
+    Check,
+    Install,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PageEngineCommand {
+    OpenIn {
+        tab: TabId,
+        engine: ardia_state::model::PageEngine,
+    },
+    Toggle(TabId),
+    Reset(TabId),
+    SetMode(ardia_state::settings::EngineMode),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ImportCommand {
+    Start {
+        source: String,
+        profile: ProfileId,
+    },
+    RefreshBrowsers,
+    Run(Box<crate::host_data::ImportPlan>),
+    Cancel,
+    ForgetKeys,
+    OpenFullDiskAccess,
+    OpenExtensionStorePages {
+        profile: ProfileId,
+        urls: Vec<String>,
+    },
+    NoteStorePagesOpened,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ExtensionCommand {
+    ExecuteAction {
+        tab: TabId,
+        extension_id: String,
+    },
+    SetPinned {
+        window: WindowId,
+        extension_id: String,
+        pinned: bool,
+    },
+    ClosePopup(WindowId),
+    Remove {
+        window: WindowId,
+        extension_id: String,
+    },
+    Move {
+        window: WindowId,
+        extension_id: String,
+        to: usize,
+    },
+    ToggleSidePanel {
+        window: WindowId,
+        extension_id: String,
+    },
+    CloseSidePanel(WindowId),
+    ResolveInstall {
+        request_id: String,
+        accepted: bool,
+    },
+    SetPinDialog {
+        window: WindowId,
+        open: bool,
+    },
+    InstallCrx {
+        window: WindowId,
+        path: String,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ScreenShareCommand {
+    AnswerRequest {
+        tab: TabId,
+        source: Option<String>,
+        audio: bool,
+    },
+    ShareTabWith {
+        tab: TabId,
+        shared: TabId,
+        audio: bool,
+    },
+    RequestRecording,
+    StopSharing(TabId),
+    ShareInstead {
+        capturer: TabId,
+        tab: TabId,
+    },
+    DismissBar {
+        capturer: TabId,
+        tab: TabId,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SyncCommand {
+    Refresh,
+    SetType { data_type: String, on: bool },
+    SetOpenTabs(bool),
+    SetProfile { profile: ProfileId, on: bool },
+    SetProfileTabs { profile: ProfileId, on: bool },
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum CaptureCommand {
+    End(WindowId),
+    Scrolled(WindowId),
+    Refresh(WindowId),
+    Lookup {
+        window: WindowId,
+        ask: u64,
+        point: (f32, f32),
+    },
+}
+
 pub trait UiHost: Send + Sync + 'static {
     fn store(&self) -> &Arc<BrowserStore>;
     fn dispatch(&self, action: Action);
@@ -72,10 +213,12 @@ pub trait UiHost: Send + Sync + 'static {
     fn stop_finding(&self, tab_id: TabId);
     fn toggle_devtools(&self, tab_id: TabId);
     fn enter_pip(&self, tab_id: TabId);
-    fn show_cast(&self, tab_id: TabId);
     fn share_tab(&self, tab_id: TabId);
     fn copy_screenshot(&self, tab_id: TabId);
     fn tab_native_views(&self, tab_id: TabId) -> Option<HostTabView>;
+    fn resize_ack_latency(&self, _tab_id: &TabId) -> Option<std::time::Duration> {
+        None
+    }
     fn tracks_page_slots(&self) -> bool {
         false
     }
@@ -111,7 +254,7 @@ pub trait UiHost: Send + Sync + 'static {
     fn resolve_password_prompt(
         &self,
         tab_id: TabId,
-        action: String,
+        action: PasswordPromptAction,
         username: Option<String>,
         password: Option<String>,
     );
@@ -119,17 +262,16 @@ pub trait UiHost: Send + Sync + 'static {
         &self,
         tab_id: TabId,
         _generation: u64,
-        action: String,
+        action: PasswordPromptAction,
         username: Option<String>,
         password: Option<String>,
     ) {
         self.resolve_password_prompt(tab_id, action, username, password);
     }
-    fn resolve_autofill_prompt(&self, tab_id: TabId, prompt_id: i64, action: String);
-    fn execute_extension_action(&self, tab_id: TabId, extension_id: String);
+    fn resolve_autofill_prompt(&self, tab_id: TabId, prompt_id: i64, action: AutofillPromptAction);
+    fn extension_command(&self, _command: ExtensionCommand) {}
     fn open_little_ardia_in_main(&self, window_id: WindowId);
     fn open_utility_window(&self, kind: UtilityWindowKind);
-    fn start_import(&self, source: String, profile_id: ProfileId);
     fn request_window_close(&self, window_id: WindowId);
     fn register_gpui_window(&self, window_id: WindowId, handle: AnyWindowHandle);
     fn unregister_gpui_window(&self, window_id: WindowId);
@@ -173,25 +315,15 @@ pub trait UiHost: Send + Sync + 'static {
         });
     }
 
-    fn set_extension_pinned(&self, _window_id: WindowId, _extension_id: String, _pinned: bool) {}
-
     fn extension_popup(&self, _window_id: &WindowId) -> Option<ExtensionPopupView> {
         None
     }
-
-    fn close_extension_popup(&self, _window_id: WindowId) {}
-
-    fn remove_extension(&self, _window_id: WindowId, _extension_id: String) {}
 
     fn cast_panel(&self, _tab_id: &TabId) -> Option<CastPanel> {
         None
     }
 
-    fn start_casting(&self, _tab_id: TabId, _device_id: String) {}
-
-    fn stop_casting(&self, _tab_id: TabId, _device_id: String) {}
-
-    fn set_cast_source(&self, _tab_id: TabId, _screen: bool) {}
+    fn cast_command(&self, _command: CastCommand) {}
 
     fn casting(&self, window_id: &WindowId) -> bool {
         !self.cast_routes(window_id).is_empty()
@@ -201,17 +333,9 @@ pub trait UiHost: Send + Sync + 'static {
         Vec::new()
     }
 
-    fn stop_cast_route(&self, _route_id: String) {}
-
-    fn move_extension(&self, _window_id: WindowId, _extension_id: String, _to: usize) {}
-
     fn side_panel(&self, _window_id: &WindowId) -> Option<crate::host_data::SidePanelView> {
         None
     }
-
-    fn toggle_side_panel(&self, _window_id: WindowId, _extension_id: String) {}
-
-    fn close_side_panel(&self, _window_id: WindowId) {}
 
     fn side_panel_wanted(&self, window_id: &WindowId) -> bool {
         self.side_panel(window_id).is_some()
@@ -224,15 +348,9 @@ pub trait UiHost: Send + Sync + 'static {
         None
     }
 
-    fn resolve_extension_install(&self, _request_id: String, _accepted: bool) {}
-
     fn pin_dialog_open(&self, _window_id: &WindowId) -> bool {
         false
     }
-
-    fn set_pin_dialog(&self, _window_id: WindowId, _open: bool) {}
-
-    fn install_crx(&self, _window_id: WindowId, _path: String) {}
 
     fn tab_capture(&self, _tab_id: &TabId) -> Option<crate::host_data::CaptureBadge> {
         None
@@ -270,6 +388,18 @@ pub trait UiHost: Send + Sync + 'static {
         None
     }
 
+    fn sidebar_player_tabs(&self, window_id: &WindowId, profile_id: &ProfileId) -> Vec<TabId> {
+        self.sidebar_player_tab(window_id, profile_id)
+            .into_iter()
+            .collect()
+    }
+
+    fn choose_sidebar_player(&self, _window_id: &WindowId, _profile_id: &ProfileId, _tab: TabId) {}
+
+    fn media_artwork(&self, _profile: &ProfileId, _url: &str) -> Option<Arc<Image>> {
+        None
+    }
+
     fn media_pip_open(&self, _tab_id: &TabId) -> bool {
         false
     }
@@ -278,9 +408,7 @@ pub trait UiHost: Send + Sync + 'static {
         None
     }
 
-    fn answer_display_request(&self, _tab_id: TabId, _source: Option<String>, _audio: bool) {}
-
-    fn share_tab_with(&self, _tab_id: TabId, _shared: TabId, _audio: bool) {}
+    fn screen_share_command(&self, _command: ScreenShareCommand) {}
 
     fn display_sources(&self) -> Vec<crate::media::share::DisplaySource> {
         Vec::new()
@@ -290,7 +418,9 @@ pub trait UiHost: Send + Sync + 'static {
         false
     }
 
-    fn request_screen_recording(&self) {}
+    fn native_display_picker(&self, _tab_id: &TabId) -> bool {
+        false
+    }
 
     fn display_thumbnails(
         &self,
@@ -304,12 +434,6 @@ pub trait UiHost: Send + Sync + 'static {
     fn share_bar(&self, _tab_id: &TabId) -> Option<(TabId, crate::media::share::TabShare)> {
         None
     }
-
-    fn stop_sharing(&self, _capturer: TabId) {}
-
-    fn share_instead(&self, _capturer: TabId, _tab_id: TabId) {}
-
-    fn dismiss_share_bar(&self, _capturer: TabId, _tab_id: TabId) {}
 
     fn pip_window_is_key(&self) -> bool {
         false
@@ -327,13 +451,7 @@ pub trait UiHost: Send + Sync + 'static {
         Some(Vec::new())
     }
 
-    fn refresh_import_browsers(&self) {}
-
-    fn run_import(&self, _plan: crate::host_data::ImportPlan) {}
-
-    fn cancel_import(&self) {}
-
-    fn forget_import_keys(&self) {}
+    fn import_command(&self, _command: ImportCommand) {}
 
     fn safari_access(&self) -> bool {
         false
@@ -365,12 +483,6 @@ pub trait UiHost: Send + Sync + 'static {
         None
     }
 
-    fn open_full_disk_access_settings(&self) {}
-
-    fn open_extension_store_pages(&self, _profile_id: ProfileId, _urls: Vec<String>) {}
-
-    fn note_store_pages_opened(&self) {}
-
     fn note_theme_preset(&self, event: ThemePresetEvent) {
         let _ = event;
     }
@@ -379,15 +491,7 @@ pub trait UiHost: Send + Sync + 'static {
         SyncStatus::default()
     }
 
-    fn refresh_sync_status(&self) {}
-
-    fn set_sync_type(&self, _data_type: String, _on: bool) {}
-
-    fn set_open_tabs_synced(&self, _on: bool) {}
-
-    fn set_profile_synced(&self, _profile: ProfileId, _on: bool) {}
-
-    fn set_profile_tabs_synced(&self, _profile: ProfileId, _on: bool) {}
+    fn sync_command(&self, _command: SyncCommand) {}
 
     fn sync_action(&self, action: crate::sync_api::SyncAction) -> crate::sync_api::SyncReply {
         let _ = action;
@@ -602,6 +706,17 @@ pub trait UiHost: Send + Sync + 'static {
         reply
     }
 
+    fn clear_container_data(
+        &self,
+        profile_id: ProfileId,
+        container: ardia_state::ContainerId,
+    ) -> futures::channel::oneshot::Receiver<bool> {
+        let _ = (profile_id, container);
+        let (answer, reply) = futures::channel::oneshot::channel();
+        let _ = answer.send(false);
+        reply
+    }
+
     fn show_menu(
         &self,
         items: Vec<NativeMenuItem>,
@@ -730,16 +845,17 @@ pub trait UiHost: Send + Sync + 'static {
         ReaderStatus::default()
     }
 
+    fn installed_app(&self, tab_id: &TabId) -> Option<String> {
+        let _ = tab_id;
+        None
+    }
+
     fn toggle_reader(&self, tab_id: TabId) {
         let _ = tab_id;
     }
 
     fn note_system_dark(&self, dark: bool) {
         let _ = dark;
-    }
-
-    fn plugins(&self) -> Option<Arc<dyn crate::plugins::PluginHost>> {
-        None
     }
 
     fn live(&self) -> Option<Arc<ardia_state::live::LiveState>> {
@@ -834,6 +950,14 @@ pub trait UiHost: Send + Sync + 'static {
         false
     }
 
+    fn take_pages_to_refocus(&self, _window: &WindowId) -> Vec<TabId> {
+        Vec::new()
+    }
+
+    fn native_menu_open(&self) -> bool {
+        false
+    }
+
     fn set_page_inert(&self, _window: WindowId, _inert: bool) {}
 
     fn take_retired_tab_pictures(&self) -> Vec<Arc<gpui::RenderImage>> {
@@ -854,7 +978,7 @@ pub trait UiHost: Send + Sync + 'static {
         false
     }
 
-    fn end_capture(&self, _window_id: &WindowId) {}
+    fn capture_command(&self, _command: CaptureCommand) {}
 
     fn capture_area(
         &self,
@@ -864,12 +988,6 @@ pub trait UiHost: Send + Sync + 'static {
     ) -> bool {
         false
     }
-
-    fn capture_scrolled(&self, _window_id: &WindowId) {}
-
-    fn refresh_capture(&self, _window_id: &WindowId) {}
-
-    fn capture_lookup(&self, _window_id: &WindowId, _ask: u64, _point: (f32, f32)) {}
 
     fn capture_block(
         &self,
@@ -912,6 +1030,17 @@ pub trait UiHost: Send + Sync + 'static {
     }
 
     fn dismiss_control_pill(&self) {}
+
+    fn answer_handoff(&self, tab: TabId, id: String, done: bool);
+
+    fn take_over_handoff(&self, tab: TabId, id: String) {
+        let _ = (tab, id);
+    }
+
+    fn agent_holds(&self, tab_id: &TabId) -> bool {
+        let _ = tab_id;
+        false
+    }
 
     fn focus_page(&self, tab_id: TabId) -> Option<bool> {
         let _ = tab_id;
@@ -965,24 +1094,12 @@ pub trait UiHost: Send + Sync + 'static {
         let _ = window;
     }
 
-    fn play_intro_music(&self, muted: bool) {
-        let _ = muted;
-    }
-
-    fn set_intro_music_muted(&self, muted: bool) {
-        let _ = muted;
-    }
-
-    fn stop_intro_music(&self, fade: f64) {
-        let _ = fade;
+    fn intro_music(&self, command: IntroMusicCommand) {
+        let _ = command;
     }
 
     fn intro_music_muted(&self) -> bool {
         false
-    }
-
-    fn save_intro_music_muted(&self, muted: bool) {
-        let _ = muted;
     }
 
     fn official_plugins(&self) -> Option<Vec<OfficialPlugin>> {
@@ -993,21 +1110,13 @@ pub trait UiHost: Send + Sync + 'static {
         None
     }
 
-    fn set_automatic_updates(&self, on: bool) {
-        let _ = on;
+    fn update_command(&self, command: UpdateCommand) {
+        let _ = command;
     }
-
-    fn set_update_channel(&self, channel: UpdateChannel) {
-        let _ = channel;
-    }
-
-    fn check_for_updates(&self) {}
 
     fn pending_update(&self) -> Option<PendingUpdate> {
         None
     }
-
-    fn install_update(&self) {}
 
     fn plugin_detail(&self, name: &str) -> Option<PluginDetail> {
         let _ = name;
@@ -1016,6 +1125,23 @@ pub trait UiHost: Send + Sync + 'static {
 
     fn plugin_command(&self, name: &str, command: PluginCommand) {
         let _ = (name, command);
+    }
+
+    fn plugin_removal_identity(
+        &self,
+        name: &str,
+    ) -> Option<crate::plugins::model::RemovalIdentity> {
+        let _ = name;
+        None
+    }
+
+    fn remove_confirmed_plugin(
+        &self,
+        name: &str,
+        confirmed: &crate::plugins::model::RemovalIdentity,
+    ) -> crate::plugins::model::PluginRemoval {
+        let _ = (name, confirmed);
+        crate::plugins::model::PluginRemoval::default()
     }
 
     fn install_official_plugin(
@@ -1116,25 +1242,13 @@ pub trait UiHost: Send + Sync + 'static {
         None
     }
 
-    fn open_page_in(&self, tab_id: TabId, engine: ardia_state::model::PageEngine) {
-        let _ = (tab_id, engine);
-    }
-
-    fn toggle_page_engine(&self, tab_id: TabId) {
-        let _ = tab_id;
-    }
-
-    fn reset_page_engine(&self, tab_id: TabId) {
-        let _ = tab_id;
+    fn page_engine_command(&self, command: PageEngineCommand) {
+        let _ = command;
     }
 
     fn retiring_page(&self, tab_id: TabId) -> Option<RetiringPage> {
         let _ = tab_id;
         None
-    }
-
-    fn set_engine_mode(&self, mode: ardia_state::settings::EngineMode) {
-        let _ = mode;
     }
 
     fn engine_mode_switching(&self) -> bool {
@@ -1221,6 +1335,19 @@ pub trait UiHost: Send + Sync + 'static {
 
     fn turn_plugin_off(&self, name: String) {
         let _ = name;
+    }
+
+    fn turn_plugin_on(&self, name: String, reviewed: String) {
+        let _ = (name, reviewed);
+    }
+
+    fn plugin_programs(&self) -> Vec<crate::plugins::model::PluginPrograms> {
+        Vec::new()
+    }
+
+    fn relink_programs(&self, plugin: &str) -> Result<(), String> {
+        let _ = plugin;
+        Err("This plugin has no programs.".to_owned())
     }
 
     fn download_settings(&self, profile: &ProfileId) -> Option<DownloadSettings> {
@@ -1381,22 +1508,51 @@ pub struct Confirmation {
     pub destructive: bool,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct ConfirmationPrompt<'a> {
+    pub level: gpui::PromptLevel,
+    pub detail: Option<&'a str>,
+    pub buttons: [gpui::PromptButton; 2],
+}
+
+pub fn confirmation_prompt<'a>(
+    destructive: bool,
+    message: &'a str,
+    confirm: &str,
+    cancel: &str,
+) -> ConfirmationPrompt<'a> {
+    ConfirmationPrompt {
+        level: if destructive {
+            gpui::PromptLevel::Critical
+        } else {
+            gpui::PromptLevel::Warning
+        },
+        detail: (!message.is_empty()).then_some(message),
+        buttons: [
+            gpui::PromptButton::ok(confirm.to_owned()),
+            gpui::PromptButton::cancel(cancel.to_owned()),
+        ],
+    }
+}
+
 pub fn prompt_confirmation(
     window: &mut gpui::Window,
     cx: &mut App,
     question: &Confirmation,
 ) -> futures::channel::oneshot::Receiver<bool> {
-    let level = if question.destructive {
-        gpui::PromptLevel::Critical
-    } else {
-        gpui::PromptLevel::Warning
-    };
-    let detail = (!question.message.is_empty()).then_some(question.message.as_str());
-    let buttons = [
-        gpui::PromptButton::ok(question.confirm.clone()),
-        gpui::PromptButton::cancel("Cancel"),
-    ];
-    let choice = window.prompt(level, &question.title, detail, &buttons, cx);
+    let shown = confirmation_prompt(
+        question.destructive,
+        &question.message,
+        &question.confirm,
+        "Cancel",
+    );
+    let choice = window.prompt(
+        shown.level,
+        &question.title,
+        shown.detail,
+        &shown.buttons,
+        cx,
+    );
     let (answer, reply) = futures::channel::oneshot::channel();
     cx.foreground_executor()
         .spawn(async move {
@@ -1560,6 +1716,8 @@ pub enum PageCommand {
     Print,
     PrintWithSystemDialog,
     SavePage,
+    InstallPageAsApp,
+    OpenInApp,
     ViewSource,
 }
 
@@ -1576,6 +1734,7 @@ pub enum UtilityWindowKind {
     Import,
     Onboarding,
     Intro,
+    PluginInspector,
 }
 
 impl UtilityWindowKind {
@@ -1720,6 +1879,8 @@ pub struct PluginDetail {
     pub plugins_folder: String,
     pub unsaved: bool,
     pub auto_update: Option<(String, String)>,
+    pub removable: bool,
+    pub access_hash: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1752,6 +1913,18 @@ mod tests {
             confirm: "Remove".to_owned(),
             destructive: true,
         }
+    }
+
+    #[test]
+    fn a_destructive_confirmation_is_critical_with_cancel_as_the_enter_answer() {
+        let shown = confirmation_prompt(true, "", "Delete", "Cancel");
+        assert_eq!(shown.level, gpui::PromptLevel::Critical);
+        assert_eq!(shown.detail, None);
+        assert_eq!(gpui::default_prompt_answer(shown.level, &shown.buttons), 1);
+        let shown = confirmation_prompt(false, "It reloads.", "Open", "Stay on Page");
+        assert_eq!(shown.level, gpui::PromptLevel::Warning);
+        assert_eq!(shown.detail, Some("It reloads."));
+        assert_eq!(gpui::default_prompt_answer(shown.level, &shown.buttons), 0);
     }
 
     #[gpui::test]

@@ -256,6 +256,49 @@ pub fn folder_answer_with(
     })
 }
 
+pub fn answer_folder_path(
+    platform: ardia_ui::platform_copy::Platform,
+    path: Option<String>,
+    enabled_folder: Option<&str>,
+    has_sync_data: impl FnOnce(&str) -> bool,
+) -> Option<String> {
+    let saved = enabled_folder.filter(|saved| !saved.trim().is_empty());
+    match path.filter(|path| !path.trim().is_empty()) {
+        Some(path)
+            if saved.is_some_and(|saved| {
+                folder_key(platform, saved) == folder_key(platform, &path)
+            }) =>
+        {
+            Some(path)
+        }
+        path => ardia_ui::sync_api::chosen_folder(platform, path, has_sync_data),
+    }
+}
+
+fn folder_key(platform: ardia_ui::platform_copy::Platform, path: &str) -> String {
+    if !matches!(platform, ardia_ui::platform_copy::Platform::Windows) {
+        let kept = path.trim_end_matches('/').len().max(1).min(path.len());
+        return path[..kept].to_owned();
+    }
+    let key = path.replace('/', "\\").to_lowercase();
+    let trimmed = key.trim_end_matches('\\');
+    if trimmed.is_empty() {
+        return key;
+    }
+    if trimmed.len() < key.len() && is_drive(trimmed) {
+        return format!("{trimmed}\\");
+    }
+    trimmed.to_owned()
+}
+
+fn is_drive(path: &str) -> bool {
+    let mut chars = path.chars();
+    matches!(
+        (chars.next(), chars.next(), chars.next()),
+        (Some(letter), Some(':'), None) if letter.is_ascii_alphabetic()
+    )
+}
+
 pub fn this_device_details() -> DeviceDetails {
     let version = Some(crate::cli::current_app_version());
     let os = os_version().map(|v| format!("{OS_NAME} {v}"));
@@ -459,10 +502,7 @@ impl SyncEngine {
         if !keys::uses_keychain(&self.data_dir, self.scratch) {
             return Some(self.data_dir.join(vault::FOLDER_NAME));
         }
-        let home = std::env::var_os("HOME")
-            .map(PathBuf::from)
-            .unwrap_or_default();
-        vault::icloud_default_folder(&home)
+        ordinary_default_folder()
     }
 
     pub fn default_folder_path(&self) -> Option<String> {
@@ -523,12 +563,18 @@ impl SyncEngine {
     }
 
     pub fn folder_answer(&self, path: Option<String>) -> Option<FolderInfo> {
-        let chosen =
-            ardia_ui::sync_api::chosen_folder(ardia_ui::platform_copy::PLATFORM, path, |path| {
-                vault::has_sync_data(Path::new(path))
-            })
-            .or_else(|| self.default_folder_path())
-            .map(|path| self.folder_info(Some(&path)));
+        let enabled_folder = {
+            let doc = self.doc.lock();
+            doc.enabled.then(|| doc.folder.clone()).flatten()
+        };
+        let chosen = answer_folder_path(
+            ardia_ui::platform_copy::PLATFORM,
+            path,
+            enabled_folder.as_deref(),
+            |path| vault::has_sync_data(Path::new(path)),
+        )
+        .or_else(|| self.default_folder_path())
+        .map(|path| self.folder_info(Some(&path)));
         folder_answer_with(
             chosen,
             self.pending_drive_cleanup().is_some(),
@@ -966,12 +1012,6 @@ impl SyncEngine {
         self.wake.notify_all();
     }
 
-    pub fn schedule_after_edit(&self) {
-        if self.enabled() {
-            self.schedule(Duration::from_millis(AFTER_EDIT_MS));
-        }
-    }
-
     pub fn enabled(&self) -> bool {
         self.doc.lock().enabled
     }
@@ -1142,10 +1182,6 @@ impl SyncEngine {
         );
     }
 
-    pub fn queue_profile_synced(self: &Arc<Self>, profile: &ProfileId, on: bool) {
-        self.queue_profile_synced_then(profile, on, None);
-    }
-
     pub fn queue_profile_synced_then(
         self: &Arc<Self>,
         profile: &ProfileId,
@@ -1163,10 +1199,6 @@ impl SyncEngine {
             move |engine, ack| engine.set_profile_synced_then(&profile, on, ack),
             ack,
         );
-    }
-
-    pub fn queue_open_tabs_synced(self: &Arc<Self>, profile: &ProfileId, on: bool) {
-        self.queue_open_tabs_synced_then(profile, on, None);
     }
 
     pub fn queue_open_tabs_synced_then(
@@ -2136,9 +2168,13 @@ impl SyncEngine {
         let matches = match probe.drive_chain_exists() {
             Some(Err(drive::Problem::MarkerNotVisible)) => false,
             Some(result) => result.map_err(|_| PhraseProblem::Unavailable)?,
-            None => probe
-                .local_chain_state()
-                .map_err(|_| PhraseProblem::Unavailable)?,
+            None => probe.local_chain_state().map_err(|_| {
+                if vault::is_dir(Path::new(&folder)) {
+                    PhraseProblem::Unavailable
+                } else {
+                    PhraseProblem::FolderMissing
+                }
+            })?,
         };
         if !matches {
             let found = if let Some(account) = google_drive_account(&folder) {
@@ -2897,6 +2933,13 @@ fn merge_back(doc: &mut SyncDoc, mut meta: SyncDoc) {
         meta.extra.insert("tabCloses".into(), closes);
     }
     *doc = meta;
+}
+
+pub fn ordinary_default_folder() -> Option<PathBuf> {
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    vault::icloud_default_folder(&home)
 }
 
 fn writable(path: &Path) -> bool {

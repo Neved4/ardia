@@ -14,7 +14,7 @@ use ardia_engine::{
 use ardia_state::actions::{Action, NewTab, PageUpdate, ProfilePatch};
 use ardia_state::ids::IdGen;
 use ardia_state::model::{Orientation, PageKind, TabPin};
-use ardia_state::persistence::session::{LoadOptions, SessionData};
+use ardia_state::persistence::session::LoadOptions;
 use ardia_state::settings::SettingsPatch;
 use ardia_state::tabs::{PermissionKind, SitePrompt};
 use ardia_state::windows::{Popover, WindowKind};
@@ -24,29 +24,21 @@ use ardia_ui::{UiHost, UtilityWindowKind};
 use base64::Engine as _;
 use serde_json::{Value, json};
 
+use crate::common::fresh_store;
+
 struct Harness {
     engine: Arc<MockBrowserEngine>,
     app: Arc<AppCoordinator>,
     wakes: Arc<AtomicUsize>,
 }
 
-fn fresh_store() -> Arc<BrowserStore> {
-    Arc::new(BrowserStore::in_memory(
-        BrowserState::from_session(
-            SessionData::fresh(LoadOptions::default()),
-            1_795_000_000_000,
-        ),
-        IdGen::with_launch("e2e"),
-    ))
-}
-
 impl Harness {
     fn new() -> Self {
-        Self::build(fresh_store(), |_| {})
+        Self::build(Arc::new(fresh_store("e2e")), |_| {})
     }
 
     fn with_engine(setup: impl FnOnce(&MockBrowserEngine)) -> Self {
-        Self::build(fresh_store(), setup)
+        Self::build(Arc::new(fresh_store("e2e")), setup)
     }
 
     fn build(store: Arc<BrowserStore>, setup: impl FnOnce(&MockBrowserEngine)) -> Self {
@@ -66,11 +58,7 @@ impl Harness {
     }
 
     fn pump(&self) {
-        for _ in 0..12 {
-            if self.app.pump().rounds == 0 {
-                break;
-            }
-        }
+        crate::common::pump(&self.app);
     }
 
     fn state(&self) -> Arc<BrowserState> {
@@ -322,7 +310,7 @@ fn hosted(background: bool) -> (Arc<MockBrowserEngine>, Arc<AppCoordinator>) {
     let engine = Arc::new(MockBrowserEngine::started());
     let shared: Arc<dyn BrowserEngine> = engine.clone();
     let app = AppCoordinator::new(
-        fresh_store(),
+        Arc::new(fresh_store("e2e")),
         shared,
         CoordinatorConfig {
             hosts_native_windows: true,
@@ -370,7 +358,11 @@ fn windows_and_linux_pages_reach_gpui_as_the_engines_child_windows() {
     for backend in [EngineBackend::Windows, EngineBackend::Linux] {
         let engine = Arc::new(MockBrowserEngine::started().reporting(backend));
         let shared: Arc<dyn BrowserEngine> = engine.clone();
-        let app = AppCoordinator::new(fresh_store(), shared, CoordinatorConfig::default());
+        let app = AppCoordinator::new(
+            Arc::new(fresh_store("e2e")),
+            shared,
+            CoordinatorConfig::default(),
+        );
         app.set_waker(|| {});
         app.start();
         for _ in 0..12 {
@@ -643,6 +635,140 @@ fn reopening_closed_tabs_and_pending_restore_navigation() {
 }
 
 #[test]
+fn undo_reaches_a_folders_older_moves_after_the_folder_closes_and_comes_back() {
+    let _scope = ardia_app::control_scope::ControlScope::isolated();
+    for (pinned, nested) in [(false, false), (true, false), (false, true), (true, true)] {
+        let h = Harness::new();
+        let window = h.window();
+        let tabs: Vec<TabId> = [
+            "https://a.example",
+            "https://b.example",
+            "https://c.example",
+        ]
+        .map(|url| h.open(&window, url))
+        .into();
+        let folder = h
+            .app
+            .dispatch_action(Action::GroupTabs {
+                tabs: tabs.clone(),
+                name: "Folder".into(),
+                pinned,
+            })
+            .unwrap()
+            .group
+            .unwrap();
+        let outer = nested.then(|| {
+            let sibling = h.open(&window, "https://x.example");
+            let outer = h
+                .app
+                .dispatch_action(Action::GroupTabs {
+                    tabs: vec![sibling.clone()],
+                    name: "Outer".into(),
+                    pinned,
+                })
+                .unwrap()
+                .group
+                .unwrap();
+            h.app
+                .dispatch_action(Action::MoveGroup {
+                    group: folder.clone(),
+                    before: Some(sibling),
+                    pinned,
+                    parent: Some(outer.clone()),
+                })
+                .unwrap();
+            outer
+        });
+        h.patch_settings(
+            SettingsPatch::new()
+                .set("undoReopensClosedTab", true)
+                .set("warnBeforeClosingTabGroup", false),
+        );
+        h.pump();
+        let shown = || -> Vec<String> {
+            let state = h.state();
+            let Some(group) = state.groups.get(&folder) else {
+                return Vec::new();
+            };
+            state
+                .window(window.as_str())
+                .unwrap()
+                .tab_ids
+                .iter()
+                .filter(|id| group.tab_ids.contains(id))
+                .map(|id| {
+                    let url = &state.tab(id.as_str()).unwrap().url;
+                    url["https://".len()..][..1].to_owned()
+                })
+                .collect()
+        };
+        let undo = || {
+            h.app.undo_or_reopen_closed_tab();
+            h.pump();
+        };
+        let redo = || {
+            h.app.redo_or_close_reopened_tab();
+            h.pump();
+        };
+        let held_by_outer = || {
+            let state = h.state();
+            outer.as_ref().is_none_or(|outer| {
+                let held = &state.groups[outer].tab_ids;
+                let inner = state.groups.get(&folder);
+                held.len() == 4 && inner.is_some_and(|g| g.tab_ids.iter().all(|t| held.contains(t)))
+            })
+        };
+        assert_eq!(shown(), ["a", "b", "c"]);
+        assert!(held_by_outer(), "nested before the move");
+        h.app
+            .dispatch_action(Action::MoveTabs {
+                tabs: vec![tabs[2].clone()],
+                window: window.clone(),
+                before: Some(tabs[0].clone()),
+            })
+            .unwrap();
+        assert_eq!(shown(), ["c", "a", "b"]);
+
+        for round in 1..=2 {
+            h.app
+                .dispatch_action(Action::CloseGroup {
+                    group: folder.clone(),
+                })
+                .unwrap();
+            h.pump();
+            assert!(shown().is_empty(), "closed, round {round}");
+            undo();
+            assert_eq!(shown(), ["c", "a", "b"], "folder back, round {round}");
+            assert!(held_by_outer(), "nested again, round {round}");
+        }
+        undo();
+        assert_eq!(
+            shown(),
+            ["a", "b", "c"],
+            "move undone, pinned {pinned}, nested {nested}"
+        );
+        redo();
+        assert_eq!(
+            shown(),
+            ["c", "a", "b"],
+            "move redone, pinned {pinned}, nested {nested}"
+        );
+        redo();
+        assert!(
+            shown().is_empty(),
+            "folder closed again, pinned {pinned}, nested {nested}"
+        );
+        undo();
+        undo();
+        assert_eq!(
+            shown(),
+            ["a", "b", "c"],
+            "undone again, pinned {pinned}, nested {nested}"
+        );
+    }
+}
+
+#[test]
 fn little_ardia_promotion_hooks_and_air_traffic_routing() {
     let h = Harness::new();
     let main = h.window();
@@ -889,6 +1015,26 @@ fn changing_the_default_page_zoom_sends_no_site_zoom_for_tabs_that_followed_it()
         "the engine already moved the tab with its default; a site zoom here would reach private windows"
     );
     assert_eq!(site_zooms(&h, zoomed_engine), zoomed_before);
+}
+
+#[test]
+fn a_dock_click_reaches_the_shell_and_brings_back_a_minimized_browser_window() {
+    let h = Harness::new();
+    let window = h.window();
+    h.effects();
+    h.engine.emit(EngineEvent::DockReopen);
+    h.pump();
+    assert!(
+        h.effects().contains(&ShellEffect::DockReopened),
+        "the engine's Dock click goes to the shell, which knows which windows are minimized"
+    );
+    h.app.dock_clicked(false, || false);
+    assert!(
+        h.effects().contains(&ShellEffect::FocusWindow { window }),
+        "with no browser window shown, the minimized one comes back"
+    );
+    h.app.dock_clicked(true, || false);
+    assert!(h.effects().is_empty());
 }
 
 #[test]
@@ -1194,9 +1340,13 @@ fn prompts_resync_refusals_and_generation_guards() {
     for (refuse, expected) in [(true, 2), (false, 0)] {
         h.engine.refuse_prompt_answers(refuse);
         h.app
-            .resolve_autofill_prompt(shop.clone(), 3, "decline".into());
-        h.app
-            .resolve_password_prompt(shop.clone(), "save".into(), None, None);
+            .resolve_autofill_prompt(shop.clone(), 3, ardia_engine::AutofillPromptAction::Decline);
+        h.app.resolve_password_prompt(
+            shop.clone(),
+            ardia_engine::PasswordPromptAction::Save,
+            None,
+            None,
+        );
         h.pump();
         assert_eq!(shown(), expected);
     }
@@ -1218,13 +1368,23 @@ fn prompts_resync_refusals_and_generation_guards() {
     h.pump();
     h.engine.simulate_password_prompt(shop_et, pw(2)).unwrap();
     h.pump();
-    h.app
-        .resolve_shown_password_prompt(shop.clone(), 1, "save".into(), None, None);
+    h.app.resolve_shown_password_prompt(
+        shop.clone(),
+        1,
+        ardia_engine::PasswordPromptAction::Save,
+        None,
+        None,
+    );
     h.pump();
     assert_eq!(shown(), 1);
     assert!(h.engine.password_prompt(shop_et).unwrap().is_some());
-    h.app
-        .resolve_shown_password_prompt(shop.clone(), 2, "save".into(), None, None);
+    h.app.resolve_shown_password_prompt(
+        shop.clone(),
+        2,
+        ardia_engine::PasswordPromptAction::Save,
+        None,
+        None,
+    );
     h.pump();
     assert_eq!(shown(), 0);
 }
@@ -1546,6 +1706,7 @@ fn engine_opened_tabs_notifications_session_flush_and_imports() {
                 url: "https://child.example".into(),
                 profile,
                 foreground: false,
+                container: None,
             },
         )
         .unwrap();
@@ -1599,10 +1760,10 @@ fn engine_opened_tabs_notifications_session_flush_and_imports() {
         "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<DL><p><DT><A HREF=\"https://imported.example/\">Imported</A></DL><p>",
     )
     .unwrap();
-    h.app.start_import(
-        format!("html:{}", file.display()),
-        ProfileId::default_profile(),
-    );
+    h.app.import_command(ardia_ui::host::ImportCommand::Start {
+        source: format!("html:{}", file.display()),
+        profile: ProfileId::default_profile(),
+    });
     let deadline = Instant::now() + Duration::from_secs(5);
     while !h.app.import_progress().is_some_and(|p| p.finished) && Instant::now() < deadline {
         h.pump();
@@ -1642,7 +1803,7 @@ fn engine_opened_tabs_notifications_session_flush_and_imports() {
             .any(|t| t.url == "https://persist.example")
     );
 
-    let on = fresh_store();
+    let on = Arc::new(fresh_store("e2e"));
     on.dispatch(Action::UpdateSettings {
         patch: SettingsPatch::new().set("cliControl", true),
         from_sync: false,
@@ -1990,6 +2151,7 @@ fn private_windows_profiles_popups_and_isolation() {
                 url: "https://secret.example/".into(),
                 profile: private_profile,
                 foreground: true,
+                container: None,
             },
         )
         .unwrap();
@@ -2041,6 +2203,7 @@ fn private_windows_profiles_popups_and_isolation() {
                 url: "https://stray.example/".into(),
                 profile: private_profile,
                 foreground: false,
+                container: None,
             },
         )
         .unwrap();
@@ -2152,6 +2315,7 @@ fn private_windows_profiles_popups_and_isolation() {
                 url: "https://mixed.example/".into(),
                 profile: default_private,
                 foreground: false,
+                container: None,
             },
         )
         .unwrap();
@@ -2875,7 +3039,11 @@ fn popups_window_focus_and_extension_install_prompts() {
     );
     assert_eq!(view.permissions, vec!["Read and change all your data"]);
     assert!(theirs.is_none());
-    h.app.resolve_extension_install("install1".into(), true);
+    h.app
+        .extension_command(ardia_ui::host::ExtensionCommand::ResolveInstall {
+            request_id: "install1".into(),
+            accepted: true,
+        });
     assert!(h.app.extension_install(&window).is_none() && h.has_resolved_install("install1", true));
 
     h.app
@@ -2898,7 +3066,11 @@ fn popups_window_focus_and_extension_install_prompts() {
         ("install2", "Dropped Extension")
     );
     assert!(h.app.extension_install(&window).is_none());
-    h.app.resolve_extension_install("install2".into(), false);
+    h.app
+        .extension_command(ardia_ui::host::ExtensionCommand::ResolveInstall {
+            request_id: "install2".into(),
+            accepted: false,
+        });
     assert!(h.app.extension_install(&other).is_none());
 
     for (req, close_kind) in [
@@ -3038,11 +3210,8 @@ fn pinned_tab_closing_and_cold_top_app_window_survival() {
     let page = setup.open(&window, "https://page.example/");
     setup.pin(&app, TabPin::TILE);
     setup.close_tabs(vec![blank], false);
-    setup.patch_settings(
-        SettingsPatch::new()
-            .set("keepTopAppsRunning", true)
-            .set("warnBeforeClosingLastTab", true),
-    );
+    setup.close_tabs(vec![app.clone()], false);
+    setup.patch_settings(SettingsPatch::new().set("warnBeforeClosingLastTab", true));
     setup.activate(&page);
     let doc = setup
         .state()
@@ -3057,7 +3226,7 @@ fn pinned_tab_closing_and_cold_top_app_window_survival() {
         IdGen::with_launch("reloaded"),
     ));
     let h = Harness::build(reloaded, |_| {});
-    assert_eq!(h.state().tabs[&app].page.kind, PageKind::Idle);
+    assert!(h.state().tabs[&app].is_unloaded());
     let state = h.state();
     assert!(ardia_app::close_warnings::leaves_empty_window(
         &state, &page

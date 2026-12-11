@@ -15,6 +15,7 @@ use ardia_state::windows::Popover;
 use gpui::{Context, Task, Window};
 
 use crate::msg::Msg;
+use crate::sidebar::motion_clock;
 use crate::window::browser_window::BrowserWindowView;
 
 pub use model::{SiteAnswer, SitePage, SitePanel};
@@ -41,6 +42,7 @@ pub enum SiteMsg {
     SelectionChanged,
     OpenIn(TabId, Option<ardia_state::model::PageEngine>),
     TogglePageEngine(TabId),
+    ToggleAdaptiveDarkMode(TabId),
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -99,7 +101,7 @@ impl SiteUi {
 
     pub fn guarded(guarded: bool) -> Self {
         SiteUi {
-            born: Some(Instant::now()),
+            born: Some(motion_clock::now()),
             guarded,
             ..SiteUi::default()
         }
@@ -111,7 +113,7 @@ impl SiteUi {
             if seen.len() > 64 {
                 seen.clear();
             }
-            seen.insert(key.to_owned(), Instant::now());
+            seen.insert(key.to_owned(), motion_clock::now());
         }
     }
 
@@ -212,7 +214,7 @@ impl BrowserWindowView {
                 self.site_answer(tab, answer, window, cx);
             }
             SiteMsg::Guarded { key, then } => {
-                if self.site.input_allowed(&key, Instant::now()) {
+                if self.site.input_allowed(&key, motion_clock::now()) {
                     for msg in then {
                         self.handle(msg, window, cx);
                     }
@@ -224,7 +226,7 @@ impl BrowserWindowView {
             SiteMsg::ExternalAlways { id, on } => {
                 if self
                     .site
-                    .input_allowed(&format!("external:{id}"), Instant::now())
+                    .input_allowed(&format!("external:{id}"), motion_clock::now())
                 {
                     self.site.external_always = Some((id, on));
                 }
@@ -233,9 +235,27 @@ impl BrowserWindowView {
                 self.site.device_selected = Some((chooser, index));
             }
             SiteMsg::OfferRemember(on) => self.site.offer_remember = on,
-            SiteMsg::OpenIn(tab, Some(engine)) => self.host.open_page_in(tab, engine),
-            SiteMsg::OpenIn(tab, None) => self.host.reset_page_engine(tab),
-            SiteMsg::TogglePageEngine(tab) => self.host.toggle_page_engine(tab),
+            SiteMsg::OpenIn(tab, Some(engine)) => {
+                self.host
+                    .page_engine_command(crate::host::PageEngineCommand::OpenIn { tab, engine });
+            }
+            SiteMsg::OpenIn(tab, None) => {
+                self.host
+                    .page_engine_command(crate::host::PageEngineCommand::Reset(tab));
+            }
+            SiteMsg::TogglePageEngine(tab) => {
+                self.host
+                    .page_engine_command(crate::host::PageEngineCommand::Toggle(tab));
+            }
+            SiteMsg::ToggleAdaptiveDarkMode(tab) => {
+                if let Some(tab) = self.state.tab(tab.as_str()).filter(|tab| {
+                    model::adaptive_dark_offered(&self.state, tab, self.look.app_dark(&self.state))
+                }) {
+                    for msg in model::toggle_adaptive_dark(&self.state, tab, &self.window_id) {
+                        self.handle(msg, window, cx);
+                    }
+                }
+            }
             SiteMsg::Expand(section) => {
                 let tab = self.active_tab().map(|t| t.id.clone());
                 let current = tab

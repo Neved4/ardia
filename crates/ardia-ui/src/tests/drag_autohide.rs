@@ -1,12 +1,8 @@
 use ardia_state::TabId;
 use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px};
 
-use super::support::Browser;
+use super::support::{Browser, row_selector};
 use crate::msg::Msg;
-
-fn row_selector(tab: &TabId) -> &'static str {
-    Box::leak(format!("tab-row:{}", tab.as_str()).into_boxed_str())
-}
 
 fn peeking_sidebar(cx: &mut TestAppContext) -> (Browser, Vec<TabId>) {
     let browser = Browser::open(cx);
@@ -43,7 +39,7 @@ fn reveal_floating_sidebar(browser: &Browser, cx: &mut TestAppContext) {
 }
 
 fn still_a_sidebar_drag(visual: &mut VisualTestContext, window: &str, step: &str) {
-    let on_page = crate::sidebar::drag::with_drag(window, |s| s.on_page);
+    let on_page = crate::sidebar::drag::with_drag(window, |s| s.page_hover.is_over());
     assert!(
         !on_page,
         "{step}: a pointer over the floating sidebar is over the sidebar, not the page under it"
@@ -138,11 +134,11 @@ fn once_the_floating_sidebar_closes_mid_drag_its_old_band_is_page_again(cx: &mut
         visual.simulate_mouse_move(band, MouseButton::Left, Modifiers::none());
         visual.run_until_parked();
     }
-    let (on_page, page_target) =
-        crate::sidebar::drag::with_drag(&window, |s| (s.on_page, s.page_target));
-    assert!(
-        on_page && page_target,
-        "with the sidebar gone, its old band is page again and offers a split (on page {on_page}, target {page_target})"
+    let page_hover = crate::sidebar::drag::with_drag(&window, |s| s.page_hover);
+    assert_eq!(
+        page_hover,
+        crate::sidebar::drag::PageHover::Target,
+        "with the sidebar gone, its old band is page again and offers a split ({page_hover:?})"
     );
 }
 

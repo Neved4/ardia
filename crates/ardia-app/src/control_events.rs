@@ -56,6 +56,8 @@ pub const EVENTS: &[&str] = &[
     "permission.prompted",
     "password.prompted",
     "menu.opened",
+    "challenge.shown",
+    "challenge.cleared",
 ];
 
 const NAMED_ONLY: &[&str] = &[
@@ -67,6 +69,8 @@ const NAMED_ONLY: &[&str] = &[
     "system.wake",
     "user.idle",
     "user.active",
+    "challenge.shown",
+    "challenge.cleared",
 ];
 
 const MIN_IDLE_SECONDS: i64 = 60;
@@ -369,14 +373,10 @@ const SYSTEM_SIGNALS: &[&str] = &[
 ];
 
 pub fn stop_all() {
-    let plugin = crate::plugins::service::is_plugin_connection;
     let watching = with_book(|book| {
-        book.subs.retain(|c, _| plugin(*c));
-        book.queues.retain(|c, _| plugin(*c));
-        book.pending_replay.retain(|(c, _), _| plugin(*c));
-        if !book.subs.is_empty() {
-            return None;
-        }
+        book.subs.clear();
+        book.queues.clear();
+        book.pending_replay.clear();
         book.idle.clear();
         book.prev = None;
         book.watching.take()
@@ -435,17 +435,21 @@ pub fn event_line(name: &str, time: i64, data: &Value) -> String {
     json!({ "event": name, "time": time, "data": { "truncated": true } }).to_string()
 }
 
+fn minimized_url(url: &str) -> String {
+    url.split(['?', '#']).next().unwrap_or_default().to_owned()
+}
+
 pub fn redacted(data: &Value) -> Value {
     let mut out = data.clone();
     if let Some(fields) = out.as_object_mut() {
         if let Some(Value::String(url)) = fields.get("url") {
-            let short = crate::plugins::workspace::minimized_url(url);
+            let short = minimized_url(url);
             fields.insert("url".into(), Value::String(short));
         }
         if let Some(Value::Array(urls)) = fields.get_mut("urls") {
             for url in urls.iter_mut() {
                 if let Value::String(text) = url {
-                    *text = crate::plugins::workspace::minimized_url(text);
+                    *text = minimized_url(text);
                 }
             }
         }
@@ -511,14 +515,6 @@ fn deliver_to(book: &mut Book, connection: u64, name: &'static str, data: &Value
     } else {
         event_line(name, time, &redacted(data))
     };
-    if crate::plugins::service::is_plugin_connection(connection) {
-        if let Some((writer, permit)) = book.writers.get(&connection)
-            && permit()
-        {
-            let _ = writeln!(writer.lock(), "{line}");
-        }
-        return;
-    }
     let Some(queue) = queue_for(book, connection) else {
         return;
     };
@@ -542,6 +538,22 @@ fn broadcast(book: &mut Book, events: Vec<(&'static str, Value)>) {
             deliver_to(book, *connection, name, data, time);
         }
     }
+}
+
+pub fn note_challenge(tab: &TabId, name: &'static str, extra: Value) {
+    with_book(|book| {
+        if !wants(book, name) {
+            return;
+        }
+        let Some(state) = book.prev.clone() else {
+            return;
+        };
+        if !eligible_tab(&state, tab.as_str()) {
+            return;
+        }
+        let data = merged(tab_data(&state, tab.as_str()), extra);
+        broadcast(book, vec![(name, data)]);
+    });
 }
 
 pub fn emit(name: &'static str, data: Value) {
@@ -577,13 +589,6 @@ pub fn send_line(connection: u64, line: String) -> bool {
             }
         }
     })
-}
-
-pub fn deliver_now(connection: u64, name: &'static str, data: Value) {
-    with_book(|book| {
-        let time = ardia_state::store::now_ms();
-        deliver_to(book, connection, name, &data, time);
-    });
 }
 
 fn shown_url(url: &str) -> String {
@@ -1787,6 +1792,7 @@ impl AppCoordinator {
         if with_book(|book| !book.idle.is_empty()) {
             start_idle_thread(self);
         }
+        crate::control_ops::challenge::watch(self);
         if SYSTEM_SIGNALS.iter().any(|name| sub.events.contains(name)) {
             crate::control_signals::start();
         }
@@ -1951,6 +1957,9 @@ impl AppCoordinator {
                 }
             }
             EngineEvent::DocumentCommitted { tab } => {
+                if let Some(state_tab) = self.state_tab(*tab) {
+                    crate::control_ops::challenge::navigated(&state_tab);
+                }
                 if !wanted("tab.navigated") && !wanted("page.error") {
                     return;
                 }
@@ -2297,6 +2306,8 @@ mod tests {
                 ..crate::coordinator::CoordinatorConfig::default()
             },
         );
+        let held = Instant::now();
+        app.set_clock(move || held);
         app.set_waker(|| {});
         app.start();
         for _ in 0..12 {
@@ -2465,6 +2476,166 @@ mod tests {
         let _ = std::fs::remove_dir_all(&data);
     }
 
+    fn the_last_window_closing_waits_for_a_link_a_hook_still_holds(
+        on: &str,
+        refuse: Value,
+        connections: [u64; 2],
+    ) {
+        use crate::coordinator::ShellEffect;
+        use ardia_state::actions::Action;
+        let hooks = json!({"hooks": [
+            {"name": "Ask", "on": on, "match": ["*://ask.test/*"], "run": ["/bin/cat"]}
+        ]});
+        for (opens, answer, connection) in [
+            (true, Value::Null, connections[0]),
+            (false, refuse, connections[1]),
+        ] {
+            let _scope = crate::control_scope::ControlScope::isolated();
+            let (app, buffer, data) =
+                hooked_app(&format!("last-window-{on}-{opens}"), &hooks, connection);
+            app.open_url("https://ask.test/page");
+            let lines = wait_for(&buffer, &app, |l| {
+                l.iter().any(|v| v.get("decide").is_some())
+            });
+            let decide = lines
+                .iter()
+                .find(|v| v.get("decide").is_some())
+                .cloned()
+                .expect("asked");
+            for window in app.store().snapshot().window_order.iter().cloned() {
+                app.dispatch_quietly(Action::CloseWindow { window });
+            }
+            assert!(app.store().snapshot().windows.is_empty());
+            app.take_effects();
+
+            app.quit_if_no_window_is_left();
+            assert!(
+                !app.take_effects().contains(&ShellEffect::Quit),
+                "{on}: the link may still open a window"
+            );
+
+            crate::control_decide::answer(
+                connection,
+                &json!({"decide": decide["decide"], "answer": answer}),
+            )
+            .expect("answered");
+            let _ = wait_for(&buffer, &app, |_| !app.links_wait_on_hooks());
+            assert_eq!(
+                opened_urls(&app),
+                if opens {
+                    vec!["https://ask.test/page"]
+                } else {
+                    Vec::new()
+                },
+                "{on}"
+            );
+            assert!(
+                app.take_effects().contains(&ShellEffect::WindowsRanOut),
+                "{on}: the held check runs again once the link is settled"
+            );
+            app.quit_if_no_window_is_left();
+            assert_eq!(
+                app.take_effects().contains(&ShellEffect::Quit),
+                !opens,
+                "{on}: Ardia quits only if the link opened nothing"
+            );
+            let _ = std::fs::remove_dir_all(&data);
+        }
+    }
+
+    #[test]
+    fn the_last_window_closing_waits_for_a_link_link_opening_still_holds() {
+        the_last_window_closing_waits_for_a_link_a_hook_still_holds(
+            "link.opening",
+            json!({"drop": true}),
+            [4_122_021, 4_122_022],
+        );
+    }
+
+    #[test]
+    fn the_last_window_closing_waits_for_a_link_tab_opening_still_holds() {
+        the_last_window_closing_waits_for_a_link_a_hook_still_holds(
+            "tab.opening",
+            json!({"cancel": true}),
+            [4_122_023, 4_122_024],
+        );
+    }
+
+    #[test]
+    fn a_hook_that_never_answers_or_goes_away_cannot_hold_the_quit_forever() {
+        use crate::coordinator::ShellEffect;
+        use ardia_state::actions::Action;
+        let hooks = json!({"hooks": [
+            {"name": "Gate", "on": "tab.opening", "match": ["*://ask.test/*"], "run": ["/bin/cat"]},
+            {"name": "Ask", "on": "link.opening", "match": ["*://ask.test/*"], "run": ["/bin/cat"]}
+        ]});
+        let asked = |event: &'static str| {
+            move |lines: &[Value]| {
+                lines
+                    .iter()
+                    .any(|v| v.get("decide").is_some() && v["event"] == event)
+            }
+        };
+        for (hook_goes_away, connection) in [(false, 4_122_025), (true, 4_122_026)] {
+            let _scope = crate::control_scope::ControlScope::isolated();
+            let (app, buffer, data) = hooked_app(
+                &format!("last-window-silent-{hook_goes_away}"),
+                &hooks,
+                connection,
+            );
+            let past_deadline = |app: &AppCoordinator| {
+                let later = app.clock_now() + Duration::from_secs(1);
+                app.set_clock(move || later);
+            };
+            app.open_url("https://ask.test/page");
+            assert!(asked("tab.opening")(&wait_for(
+                &buffer,
+                &app,
+                asked("tab.opening")
+            )));
+            for window in app.store().snapshot().window_order.iter().cloned() {
+                app.dispatch_quietly(Action::CloseWindow { window });
+            }
+            app.take_effects();
+            app.quit_if_no_window_is_left();
+            assert!(!app.take_effects().contains(&ShellEffect::Quit));
+
+            if hook_goes_away {
+                closed(connection);
+            } else {
+                past_deadline(&app);
+                assert!(asked("link.opening")(&wait_for(
+                    &buffer,
+                    &app,
+                    asked("link.opening")
+                )));
+                past_deadline(&app);
+            }
+            let _ = wait_for(&buffer, &app, |_| !app.links_wait_on_hooks());
+            assert!(
+                !app.links_wait_on_hooks(),
+                "hook_goes_away={hook_goes_away}: the link settles without an answer"
+            );
+            assert_eq!(opened_urls(&app), vec!["https://ask.test/page"]);
+            assert!(
+                app.take_effects().contains(&ShellEffect::WindowsRanOut),
+                "hook_goes_away={hook_goes_away}: the held check runs again"
+            );
+            app.quit_if_no_window_is_left();
+            assert!(!app.take_effects().contains(&ShellEffect::Quit));
+
+            for window in app.store().snapshot().window_order.iter().cloned() {
+                app.dispatch_quietly(Action::CloseWindow { window });
+            }
+            app.quit_if_no_window_is_left();
+            assert!(
+                app.take_effects().contains(&ShellEffect::Quit),
+                "hook_goes_away={hook_goes_away}: nothing is left holding the quit"
+            );
+            let _ = std::fs::remove_dir_all(&data);
+        }
+    }
+
     #[test]
     fn a_batch_waiting_on_a_hook_shares_one_new_incognito_window_after_its_window_closes() {
         use ardia_state::actions::Action;
@@ -2603,6 +2774,8 @@ mod tests {
                 ..crate::coordinator::CoordinatorConfig::default()
             },
         );
+        let held = Instant::now();
+        app.set_clock(move || held);
         app.set_waker(|| {});
         app.start();
         for _ in 0..12 {
@@ -2703,6 +2876,8 @@ mod tests {
                 ..crate::coordinator::CoordinatorConfig::default()
             },
         );
+        let held = Instant::now();
+        app.set_clock(move || held);
         app.set_waker(|| {});
         app.start();
         for _ in 0..12 {

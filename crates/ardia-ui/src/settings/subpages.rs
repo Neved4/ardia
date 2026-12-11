@@ -379,7 +379,7 @@ fn first_header(
     header(p, title, detail, action)
 }
 
-fn tagged(selector: String, element: impl IntoElement) -> AnyElement {
+pub(crate) fn tagged(selector: String, element: impl IntoElement) -> AnyElement {
     div()
         .debug_selector(move || selector)
         .child(element)
@@ -401,7 +401,7 @@ impl TitleLine for Row {
     }
 }
 
-fn row(id: impl Into<SharedString>, p: &Palette) -> Row {
+pub(crate) fn row(id: impl Into<SharedString>, p: &Palette) -> Row {
     let id: SharedString = id.into();
     Row::new(gpui::ElementId::Name(id), p).native(true)
 }
@@ -567,18 +567,25 @@ fn unlocked(view: &SettingsWindowView, profile: &ProfileId) -> bool {
         .unwrap_or(false)
 }
 
-pub fn password_manager_apps_note(in_applications: bool) -> &'static str {
-    if in_applications {
-        "1Password, Bitwarden, KeePassXC and Proton Pass extensions connect to their Mac apps. For 1Password, add Ardia once: in the 1Password app, open Settings › Browser › Add Browser and choose Ardia."
-    } else {
-        "1Password, Bitwarden, KeePassXC and Proton Pass extensions connect to their Mac apps. For 1Password, move Ardia to your Applications folder and reopen it (1Password only connects to browsers there), then in the 1Password app open Settings › Browser › Add Browser and choose it."
+pub fn password_manager_apps_note(
+    platform: crate::platform_copy::Platform,
+    in_applications: bool,
+) -> &'static str {
+    use crate::platform_copy::Platform;
+    match platform {
+        Platform::Linux => {
+            "1Password, Bitwarden, KeePassXC and Proton Pass extensions connect to their desktop apps. For 1Password, add ardia on its own line to /etc/1password/custom_allowed_browsers (owned by root, writable only by root), then quit and reopen 1Password."
+        }
+        Platform::Windows => {
+            "1Password, Bitwarden, KeePassXC and Proton Pass extensions connect to their desktop apps."
+        }
+        Platform::Mac if in_applications => {
+            "1Password, Bitwarden, KeePassXC and Proton Pass extensions connect to their Mac apps. For 1Password, add Ardia once: in the 1Password app, open Settings › Browser › Add Browser and choose Ardia."
+        }
+        Platform::Mac => {
+            "1Password, Bitwarden, KeePassXC and Proton Pass extensions connect to their Mac apps. For 1Password, move Ardia to your Applications folder and reopen it (1Password only connects to browsers there), then in the 1Password app open Settings › Browser › Add Browser and choose it."
+        }
     }
-}
-
-fn in_applications_folder() -> bool {
-    std::env::current_exe()
-        .map(|path| path.starts_with("/Applications"))
-        .unwrap_or(true)
 }
 
 pub const fn passwords_detail(platform: crate::platform_copy::Platform) -> &'static str {
@@ -647,7 +654,10 @@ fn passwords_page(view: &SettingsWindowView, profile: &ProfileId) -> AnyElement 
                             .child(icon(Icon::QuestionCircle, 15., p.icon)),
                     )
                     .title_line("Password manager apps")
-                    .description(password_manager_apps_note(in_applications_folder()))
+                    .description(password_manager_apps_note(
+                        crate::platform_copy::PLATFORM,
+                        crate::settings::extras::in_applications_folder(),
+                    ))
                     .into_any_element(),
             ],
         )
@@ -667,13 +677,15 @@ fn passwords_page(view: &SettingsWindowView, profile: &ProfileId) -> AnyElement 
                     div()
                         .text_size(px(crate::primitives::tokens::type_size::title()))
                         .font_weight(FontWeight::MEDIUM)
-                        .child("Passwords are locked"),
+                        .child(crate::i18n::t("Passwords are locked")),
                 )
                 .child(
                     div()
                         .text_size(px(crate::primitives::tokens::type_size::small()))
                         .text_color(p.text_secondary)
-                        .child("Unlock with Touch ID or your login password to see them."),
+                        .child(crate::i18n::t(
+                            "Unlock with Touch ID or your login password to see them.",
+                        )),
                 )
                 .child(tagged(
                     "passwords-unlock".into(),
@@ -1429,7 +1441,7 @@ fn engine_row(
                 div()
                     .text_size(px(crate::primitives::tokens::type_size::small()))
                     .text_color(p.text_secondary)
-                    .child("Default"),
+                    .child(crate::i18n::t("Default")),
             )
             .into_any_element()
     } else {
@@ -2324,16 +2336,6 @@ fn radix36(mut n: u64) -> String {
 
 static ENGINE_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static SITE_SEARCH_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
-pub fn engine_patch(
-    view: &SettingsWindowView,
-    id: Option<&str>,
-    name: &str,
-    keyword: &str,
-    url: &str,
-) -> Result<ardia_state::settings::SettingsPatch, String> {
-    engine_patch_for(&view.state.settings, id, name, keyword, url)
-}
 
 pub fn engine_patch_for(
     settings: &ardia_state::settings::Settings,
@@ -3587,14 +3589,7 @@ pub fn sheet(view: &SettingsWindowView, cx: &gpui::App) -> Option<AnyElement> {
                     None,
                     &p,
                 ))
-                .child(
-                    div()
-                        .mt(px(12.))
-                        .mb(px(4.))
-                        .text_size(px(crate::primitives::tokens::type_size::caption()))
-                        .text_color(p.text_secondary)
-                        .child("Site"),
-                )
+                .child(crate::primitives::sheets::sheet_label(&p).child(crate::i18n::t("Site")))
                 .child(
                     field_box(&p)
                         .debug_selector(|| "add-site-field".into())
@@ -3603,12 +3598,13 @@ pub fn sheet(view: &SettingsWindowView, cx: &gpui::App) -> Option<AnyElement> {
                 )
                 .when_some(error, |this, error| {
                     this.child(
-                        div()
-                            .debug_selector(|| "add-site-error".into())
-                            .mt(px(10.))
-                            .text_size(px(crate::primitives::tokens::type_size::caption()))
-                            .text_color(if offered { p.text } else { p.destructive })
-                            .child(error),
+                        crate::primitives::sheets::sheet_note(if offered {
+                            p.text
+                        } else {
+                            p.destructive
+                        })
+                        .debug_selector(|| "add-site-error".into())
+                        .child(error),
                     )
                 })
                 .child(dialog_actions(
@@ -3759,13 +3755,7 @@ pub fn sheet(view: &SettingsWindowView, cx: &gpui::App) -> Option<AnyElement> {
                     )),
                 )
                 .when_some(error, |this, error| {
-                    this.child(
-                        div()
-                            .mt(px(10.))
-                            .text_size(px(crate::primitives::tokens::type_size::caption()))
-                            .text_color(p.destructive)
-                            .child(error),
-                    )
+                    this.child(crate::primitives::sheets::sheet_note(p.destructive).child(error))
                 })
                 .child(dialog_actions(Some(delete), None, buttons, &p))
                 .into_any_element()
@@ -3962,13 +3952,7 @@ pub fn sheet(view: &SettingsWindowView, cx: &gpui::App) -> Option<AnyElement> {
                     ],
                 )))
                 .when_some(error, |this, error| {
-                    this.child(
-                        div()
-                            .mt(px(10.))
-                            .text_size(px(crate::primitives::tokens::type_size::caption()))
-                            .text_color(p.destructive)
-                            .child(error),
-                    )
+                    this.child(crate::primitives::sheets::sheet_note(p.destructive).child(error))
                 })
                 .child(dialog_actions(
                     delete,
@@ -3980,14 +3964,7 @@ pub fn sheet(view: &SettingsWindowView, cx: &gpui::App) -> Option<AnyElement> {
         }
         Sheet::Engine { id, error } | Sheet::SiteSearch { id, error } => {
             let is_site = matches!(view.sub.sheet, Some(Sheet::SiteSearch { .. }));
-            let label = |text: &'static str| {
-                div()
-                    .mt(px(12.))
-                    .mb(px(4.))
-                    .text_size(px(crate::primitives::tokens::type_size::caption()))
-                    .text_color(p.text_secondary)
-                    .child(text)
-            };
+            let label = |text: &'static str| crate::primitives::sheets::sheet_label(&p).child(text);
             let field = |index: usize| {
                 field_box(&p).h(px(22.)).child(
                     div()
@@ -4050,11 +4027,8 @@ pub fn sheet(view: &SettingsWindowView, cx: &gpui::App) -> Option<AnyElement> {
                 .child(color_field)
                 .when_some(error, |this, error| {
                     this.child(
-                        div()
+                        crate::primitives::sheets::sheet_note(p.destructive)
                             .debug_selector(move || error_id.into())
-                            .mt(px(10.))
-                            .text_size(px(crate::primitives::tokens::type_size::caption()))
-                            .text_color(p.destructive)
                             .child(error),
                     )
                 })
@@ -4148,7 +4122,7 @@ fn install_dialog(
                     .mt(px(space::XL))
                     .mb(px(space::S))
                     .text_size(px(TypeSize::Body.points()))
-                    .child("It can:"),
+                    .child(crate::i18n::t("It can:")),
             )
             .child(
                 div()

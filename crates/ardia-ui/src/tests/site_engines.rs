@@ -4,20 +4,13 @@ use ardia_state::settings::SettingsPatch;
 use ardia_state::windows::Popover;
 use gpui::TestAppContext;
 
+use super::support::send_and_park as send;
 use crate::mock::HostCall;
 use crate::msg::{MenuTarget, Msg};
 use crate::sidebar::row_look::{engine_mark_box, engine_mark_plate};
 use crate::site::SiteMsg;
 use crate::site::menus::SiteMenu;
 use crate::tests::support::Browser;
-
-fn send(browser: &Browser, cx: &mut TestAppContext, msg: Msg) {
-    browser
-        .handle
-        .update(cx, |view, window, cx| view.handle(msg, window, cx))
-        .expect("open");
-    cx.run_until_parked();
-}
 
 fn rules(browser: &Browser, cx: &mut TestAppContext, site: &str, engine: &str) {
     browser.act(
@@ -85,19 +78,23 @@ fn site_controls_offer_the_engine_choice(cx: &mut TestAppContext) {
     );
     send(&browser, cx, Msg::Site(SiteMsg::OpenIn(tab.clone(), None)));
     let calls = browser.host.calls();
-    assert!(calls.contains(&HostCall::OpenPageIn(tab.clone(), PageEngine::Webkit)));
-    assert!(calls.contains(&HostCall::ResetPageEngine(tab.clone())));
+    assert!(calls.contains(&HostCall::PageEngine(
+        crate::host::PageEngineCommand::OpenIn {
+            tab: tab.clone(),
+            engine: PageEngine::Webkit,
+        }
+    )));
+    assert!(calls.contains(&HostCall::PageEngine(
+        crate::host::PageEngineCommand::Reset(tab.clone())
+    )));
     send(&browser, cx, Msg::TogglePopover(Popover::SiteControls));
     send(&browser, cx, Msg::TogglePopover(Popover::SiteControls));
     browser.click(cx, "site-more");
     assert!(browser.bounds(cx, "site-other-engine").is_some());
     browser.click(cx, "site-other-engine");
-    assert!(
-        browser
-            .host
-            .calls()
-            .contains(&HostCall::TogglePageEngine(tab.clone()))
-    );
+    assert!(browser.host.calls().contains(&HostCall::PageEngine(
+        crate::host::PageEngineCommand::Toggle(tab.clone())
+    )));
 }
 
 #[gpui::test]

@@ -2,7 +2,6 @@ use std::collections::VecDeque;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
-use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use futures::channel::{mpsc as async_mpsc, oneshot};
@@ -1897,6 +1896,7 @@ mod tests {
     use oo7::zbus::zvariant::OwnedValue;
 
     use super::*;
+    use std::sync::mpsc;
 
     const TIMEOUT_WAIT: Duration = Duration::from_secs(7);
     const SHORT_WAIT: Duration = Duration::from_secs(2);
@@ -2657,7 +2657,7 @@ mod tests {
             |q: &JobQueue, n: &DesktopNotifications| q.next(&n.shared).unwrap().into_inner().job;
         let back_id = |q: &JobQueue| match &q.pending.lock().posts.back().unwrap().get().job {
             Job::Show(n, _, _) => n.id.clone(),
-            _ => panic!("expected queued show"),
+            Job::Remove(_) => panic!("expected queued show"),
         };
 
         let (n, q) = setup();

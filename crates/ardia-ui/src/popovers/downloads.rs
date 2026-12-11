@@ -76,8 +76,8 @@ pub fn click_closed_panel(window: &WindowId) -> bool {
 fn closes_on_press_away(
     c: &Chrome,
     enabled: bool,
-    panel: gpui::Stateful<gpui::Div>,
-) -> gpui::Stateful<gpui::Div> {
+    panel: crate::primitives::controls::PagePanel,
+) -> crate::primitives::controls::PagePanel {
     if !enabled {
         return panel;
     }
@@ -112,16 +112,6 @@ pub fn human_bytes(bytes: f64) -> String {
         format!("{value:.1} {}", units[unit])
     } else {
         format!("{} {}", value.round(), units[unit])
-    }
-}
-
-fn time_left(seconds: f64) -> String {
-    if seconds < 60.0 {
-        format!("{} sec left", seconds.round().max(1.0))
-    } else if seconds < 3600.0 {
-        format!("{} min left", (seconds / 60.0).round())
-    } else {
-        format!("{} hr left", (seconds / 3600.0).round())
     }
 }
 
@@ -171,7 +161,9 @@ pub fn status_line(download: &Download, exists: bool) -> String {
             if download.total > 0.0 {
                 format!(
                     "{with_speed} — {}",
-                    time_left((download.total - download.received) / download.speed)
+                    crate::pages::downloads::format_duration(
+                        (download.total - download.received) / download.speed
+                    )
                 )
             } else {
                 with_speed
@@ -468,7 +460,7 @@ pub const MARGIN: f32 = 8.0;
 pub const ARROW_HEIGHT: f32 = 9.0;
 pub const ARROW_GAP: f32 = 1.0;
 const FALLBACK_TOP: f32 = 44.0;
-const FALLBACK_SIDEBAR_LEFT: f32 = 10.0;
+pub const FALLBACK_SIDEBAR_LEFT: f32 = 10.0;
 const FALLBACK_FOOTER_BOTTOM: f32 = ardia_theme::layout::sidebar::FOOTER_HEIGHT + 2.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -587,13 +579,33 @@ pub fn arrow_clearance(has_arrow: bool) -> f32 {
 }
 
 pub fn placement_for(c: &Chrome) -> Placement {
-    place(
-        (c.layout.width, c.layout.height),
-        button_rect(c),
-        c.layout.strip.is_some(),
-        c.state.sidebar_side(c.window.id.as_str()) == ardia_state::model::SidebarSide::Right,
-        c.layout.strip.is_none() && crate::sidebar::header::downloads_in_footer(c),
+    clear_of_corner_plate(
+        place(
+            (c.layout.width, c.layout.height),
+            button_rect(c),
+            c.layout.strip.is_some(),
+            c.state.sidebar_side(c.window.id.as_str()) == ardia_state::model::SidebarSide::Right,
+            c.layout.strip.is_none() && crate::sidebar::header::downloads_in_footer(c),
+        ),
+        crate::window::caption_buttons::page_corner_plate(c.layout),
     )
+}
+
+pub fn clear_of_corner_plate(placed: Placement, plate: Option<Rect>) -> Placement {
+    let Some(top) = placed.top else {
+        return placed;
+    };
+    let lowered = crate::window::caption_buttons::top_below_corner_plate(
+        plate,
+        placed.left,
+        placed.width,
+        top - FALLBACK_SIDEBAR_LEFT,
+    ) + FALLBACK_SIDEBAR_LEFT;
+    Placement {
+        top: Some(lowered),
+        room: placed.room - (lowered - top),
+        ..placed
+    }
 }
 
 pub fn anchor(c: &Chrome) -> (f32, f32) {
@@ -948,7 +960,7 @@ pub fn downloads(c: &Chrome, appear: f32, closes_on_outside_press: bool) -> AnyE
                         .text_size(px(crate::primitives::tokens::type_size::caption()))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(p.text_secondary)
-                        .child("RECENT DOWNLOADS"),
+                        .child(crate::i18n::t("RECENT DOWNLOADS")),
                 )
                 .when(clearable, |this| {
                     this.child(text_button(
@@ -974,7 +986,7 @@ pub fn downloads(c: &Chrome, appear: f32, closes_on_outside_press: bool) -> AnyE
                     .items_center()
                     .text_size(px(crate::primitives::tokens::type_size::body()))
                     .text_color(p.text_secondary)
-                    .child("No downloads yet"),
+                    .child(crate::i18n::t("No downloads yet")),
             )
         })
         .when(!items.is_empty(), |this| {
@@ -1054,7 +1066,7 @@ fn view_all(c: &Chrome) -> AnyElement {
                         .text_size(px(crate::primitives::tokens::type_size::body()))
                         .text_color(p.text_secondary)
                         .group_hover("downloads-view-all", move |style| style.text_color(p.text))
-                        .child("View all downloads"),
+                        .child(crate::i18n::t("View all downloads")),
                 )
                 .child(
                     div()

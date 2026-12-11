@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use ardia_engine::{BrowserEngine, EngineTabId};
 use ardia_state::actions::{Action, PageUpdate};
 use ardia_state::model::{Millis, PageKind};
-use ardia_state::settings::{BatterySaverWhen, MemorySaverMode, NewTabOpens, Settings};
+use ardia_state::settings::{BatterySaverWhen, MemorySaverMode, NewTabOpens, OnLaunch, Settings};
 use ardia_state::store::{Interest, Subscription};
 use ardia_state::tabs::Tab;
 use ardia_state::windows::{BrowserWindow, Toast, ToastKind, WindowKind};
@@ -476,6 +476,9 @@ pub fn recent_tabs_to_reload(
     count: usize,
     now: Millis,
 ) -> Vec<TabId> {
+    if state.settings.on_launch() == OnLaunch::KeepTabsUnloaded {
+        return Vec::new();
+    }
     let since = now - RECENT_TABS_WITHIN_MS;
     let mut found: Vec<&Tab> = state
         .tabs
@@ -688,10 +691,23 @@ pub struct LifecycleBook {
     menu_sleeps: HashMap<TabId, (Millis, Option<Consent>)>,
     pub(crate) reopening: HashMap<TabId, Option<Consent>>,
     counted_vetoes: HashSet<(TabId, SleepVeto)>,
-    counted_in: Option<Option<Consent>>,
+    counted_in: CountedConsent,
     pub(crate) history_bound: HashSet<TabId>,
     pub(crate) profiles: crate::idle_profiles::ProfileUnloading,
     pub(crate) busy: crate::busy_tabs::BusyBook,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+enum CountedConsent {
+    #[default]
+    Unset,
+    In(Option<Consent>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MenuSleepConsent {
+    None,
+    Recorded(Option<Consent>),
 }
 
 impl LifecycleBook {
@@ -778,9 +794,9 @@ impl LifecycleBook {
         {
             return;
         }
-        if self.counted_in.as_ref() != Some(&consent.cloned()) {
+        if !matches!(&self.counted_in, CountedConsent::In(current) if current.as_ref() == consent) {
             self.counted_vetoes.clear();
-            self.counted_in = Some(consent.cloned());
+            self.counted_in = CountedConsent::In(consent.cloned());
         }
         if self.counted_vetoes.insert((tab.clone(), veto)) {
             ardia_telemetry::counts::add_for(consent, field, 1);
@@ -842,11 +858,15 @@ impl LifecycleBook {
         }
     }
 
-    pub fn take_menu_sleep(&mut self, tab: &TabId, now: Millis) -> Option<Option<Consent>> {
-        self.menu_sleeps
+    pub fn take_menu_sleep(&mut self, tab: &TabId, now: Millis) -> MenuSleepConsent {
+        match self
+            .menu_sleeps
             .remove(tab)
             .filter(|(at, _)| now - *at < MENU_SLEEP_SETTLES_MS)
-            .map(|(_, consent)| consent)
+        {
+            Some((_, consent)) => MenuSleepConsent::Recorded(consent),
+            None => MenuSleepConsent::None,
+        }
     }
 
     pub fn unused_sweep_needs_main(&self, wanted: bool, now: Millis) -> bool {
@@ -1513,10 +1533,11 @@ impl AppCoordinator {
         if Self::audible_changed(bridge, state) {
             return Some(Duration::ZERO);
         }
-        if busy_hidden && let Some(next_tick) = book.busy.next_tick_at() {
-            match next_tick {
-                Some(at) => soonest(ms_until(at)),
-                None => return Some(Duration::ZERO),
+        if busy_hidden {
+            match book.busy.next_tick_at() {
+                crate::busy_tabs::NextTick::Idle => {}
+                crate::busy_tabs::NextTick::Immediate => return Some(Duration::ZERO),
+                crate::busy_tabs::NextTick::At(at) => soonest(ms_until(at)),
             }
         }
         if Self::profiles_check_active(book, state) {
@@ -2046,7 +2067,7 @@ impl AppCoordinator {
             .lock()
             .lifecycle
             .take_menu_sleep(&listed.id, ardia_state::store::now_ms());
-        if let Some(consent) = from_menu {
+        if let MenuSleepConsent::Recorded(consent) = from_menu {
             if let Some(reason) = kept_by {
                 ardia_telemetry::counts::add_for(consent.as_ref(), "menu_sleeps_kept_awake", 1);
                 note_menu_sleep_kept_reason(consent.as_ref(), reason);
@@ -2428,6 +2449,16 @@ pub(crate) mod tests {
             recent_tabs_to_reload(&state, &shown, 4, now),
             vec![TabId::new("newest"), TabId::new("second")]
         );
+        assert_eq!(
+            recent_tabs_to_reload(&state, &shown, 1, now),
+            vec![TabId::new("newest")]
+        );
+        std::sync::Arc::make_mut(&mut state.settings).restore_tabs_unloaded = true;
+        assert!(
+            recent_tabs_to_reload(&state, &shown, 4, now).is_empty(),
+            "Keep tabs unloaded wakes no restored tab behind the user's back"
+        );
+        std::sync::Arc::make_mut(&mut state.settings).restore_session = false;
         assert_eq!(
             recent_tabs_to_reload(&state, &shown, 1, now),
             vec![TabId::new("newest")]

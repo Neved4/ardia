@@ -1,13 +1,14 @@
 use std::rc::Rc;
-use std::time::{Duration, Instant};
 
 use crate::scale::px;
+use crate::sidebar::motion_clock;
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, FocusHandle, FontWeight, IntoElement, KeyDownEvent,
-    ParentElement, RenderOnce, SharedString, Styled, Window, div, prelude::*,
+    AnyElement, App, ClickEvent, ElementId, FocusHandle, FontWeight, Hsla, IntoElement,
+    KeyDownEvent, ParentElement, RenderOnce, SharedString, Styled, Window, div, prelude::*,
 };
 use smallvec::SmallVec;
 
+use crate::content::web_slot::{PageHoleShell, page_hole_shell};
 use crate::look::Palette;
 use crate::primitives::controls::{ClickHandler, material_layer};
 use crate::primitives::icons::{Icon, icon};
@@ -23,19 +24,20 @@ pub fn dialog_scale(appear: f32) -> f32 {
     DIALOG_REST_SCALE + (1.0 - DIALOG_REST_SCALE) * appear
 }
 
-pub fn panel_surface(p: &Palette, corner: f32, level: ShadowLevel) -> gpui::Div {
-    if p.glass {
-        crate::primitives::glass::liquid_glass_shell(corner, p.glass_panel_tint)
-            .child(crate::content::web_slot::page_hole(corner))
-    } else {
-        div()
-            .rounded(px(corner))
-            .bg(p.panel)
-            .border(px(HAIRLINE))
-            .border_color(p.panel_border)
-            .shadow(shadows(&level, p.dark))
-            .child(crate::content::web_slot::page_hole(corner))
-    }
+pub fn panel_surface(p: &Palette, corner: f32, level: ShadowLevel) -> PageHoleShell<gpui::Div> {
+    page_hole_shell(
+        if p.glass {
+            crate::primitives::glass::liquid_glass_shell(corner, p.glass_panel_tint)
+        } else {
+            div()
+                .rounded(px(corner))
+                .bg(p.panel)
+                .border(px(HAIRLINE))
+                .border_color(p.panel_border)
+                .shadow(shadows(&level, p.dark))
+        },
+        corner,
+    )
 }
 
 struct DialogMotion {
@@ -159,18 +161,30 @@ fn sheet_focus_with_escape(
     surface
 }
 
+type FocusedSurface = Box<dyn FnOnce(&FocusHandle) -> AnyElement>;
+
 #[derive(IntoElement)]
 pub struct SheetFocus {
     id: ElementId,
-    surface: gpui::Stateful<gpui::Div>,
+    surface: FocusedSurface,
     dismiss: Option<DismissHandler>,
 }
 
 impl SheetFocus {
-    pub fn new(id: impl Into<ElementId>, surface: gpui::Stateful<gpui::Div>) -> Self {
+    pub fn new(
+        id: impl Into<ElementId>,
+        surface: impl gpui::InteractiveElement + IntoElement + 'static,
+    ) -> Self {
         SheetFocus {
             id: id.into(),
-            surface,
+            surface: Box::new(move |focus| {
+                surface
+                    .track_focus(focus)
+                    .on_mouse_down(gpui::MouseButton::Left, |_, window, _| {
+                        window.prevent_default()
+                    })
+                    .into_any_element()
+            }),
             dismiss: None,
         }
     }
@@ -184,11 +198,7 @@ impl SheetFocus {
 impl RenderOnce for SheetFocus {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let focus = sheet_focus(&self.id, None, self.dismiss, window, cx);
-        self.surface
-            .track_focus(&focus)
-            .on_mouse_down(gpui::MouseButton::Left, |_, window, _| {
-                window.prevent_default()
-            })
+        (self.surface)(&focus)
     }
 }
 
@@ -271,7 +281,7 @@ pub fn dialog_backdrop_closes(animated: bool, backdrop_closes: bool) -> bool {
 
 impl RenderOnce for Dialog {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let now = Instant::now();
+        let now = motion_clock::now();
         let p = self.p;
         let animated = self.animated;
         let state = window.use_keyed_state(self.id.clone(), cx, |_, _| {
@@ -373,7 +383,7 @@ pub fn dialog_title(
                 .line_height(px(line_height::title()))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.text)
-                .child(title.into()),
+                .child(crate::i18n::shared(title.into())),
         )
         .when_some(subtitle, |this, subtitle| {
             this.child(
@@ -382,7 +392,7 @@ pub fn dialog_title(
                     .text_size(px(type_size::small()))
                     .line_height(px(line_height::PROSE_SMALL))
                     .text_color(p.text_secondary)
-                    .child(subtitle),
+                    .child(crate::i18n::shared(subtitle)),
             )
         });
     match leading {
@@ -395,6 +405,21 @@ pub fn dialog_title(
             .child(leading)
             .child(text.flex_1().min_w_0()),
     }
+}
+
+pub fn sheet_label(p: &Palette) -> gpui::Div {
+    div()
+        .mt(px(12.))
+        .mb(px(4.))
+        .text_size(px(type_size::caption()))
+        .text_color(p.text_secondary)
+}
+
+pub fn sheet_note(color: Hsla) -> gpui::Div {
+    div()
+        .mt(px(10.))
+        .text_size(px(type_size::caption()))
+        .text_color(color)
 }
 
 pub fn dialog_actions(
@@ -419,8 +444,6 @@ pub fn dialog_actions(
         .children(buttons)
 }
 
-pub const TOAST_FADE_IN: (Duration, Curve) = (duration::BASE, Curve::Enter);
-pub const TOAST_FADE_OUT: (Duration, Curve) = (duration::SLOW, Curve::Exit);
 pub const TOAST_ICON: f32 = 15.;
 pub const TOAST_ICON_BOX: f32 = 20.;
 pub const TOAST_CHIP_HEIGHT: f32 = 24.;
@@ -451,26 +474,27 @@ pub fn toast_tint(p: &Palette, corner: f32) -> gpui::Div {
         .border_color(p.popover_border)
 }
 
-pub fn toast_shell(p: &Palette, corner: f32) -> gpui::Div {
-    if p.glass {
-        crate::primitives::glass::liquid_glass_shell(corner, p.glass_panel_tint)
-            .child(crate::content::web_slot::page_hole(corner))
-    } else {
-        div()
-            .rounded(px(corner))
-            .border(px(HAIRLINE))
-            .border_color(gpui::transparent_black())
-            .shadow(shadows(&shadow::CARD, p.dark))
-            .relative()
-            .child(crate::content::web_slot::page_hole(corner))
-            .child(material_layer(
-                TOAST_MATERIAL,
-                corner,
-                HAIRLINE,
-                p.surface_dark,
-            ))
-            .child(toast_tint(p, corner))
-    }
+pub fn toast_shell(p: &Palette, corner: f32) -> PageHoleShell<gpui::Div> {
+    page_hole_shell(
+        if p.glass {
+            crate::primitives::glass::liquid_glass_shell(corner, p.glass_panel_tint)
+        } else {
+            div()
+                .rounded(px(corner))
+                .border(px(HAIRLINE))
+                .border_color(gpui::transparent_black())
+                .shadow(shadows(&shadow::CARD, p.dark))
+                .relative()
+                .child(material_layer(
+                    TOAST_MATERIAL,
+                    corner,
+                    HAIRLINE,
+                    p.surface_dark,
+                ))
+                .child(toast_tint(p, corner))
+        },
+        corner,
+    )
 }
 
 pub fn toast_glyph(glyph: impl IntoElement) -> gpui::Div {
@@ -490,7 +514,7 @@ pub fn toast_card(
     glyph: Option<Icon>,
     room: Option<f32>,
     actions: Vec<AnyElement>,
-) -> gpui::Div {
+) -> PageHoleShell<gpui::Div> {
     toast_card_lines(
         p,
         title,
@@ -510,7 +534,7 @@ pub fn toast_capsule(
     glyph: Option<AnyElement>,
     room: Option<f32>,
     pressed_hover: Option<gpui::Hsla>,
-) -> gpui::Div {
+) -> PageHoleShell<gpui::Div> {
     let corner = capsule(toast_layout::CAPSULE_HEIGHT);
     toast_shell(p, corner)
         .when_some(pressed_hover, |this, fill| {
@@ -557,7 +581,7 @@ pub fn toast_card_lines(
     room: Option<f32>,
     actions: Vec<AnyElement>,
     title_lines: Option<usize>,
-) -> gpui::Div {
+) -> PageHoleShell<gpui::Div> {
     let two_actions = actions.len() > 1;
     toast_shell(p, radius::panel())
         .max_w(px(toast_width(room, two_actions)))
@@ -815,12 +839,5 @@ mod tests {
         assert_eq!(dialog_scale(0.0), 0.96);
         assert!((dialog_scale(0.5) - 0.98).abs() < 1e-6);
         assert_eq!(dialog_scale(1.0), 1.0);
-    }
-
-    #[test]
-    fn toast_fades_follow_the_old_timings() {
-        assert_eq!(TOAST_FADE_IN.0, Duration::from_millis(150));
-        assert_eq!(TOAST_FADE_OUT.0, Duration::from_millis(250));
-        assert_eq!(TOAST_FADE_OUT.1, Curve::Exit);
     }
 }

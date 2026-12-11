@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use ardia_engine::{BrowserEngine, MockBrowserEngine};
 use ardia_state::persistence::documents;
-use ardia_state::persistence::session::{LoadOptions, SessionSource};
+use ardia_state::persistence::session::SessionSource;
 use ardia_state::{BrowserStore, DataDir};
 use futures::channel::mpsc::unbounded;
 
@@ -13,10 +13,10 @@ use crate::policy::AppPolicy;
 use crate::shell::{self, ShellMode};
 
 pub fn run(args: impl IntoIterator<Item = OsString>) -> i32 {
+    crate::telemetry_events::mark_main_entry();
     if cli::prewarm_only(&|name| std::env::var(name).ok()) {
         return 0;
     }
-    crate::telemetry_events::mark_main();
     crate::launch_journey::watch_appkit();
     crate::logging::init();
     #[cfg(target_os = "macos")]
@@ -122,10 +122,7 @@ pub fn open_store(config: &LaunchConfig) -> anyhow::Result<(Arc<BrowserStore>, b
         );
         BrowserStore::open(
             dir,
-            LoadOptions {
-                restore_session: crate::config_settings::launch_restore_session(&config_dir),
-                ..LoadOptions::default()
-            },
+            crate::config_settings::launch_load_options(&config_dir),
         )?
     };
     if let SessionSource::Backup { age_days, .. } = &report.source {
@@ -273,7 +270,7 @@ fn stop_after_updates(
     if runs().running() == 0 {
         return None;
     }
-    let data_dir = coordinator.plugin_service()?.folders().data_dir.clone();
+    let data_dir = coordinator.config.data_dir.clone()?;
     let consent = crate::counted::token()
         .map(|c| c.epoch().to_owned())
         .unwrap_or_default();
@@ -650,11 +647,13 @@ pub fn hosted_coordinator(
             onboarding,
             data_dir: Some(config.data_dir.clone()),
             scratch: config.scratch,
+            data_dir_from_env: config.data_dir_from_env,
             force_low_power: config.force_low_power,
             favicon_dir: Some(config.data_dir.join("Favicons")),
             delays_new_tab_pages: true,
             reads_config_at_launch: true,
             force_release_notes: config.force_release_notes,
+            safe_mode: config.safe_mode,
             ..CoordinatorConfig::default()
         },
     );
@@ -681,7 +680,7 @@ pub fn hosted_coordinator(
             crate::gpu_access::start(&coordinator, &config);
             kept.push(Box::new(crate::auto_clean_up::start(&store)));
             owner_writes.run(&coordinator);
-            coordinator.start_plugins_async(&config.data_dir, config.scratch);
+            coordinator.start_plugins(&config.data_dir, config.scratch);
             coordinator.start_user_scripts(&config.data_dir);
             start_ipc(&config, &coordinator);
             kept
@@ -729,11 +728,13 @@ fn run_standalone(
             onboarding,
             data_dir: Some(config.data_dir.clone()),
             scratch: config.scratch,
+            data_dir_from_env: config.data_dir_from_env,
             force_low_power: config.force_low_power,
             favicon_dir: Some(config.data_dir.join("Favicons")),
             delays_new_tab_pages: true,
             reads_config_at_launch: true,
             force_release_notes: config.force_release_notes,
+            safe_mode: config.safe_mode,
             ..CoordinatorConfig::default()
         },
     );
@@ -743,7 +744,7 @@ fn run_standalone(
     let _clean_up = crate::auto_clean_up::start(coordinator.store());
     ardia_telemetry::counts::add("launch_command_line_links", config.open_urls.len() as u64);
     coordinator.queue_urls(config.open_urls.clone());
-    coordinator.start_plugins_async(&config.data_dir, config.scratch);
+    coordinator.start_plugins(&config.data_dir, config.scratch);
     coordinator.start_user_scripts(&config.data_dir);
     start_ipc(&config, &coordinator);
     let (sender, wakes) = unbounded();
@@ -766,6 +767,7 @@ fn run_standalone(
     let shell_coordinator = coordinator.clone();
     app.run(move |cx| shell::install(cx, shell_coordinator, wakes, ShellMode::Standalone));
     coordinator.begin_shutdown();
+    crate::webkit::page::close_main_pump();
     crate::telemetry::quit();
     crate::profiling::stop();
     coordinator.flush();
@@ -1167,6 +1169,7 @@ mod launch_session_counts {
             force_release_notes: false,
             kept_engine_dir: None,
             tab_freezing: true,
+            safe_mode: false,
         }
     }
 

@@ -7,6 +7,7 @@ use std::sync::{Arc, OnceLock};
 
 use crate::primitives::a11y::Accessible;
 use crate::scale::px;
+use crate::sidebar::motion_clock;
 use ardia_state::TabId;
 use ardia_state::tabs::Tab;
 use ardia_state::windows::WindowKind;
@@ -26,7 +27,6 @@ use crate::window::layout::Rect;
 pub const MARK_SIZE: f32 = 100.0;
 pub const MARK_ABOVE_BAR: f32 = 84.1;
 pub const DIA_OFFSET: f32 = 1.0;
-pub const BAR_EDGE_ROOM: f32 = 28.0;
 pub const CENTRE_LIFT: f32 = 158.0;
 pub const MIN_CENTRED_TOP: f32 = 100.0;
 pub const BAR_DROP: f32 = 38.0;
@@ -214,8 +214,10 @@ fn intro_seconds(tab: &TabId, fresh: bool) -> f64 {
         starts
             .borrow_mut()
             .entry(tab.clone())
-            .or_insert_with(|| fresh.then(std::time::Instant::now))
-            .map_or(f64::INFINITY, |start| start.elapsed().as_secs_f64())
+            .or_insert_with(|| fresh.then(motion_clock::now))
+            .map_or(f64::INFINITY, |start| {
+                motion_clock::since(start).as_secs_f64()
+            })
     })
 }
 
@@ -266,31 +268,42 @@ impl RenderOnce for Mark {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default)]
+enum GlowPassState {
+    #[default]
+    Inactive,
+    Active(Option<f64>),
+}
+
 thread_local! {
-    static GLOWS_BUILT: std::cell::Cell<Option<Option<f64>>> = const { std::cell::Cell::new(None) };
+    static GLOWS_BUILT: std::cell::Cell<GlowPassState> =
+        const { std::cell::Cell::new(GlowPassState::Inactive) };
 }
 
 pub struct GlowPass {
-    outer: Option<Option<f64>>,
+    outer: GlowPassState,
 }
 
 impl GlowPass {
     pub fn begin() -> Self {
         GlowPass {
-            outer: GLOWS_BUILT.replace(Some(None)),
+            outer: GLOWS_BUILT.replace(GlowPassState::Active(None)),
         }
     }
 
     pub fn end(self) -> Option<std::time::Duration> {
-        let built = GLOWS_BUILT.replace(self.outer).flatten();
+        let built = match GLOWS_BUILT.replace(self.outer) {
+            GlowPassState::Active(seconds) => seconds,
+            GlowPassState::Inactive => None,
+        };
         built.map(|seconds_left| std::time::Duration::from_secs_f64(seconds_left.max(0.0)))
     }
 }
 
 fn note_glow_built(seconds_left: f64) {
     GLOWS_BUILT.with(|built| {
-        if let Some(longest) = built.get() {
-            built.set(Some(Some(
+        if let GlowPassState::Active(longest) = built.get() {
+            built.set(GlowPassState::Active(Some(
                 longest.map_or(seconds_left, |longest| longest.max(seconds_left)),
             )));
         }
@@ -364,7 +377,7 @@ fn incognito_heading(c: &Chrome, bar: Rect, page: Rect) -> AnyElement {
                         .line_height(px(ardia_theme::tokens::DISPLAY_LINE_HEIGHT))
                         .font_weight(gpui::FontWeight::BOLD)
                         .text_color(c.p.text)
-                        .child("Incognito"),
+                        .child(crate::i18n::t("Incognito")),
                 ),
         )
         .child(

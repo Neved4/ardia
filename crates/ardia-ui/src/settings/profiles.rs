@@ -32,6 +32,7 @@ use crate::profiles::{PROFILE_SYMBOLS, profile_badge, tokens as profile_tokens};
 use crate::scale::px;
 use crate::settings::SettingsWindowView;
 use crate::settings::panes::{ROW_MIN_HEIGHT, ROW_PAD_X, ROW_PAD_Y, selected_profile};
+use crate::sidebar::motion_clock;
 
 pub const PILL_HEIGHT: f32 = 28.0;
 pub const PILL_BADGE: f32 = 18.0;
@@ -349,7 +350,10 @@ pub fn sync_toggle(view: &SettingsWindowView) -> AnyElement {
         on,
         link.is_none(),
         move |on| {
-            host.set_profile_synced(emit_profile.clone(), on);
+            host.sync_command(crate::host::SyncCommand::SetProfile {
+                profile: emit_profile.clone(),
+                on,
+            });
             Vec::new()
         },
     )
@@ -383,7 +387,10 @@ pub fn sync_tab_rows(view: &SettingsWindowView) -> Vec<AnyElement> {
         on,
         !tabs_type,
         move |on| {
-            host.set_profile_tabs_synced(target.clone(), on);
+            host.sync_command(crate::host::SyncCommand::SetProfileTabs {
+                profile: target.clone(),
+                on,
+            });
             Vec::new()
         },
     );
@@ -923,7 +930,7 @@ fn end_press(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let now = Instant::now();
+    let now = motion_clock::now();
     let (press, order) = state.update(cx, |motion, _| {
         (motion.press.take(), motion.order_seen.clone())
     });
@@ -946,7 +953,7 @@ fn end_press(
 
 impl RenderOnce for ProfileTray {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let now = Instant::now();
+        let now = motion_clock::now();
         let reduce = cx.reduce_motion();
         let p = self.p;
         let ids: Vec<ProfileId> = self.profiles.iter().map(|found| found.id.clone()).collect();
@@ -1014,7 +1021,7 @@ impl RenderOnce for ProfileTray {
                     if phase != DispatchPhase::Bubble {
                         return;
                     }
-                    let now = Instant::now();
+                    let now = motion_clock::now();
                     let x = crate::scale::points(event.position.x);
                     let (moved, was_dragging, is_dragging) = moving.update(cx, |motion, _| {
                         let was = motion.press.as_ref().is_some_and(|press| press.dragging);
@@ -1067,7 +1074,7 @@ impl RenderOnce for ProfileTray {
             };
             let pill = div()
                 .id(SharedString::from(format!("profile-pill:{id}")))
-                .a11y(crate::primitives::a11y::Role::Tab, found.name.clone())
+                .a11y_raw(crate::primitives::a11y::Role::Tab, found.name.clone())
                 .aria_selected(chosen)
                 .debug_selector({
                     let id = id.clone();

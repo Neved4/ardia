@@ -1,9 +1,12 @@
 pub mod alert;
 pub mod bookmarks_bar;
 pub mod chrome_slots;
+pub mod click_chain;
 pub mod content;
+pub mod file_prompt;
 pub mod host;
 pub mod host_data;
+pub mod i18n;
 pub mod icon_picker;
 pub mod import;
 pub mod keybindings;
@@ -61,10 +64,6 @@ pub use window::browser_window::BrowserWindowView;
 
 #[cfg(target_os = "macos")]
 use gpui_macos as _;
-
-pub fn ui_version() -> &'static str {
-    env!("CARGO_PKG_VERSION")
-}
 
 pub fn open_browser_window(
     host: Arc<dyn UiHost>,
@@ -253,6 +252,20 @@ pub fn bring_forward_utility(handle: AnyWindowHandle, activate: bool, cx: &mut A
             }
         })
         .is_ok()
+}
+
+pub fn open_plugin_inspector_window(cx: &mut App) -> anyhow::Result<AnyWindowHandle> {
+    let options = utility_options(
+        plugins::inspector::TITLE,
+        UtilityPlacement::centered(plugins::inspector::SIZE),
+        plugins::inspector::MIN_SIZE,
+        true,
+        cx,
+    );
+    let handle = cx.open_window(options, |_, cx| {
+        cx.new(plugins::inspector::PluginInspectorView::new)
+    })?;
+    Ok(handle.into())
 }
 
 pub fn open_import_window(host: Arc<dyn UiHost>, cx: &mut App) -> anyhow::Result<AnyWindowHandle> {

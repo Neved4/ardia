@@ -180,11 +180,11 @@ class PageViewModule : Module() {
 
         AsyncFunction("endFind") { pageId: String -> PhonePages.require(pageId).endFind() }.runOnQueue(Queues.MAIN)
 
-        AsyncFunction("setPageZoom") { pageId: String, zoom: Double ->
-            PhonePages.require(pageId).run {
-                setPageZoom(zoom)
-                state.value.pageZoom
-            }
+        AsyncFunction("setPageZoom") { pageId: String, zoom: Double, url: String?, generation: Long? ->
+            val page = PhonePages.require(pageId)
+            if (!page.state.value.matchesNavigation(url, generation)) return@AsyncFunction null
+            page.setPageZoom(zoom)
+            page.state.value.pageZoom
         }.runOnQueue(Queues.MAIN)
 
         AsyncFunction("zoomIn") { pageId: String ->
@@ -448,6 +448,8 @@ class PageViewModule : Module() {
 
             Prop("waitForSavedState") { view: PageView, wait: Boolean? -> view.waitForSavedState = wait == true }
 
+            Prop("primed") { view: PageView, primed: Boolean? -> view.primed = primed == true }
+
             Prop("toneInsets") { view: PageView, insets: List<Double>? ->
                 view.toneInsets = insets?.takeIf { it.size == 2 }?.let { it[0] to it[1] } ?: (0.0 to 0.0)
             }
@@ -462,6 +464,8 @@ class PageViewModule : Module() {
             Prop("obscuredInsets") { view: PageView, insets: List<Double>? ->
                 view.obscuredInsets = insets?.takeIf { it.size == 2 }?.let { it[0].coerceAtLeast(0.0) to it[1].coerceAtLeast(0.0) } ?: (0.0 to 0.0)
             }
+
+            Prop("fittedBottomInset") { view: PageView, inset: Double? -> view.fittedBottomInset = (inset ?: 0.0).coerceAtLeast(0.0) }
 
             Prop("obscuredColors") { view: PageView, colours: List<Double?>? ->
                 val pair = colours?.takeIf { it.size == 2 }

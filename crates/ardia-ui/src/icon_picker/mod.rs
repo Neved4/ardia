@@ -1,5 +1,4 @@
 pub mod emoji;
-mod emoji_data;
 pub mod symbols;
 
 use std::sync::Arc;
@@ -338,7 +337,7 @@ impl IconPickerView {
             PickerTab::Emoji
         };
         let search = cx.new(|cx| TextInput::new(placeholder(tab), cx));
-        search.update(cx, |input, cx| input.set_style(input_style(&p), cx));
+        search.update(cx, |input, cx| input.set_style(InputStyle::palette(&p), cx));
         let input = cx.subscribe_in(&search, window, Self::on_input);
         focus_input(&search, window, cx);
         let mut view = IconPickerView {
@@ -377,7 +376,7 @@ impl IconPickerView {
         if self.p != p {
             self.p = p;
             self.search
-                .update(cx, |input, cx| input.set_style(input_style(&p), cx));
+                .update(cx, |input, cx| input.set_style(InputStyle::palette(&p), cx));
             cx.notify();
         }
     }
@@ -552,7 +551,7 @@ impl IconPickerView {
                                 .p(px(space::M))
                                 .text_size(px(crate::primitives::tokens::type_size::small()))
                                 .text_color(p.text_tertiary)
-                                .child("No matches"),
+                                .child(crate::i18n::t("No matches")),
                         )
                     }),
             )
@@ -686,17 +685,6 @@ fn placeholder(tab: PickerTab) -> &'static str {
     }
 }
 
-fn input_style(p: &Palette) -> InputStyle {
-    InputStyle {
-        text: p.text,
-        placeholder: p.placeholder,
-        caret: p.caret,
-        selection: p.selection,
-        font_size: crate::primitives::tokens::type_size::body(),
-        weight: FontWeight::NORMAL,
-    }
-}
-
 pub fn cell_hover(dark: bool) -> Hsla {
     rgba(if dark {
         tokens::CELL_HOVER_DARK
@@ -729,7 +717,6 @@ impl Render for IconPickerView {
             .flex_col()
             .gap(px(tokens::GAP))
             .occlude()
-            .child(crate::content::web_slot::page_hole(radius::sheet()))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
                 div()

@@ -2,7 +2,6 @@ use std::time::{Duration, Instant};
 
 use ardia_state::actions::{Action, Reopened};
 use ardia_state::arrangement::Arrangement;
-use ardia_state::closed::ClosedEntry;
 use ardia_state::tabs::is_new_tab_url;
 use ardia_state::windows::WindowKind;
 use ardia_state::{BrowserState, EntryId, TabId, WindowId};
@@ -22,8 +21,12 @@ pub fn front_window_edits_text(state: &BrowserState, field_is_idle: bool) -> boo
         return true;
     }
     let tab = state.active_tab(front.id.as_str());
+    let peek = state
+        .shown_peek(front.id.as_str())
+        .and_then(|card| state.tab(card.tab_id.as_str()));
     let idle_new_tab_box = field_is_idle && tab.is_some_and(|t| is_new_tab_url(&t.url));
-    tab.is_some_and(|t| t.live.find.open) || (front.chrome.command_bar.open && !idle_new_tab_box)
+    let finds = tab.into_iter().chain(peek).any(|t| t.live.find.open);
+    finds || (front.chrome.command_bar.open && !idle_new_tab_box)
 }
 
 fn focused_field_is_idle(has_step: fn(&FieldEditState) -> bool) -> bool {
@@ -138,13 +141,13 @@ impl KeyHistory {
         }
     }
 
-    fn reopened(&mut self, closed_tab: Option<&TabId>, reopened: Reopened) {
-        if let (Some(old), Reopened::Tab(new)) = (closed_tab, &reopened) {
-            let redo = self.redo.iter_mut().filter_map(|step| match step {
-                Redoable::Move(moved) => Some(moved),
-                Redoable::Close(_) => None,
-            });
-            for moved in self.moves.iter_mut().chain(redo) {
+    fn reopened(&mut self, tabs: &[(TabId, TabId)], reopened: Reopened) {
+        let redo = self.redo.iter_mut().filter_map(|step| match step {
+            Redoable::Move(moved) => Some(moved),
+            Redoable::Close(_) => None,
+        });
+        for moved in self.moves.iter_mut().chain(redo) {
+            for (old, new) in tabs {
                 moved.before.rename_tab(old, new);
                 moved.after.rename_tab(old, new);
             }
@@ -339,16 +342,12 @@ impl AppCoordinator {
             return;
         }
         let window = crate::menu_bridge::focused_window(&state);
-        let closed_tab = match state.newest_closed(window.as_ref()) {
-            Some(ClosedEntry::Tab(entry)) => entry.tab_id.clone(),
-            _ => None,
-        };
         match self.dispatch_action(Action::ReopenClosed { window }) {
             Ok(outcome) => {
                 if let Some(reopened) = outcome.reopened {
                     self.key_history
                         .lock()
-                        .reopened(closed_tab.as_ref(), reopened);
+                        .reopened(&outcome.reopened_tabs, reopened);
                     ardia_telemetry::counts::count("undo_key_reopens");
                 }
             }
@@ -410,6 +409,58 @@ mod tests {
             },
         );
         (state, ids)
+    }
+
+    #[test]
+    fn an_open_find_bar_in_a_peek_keeps_undo_and_redo_off_the_tabs() {
+        let (mut state, ids) = browser();
+        act(
+            &mut state,
+            &ids,
+            Action::UpdateSettings {
+                patch: SettingsPatch::new().set("undoReopensClosedTab", true),
+                from_sync: false,
+            },
+        );
+        let window = state.window_order[0].clone();
+        let source = state
+            .active_tab(window.as_str())
+            .map(|tab| tab.id.clone())
+            .expect("a tab under the peek");
+        let peek = state
+            .apply(
+                Action::OpenPeek {
+                    window: window.clone(),
+                    url: "https://peek.example/".into(),
+                    source: Some(source.clone()),
+                },
+                2,
+                &ids,
+            )
+            .expect("peek")
+            .tab
+            .expect("a peek tab");
+        assert!(state.shown_peek(window.as_str()).is_some());
+        assert!(history_key_acts_on_tabs(&state, false, true, true));
+        act(
+            &mut state,
+            &ids,
+            Action::SetFind {
+                tab: peek,
+                find: ardia_state::tabs::FindState {
+                    open: true,
+                    ..Default::default()
+                },
+            },
+        );
+        assert!(
+            state
+                .tab(source.as_str())
+                .is_some_and(|tab| !tab.live.find.open),
+            "the tab under the peek has no Find bar"
+        );
+        assert!(!history_key_acts_on_tabs(&state, false, true, true));
+        assert!(!history_key_acts_on_tabs(&state, false, false, true));
     }
 
     #[test]
@@ -502,7 +553,7 @@ mod tests {
         }
         let mut history = KeyHistory::default();
         for _ in 0..2 {
-            history.reopened(None, reopen(&mut state, &ids));
+            history.reopened(&[], reopen(&mut state, &ids));
         }
         (state, ids, history)
     }
@@ -560,7 +611,7 @@ mod tests {
         );
         act(&mut state, &ids, close(&tab));
         let mut history = KeyHistory::default();
-        history.reopened(None, reopen(&mut state, &ids));
+        history.reopened(&[], reopen(&mut state, &ids));
         assert!(history.next_redo(&state).is_some());
     }
 
@@ -648,7 +699,10 @@ mod tests {
         let Some(Reopened::Tab(returned)) = back else {
             panic!("reopened {back:?}");
         };
-        history.reopened(Some(&second), Reopened::Tab(returned.clone()));
+        history.reopened(
+            &[(second.clone(), returned.clone())],
+            Reopened::Tab(returned.clone()),
+        );
         for expected in shapes.iter().rev() {
             let step = history.next_move_back(&state).expect("a move to undo");
             act(&mut state, &ids, step);

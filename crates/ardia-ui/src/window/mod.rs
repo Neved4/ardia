@@ -4,6 +4,7 @@ pub mod browser_window;
 pub mod caption_buttons;
 pub mod capture;
 pub mod chrome;
+pub mod chrome_look;
 pub mod command_home;
 pub mod commands;
 pub mod dock_rails;
@@ -29,6 +30,8 @@ pub mod slide_frames;
 pub mod swipe_overlay;
 pub mod swipe_tracker;
 pub mod switch_hold;
+pub mod viewport_devtools;
+pub mod viewport_focus;
 pub mod viewports;
 
 use std::collections::HashMap;

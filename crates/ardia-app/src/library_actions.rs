@@ -354,14 +354,22 @@ pub struct FileIcons {
     requests: u64,
 }
 
+enum IconLookup {
+    Miss,
+    Hit(Option<Arc<gpui::Image>>),
+}
+
 impl FileIcons {
-    fn look(&self, key: &str, now: Instant) -> Option<Option<Arc<gpui::Image>>> {
-        match self.entries.get(key)? {
-            FileIconEntry::Drawn(icon) => Some(Some(Arc::clone(icon))),
-            FileIconEntry::Waiting(_) => Some(None),
-            FileIconEntry::Failed(at) => {
-                (now.saturating_duration_since(*at) < FILE_ICON_RETRY).then_some(None)
+    fn look(&self, key: &str, now: Instant) -> IconLookup {
+        match self.entries.get(key) {
+            Some(FileIconEntry::Drawn(icon)) => IconLookup::Hit(Some(Arc::clone(icon))),
+            Some(FileIconEntry::Waiting(_)) => IconLookup::Hit(None),
+            Some(FileIconEntry::Failed(at))
+                if now.saturating_duration_since(*at) < FILE_ICON_RETRY =>
+            {
+                IconLookup::Hit(None)
             }
+            Some(FileIconEntry::Failed(_)) | None => IconLookup::Miss,
         }
     }
 
@@ -489,7 +497,7 @@ impl AppCoordinator {
         let key = format!("{path}@{points}");
         let asked = {
             let mut bridge = self.bridge.lock();
-            if let Some(found) = bridge.file_icons.look(&key, now) {
+            if let IconLookup::Hit(found) = bridge.file_icons.look(&key, now) {
                 return found;
             }
             bridge.file_icons.queue(FileIconJob {
@@ -845,9 +853,13 @@ impl AppCoordinator {
         }
         #[cfg(not(target_os = "macos"))]
         {
-            let _ = (window, question, cancel);
-            log::warn!("there's no dialog to ask in on this platform");
-            let _ = answer.send(unshown);
+            let Some(shown) = self.window_prompt(window, question, cancel) else {
+                let _ = answer.send(unshown);
+                return reply;
+            };
+            self.spawn_under(crate::counted::token(), async move {
+                let _ = answer.send(shown.await.unwrap_or(unshown));
+            });
         }
         reply
     }
@@ -886,10 +898,29 @@ impl AppCoordinator {
         }
         #[cfg(not(target_os = "macos"))]
         {
-            let _ = (window, question);
-            let _ = answer.send(None);
+            let Some(shown) = self.window_prompt(window, question, "Cancel") else {
+                let _ = answer.send(None);
+                return reply;
+            };
+            self.spawn_under(crate::counted::token(), async move {
+                let _ = answer.send(shown.await.ok());
+            });
         }
         reply
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn window_prompt(
+        &self,
+        window: &WindowId,
+        question: Confirmation,
+        cancel: &str,
+    ) -> Option<oneshot::Receiver<bool>> {
+        if !self.a_person_can_see_questions() {
+            log::info!("a hidden instance doesn't show {:?}", question.title);
+            return None;
+        }
+        Some(self.ask_confirmation(Some(window.clone()), question, cancel))
     }
 
     #[cfg(target_os = "macos")]
@@ -919,6 +950,29 @@ impl AppCoordinator {
                     .and_then(|engine| engine.native_window_handle(engine_window).ok())
             });
         alert.show(parent.as_ref())
+    }
+
+    pub fn clear_container_data_for(
+        &self,
+        profile: ProfileId,
+        container: ardia_state::ContainerId,
+    ) -> oneshot::Receiver<bool> {
+        let state = self.store().snapshot();
+        let owned = state
+            .profiles
+            .get(&profile)
+            .is_some_and(|owner| owner.container(&container).is_some());
+        if !owned {
+            let (answer, reply) = oneshot::channel();
+            let _ = answer.send(false);
+            return reply;
+        }
+        self.container_work(
+            crate::idle_profiles::ContainerWork::Clear,
+            crate::reconcile::canonical_profile_folder(&state, &profile),
+            self.engine_profile(&profile),
+            container,
+        )
     }
 
     pub fn clear_browsing_data_for(

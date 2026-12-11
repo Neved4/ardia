@@ -41,8 +41,7 @@ impl OnboardingWindowView {
                     placeholder: ink.steps,
                     caret: ink.title,
                     selection: ink.tile_border_selected,
-                    font_size: crate::primitives::tokens::type_size::body(),
-                    weight: FontWeight::NORMAL,
+                    ..InputStyle::default()
                 },
                 cx,
             );
@@ -305,7 +304,7 @@ impl OnboardingWindowView {
             .text_color(ink.subtitle)
             .hover(move |s| s.text_color(ink.title))
             .on_click(open)
-            .child("Have a setup code?")
+            .child(crate::i18n::t("Have a setup code?"))
             .into_any_element()
     }
 

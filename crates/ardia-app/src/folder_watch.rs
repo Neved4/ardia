@@ -204,6 +204,7 @@ mod platform {
 
     struct Inner {
         queue: usize,
+        latency: f64,
         on_change: OnChange,
         state: Mutex<State>,
     }
@@ -313,20 +314,22 @@ mod platform {
                         .iter()
                         .any(|(path, _)| path_is_below(&root.real, path))
             });
-            let hit = hits(&state.roots, &changed);
+            let mut hit = hits(&state.roots, &changed);
             if (needs_reanchor || ancestor_moved) && !state.roots.is_empty() {
                 let next: Vec<Root> = state
                     .roots
                     .iter()
                     .map(|r| Root::new(r.watched.clone()))
                     .collect();
-                let same = next
-                    .iter()
-                    .map(|r| (&r.real, &r.stream))
-                    .eq(state.roots.iter().map(|r| (&r.real, &r.stream)));
+                let reanchored = reanchored_roots(&state.roots, &next);
                 let asked_at = unsafe { FSEventsGetCurrentEventId() };
-                if !same && restart(info, &mut state, &next, asked_at) {
+                if !reanchored.is_empty() && restart(info, &mut state, &next, asked_at) {
                     state.roots = next;
+                }
+                for watched in reanchored {
+                    if !hit.contains(&watched) {
+                        hit.push(watched);
+                    }
                 }
             }
             hit
@@ -334,6 +337,15 @@ mod platform {
         if !hit.is_empty() {
             on_queue(|| (inner.on_change)(reported_paths(hit)));
         }
+    }
+
+    fn reanchored_roots(roots: &[Root], next: &[Root]) -> Vec<PathBuf> {
+        roots
+            .iter()
+            .zip(next)
+            .filter(|(was, now)| was.real != now.real || was.stream != now.stream)
+            .map(|(_, now)| now.watched.clone())
+            .collect()
     }
 
     fn stop_stream(state: &mut State) {
@@ -420,7 +432,7 @@ mod platform {
                 &mut context,
                 &*array as *const NSArray<NSString> as *const c_void,
                 since,
-                LATENCY,
+                inner.latency,
                 FILE_EVENTS | WATCH_ROOT | NO_DEFER,
             )
         };
@@ -446,11 +458,16 @@ mod platform {
 
     impl FolderWatcher {
         pub fn new(on_change: OnChange) -> FolderWatcher {
+            Self::with_latency(std::time::Duration::from_secs_f64(LATENCY), on_change)
+        }
+
+        pub fn with_latency(latency: std::time::Duration, on_change: OnChange) -> FolderWatcher {
             let queue = unsafe {
                 dispatch_queue_create(c"ardia.shared-folders.watch".as_ptr(), std::ptr::null())
             };
             let inner = Arc::new(Inner {
                 queue: queue as usize,
+                latency: latency.as_secs_f64().clamp(0.0, LATENCY),
                 on_change,
                 state: Mutex::new(State {
                     stream: 0,
@@ -496,6 +513,32 @@ mod platform {
         #[cfg(test)]
         pub(super) fn on_its_queue(&self, job: impl FnOnce() + Send + 'static) {
             self.post(false, move |_| job());
+        }
+
+        #[cfg(test)]
+        pub(super) fn deliver_on_its_queue(
+            &self,
+            events: Vec<(PathBuf, u32)>,
+            then: impl FnOnce() + Send + 'static,
+        ) {
+            self.post(false, move |info| {
+                let names: Vec<std::ffi::CString> = events
+                    .iter()
+                    .map(|(path, _)| std::ffi::CString::new(path.as_os_str().as_bytes()).unwrap())
+                    .collect();
+                let paths: Vec<*const c_char> = names.iter().map(|name| name.as_ptr()).collect();
+                let flags: Vec<u32> = events.iter().map(|(_, flag)| *flag).collect();
+                let ids: Vec<u64> = vec![1; events.len()];
+                changed(
+                    std::ptr::null_mut(),
+                    info.0 as *mut c_void,
+                    events.len(),
+                    paths.as_ptr() as *mut c_void,
+                    flags.as_ptr(),
+                    ids.as_ptr(),
+                );
+                then();
+            });
         }
 
         #[cfg(test)]
@@ -754,6 +797,10 @@ mod platform {
     }
 
     impl FolderWatcher {
+        pub fn with_latency(_latency: std::time::Duration, on_change: OnChange) -> FolderWatcher {
+            Self::new(on_change)
+        }
+
         pub fn new(on_change: OnChange) -> FolderWatcher {
             let (sender, receiver) = mpsc::channel();
             let alive = Arc::new(std::sync::atomic::AtomicBool::new(true));
@@ -1276,7 +1323,7 @@ mod tests {
 
     fn expect_watched(rx: &mpsc::Receiver<Vec<String>>, watched: &str, what: &str) {
         assert_eq!(
-            rx.recv_timeout(Duration::from_secs(10)).expect(what),
+            rx.recv_timeout(EVENT_CEILING).expect(what),
             vec![watched.to_owned()]
         );
     }
@@ -1447,6 +1494,22 @@ mod tests {
                 }
             }
         });
+        struct WriterGuard {
+            stop: Arc<std::sync::atomic::AtomicBool>,
+            thread: Option<std::thread::JoinHandle<()>>,
+        }
+        impl Drop for WriterGuard {
+            fn drop(&mut self) {
+                self.stop.store(true, std::sync::atomic::Ordering::Release);
+                if let Some(thread) = self.thread.take() {
+                    let _ = thread.join();
+                }
+            }
+        }
+        let mut writer = WriterGuard {
+            stop: writer_stop,
+            thread: Some(writer),
+        };
         let mut torn_down = Vec::new();
         for round in 0..64u32 {
             let (watcher, rx, _) = channel_watcher(&folder);
@@ -1489,8 +1552,10 @@ mod tests {
                 "round {round}'s stream outlived its watcher"
             );
         }
-        writer_stop.store(true, std::sync::atomic::Ordering::Release);
-        writer.join().unwrap();
+        writer
+            .stop
+            .store(true, std::sync::atomic::Ordering::Release);
+        writer.thread.take().unwrap().join().unwrap();
     }
 
     #[cfg(not(target_os = "macos"))]
@@ -1526,7 +1591,6 @@ mod tests {
         let (dir, parent) = tmp_sub("config");
         let missing = parent.join("plugins");
         let (_watcher, rx, watched) = watch_single(&missing);
-        std::thread::sleep(Duration::from_millis(300));
         fs::rename(&parent, dir.path().join("config-old")).unwrap();
         expect_watched(&rx, &watched, "root event");
         drain(&rx);
@@ -1537,12 +1601,44 @@ mod tests {
         let elsewhere = dir.path().join("elsewhere");
         mkdir(&elsewhere);
         let (_watcher, rx, watched) = watch_single(&base.join("config/plugins"));
-        std::thread::sleep(Duration::from_millis(300));
         std::os::unix::fs::symlink(&elsewhere, base.join("config")).unwrap();
+        #[cfg(target_os = "macos")]
+        expect_watched(&rx, &watched, "root event through symlink");
+        #[cfg(not(target_os = "macos"))]
         std::thread::sleep(Duration::from_millis(800));
         drain(&rx);
         mkdir(elsewhere.join("plugins/demo"));
         expect_watched(&rx, &watched, "leaf event through symlink");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_ancestor_rename_seen_before_root_changed_still_reports_the_watched_folder() {
+        const RENAMED_DIRECTORY: u32 = 0x0002_0800;
+        let (dir, parent) = tmp_sub("config");
+        let (watcher, rx, watched) = watch_single(&parent.join("plugins"));
+        let real_parent = fs::canonicalize(&parent).unwrap();
+        let (batch_done, batches) = mpsc::channel();
+        let release = watcher.hold_queue();
+        watcher.deliver_on_its_queue(
+            vec![
+                (real_parent.clone(), RENAMED_DIRECTORY),
+                (real_parent.with_file_name("config-old"), RENAMED_DIRECTORY),
+            ],
+            move || {
+                let _ = batch_done.send(());
+            },
+        );
+        fs::rename(&parent, dir.path().join("config-old")).unwrap();
+        release.send(()).unwrap();
+        batches
+            .recv_timeout(EVENT_CEILING)
+            .expect("the rename batch never ran");
+        assert_eq!(
+            rx.try_recv(),
+            Ok(vec![watched]),
+            "a rename batch that reanchors the stream before ROOT_CHANGED arrives must still report the folder"
+        );
     }
 
     #[test]

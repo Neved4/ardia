@@ -74,6 +74,7 @@ pub fn page_layer(
     let place = PromptPlace {
         page: popover_page(c, page),
         anchor: page_anchor(c, sidebar_toggle),
+        corner_plate: crate::window::caption_buttons::page_corner_plate(c.layout),
         new_tab_shown,
     };
     let panel_open = c.window.chrome.popover.as_ref().is_some_and(|popover| {
@@ -112,6 +113,7 @@ pub fn viewport_prompt_layer(
             url_left: None,
             sidebar_right: false,
         },
+        corner_plate: crate::window::caption_buttons::page_corner_plate(c.layout),
         new_tab_shown,
     };
     let data = site_page_of(c, tab);
@@ -138,6 +140,7 @@ pub fn popover_layer(
     let place = PromptPlace {
         page: popover_page(c, page),
         anchor: page_anchor(c, sidebar_toggle),
+        corner_plate: crate::window::caption_buttons::page_corner_plate(c.layout),
         new_tab_shown: false,
     };
     let at = |width: f32| site_button_place(&place, width);
@@ -146,6 +149,7 @@ pub fn popover_layer(
         (
             placed.left + if placed.from_right { width } else { 0.0 },
             placed.top,
+            placed.from_right,
         )
     };
     let corner = match popover {
@@ -156,9 +160,10 @@ pub fn popover_layer(
         }
         _ => None,
     };
+    let open = c.window.chrome.popover.as_ref() == Some(popover);
     let element = match popover {
         Popover::SiteControls => {
-            if ui.note_panel_open(&tab.id) {
+            if open && ui.note_panel_open(&tab.id) {
                 c.host.refresh_site_panel(tab.id.clone());
             }
             let data = c.host.site_panel(&tab.id);
@@ -178,7 +183,7 @@ pub fn popover_layer(
             blocked_popups_prompt(c, &place, &tab.id, &data.popups)?
         }
         Popover::Custom(name) if name == HIDDEN_ELEMENTS_POPOVER => {
-            if ui.note_panel_open(&tab.id) {
+            if open && ui.note_panel_open(&tab.id) {
                 c.host.refresh_site_panel(tab.id.clone());
             }
             let data = c.host.site_panel(&tab.id);
@@ -187,7 +192,7 @@ pub fn popover_layer(
         _ => return None,
     };
     let element = match corner {
-        Some(corner) => closing_pose(c, element, corner, exit),
+        Some((x, y, from_right)) => panel_pose(c, element, (x, y), from_right, exit),
         None => element,
     };
     Some(deferred(element).with_priority(2).into_any_element())
@@ -201,23 +206,33 @@ pub fn fades_when_closed(popover: &Popover) -> bool {
     }
 }
 
-fn closing_pose(c: &Chrome, element: AnyElement, corner: (f32, f32), exit: f32) -> AnyElement {
+fn panel_pose(
+    c: &Chrome,
+    element: AnyElement,
+    corner: (f32, f32),
+    from_right: bool,
+    progress: f32,
+) -> AnyElement {
+    let origin_x = if from_right {
+        crate::primitives::appear::OriginX::Right
+    } else {
+        crate::primitives::appear::OriginX::Left
+    };
     let pose = crate::primitives::appear::pose(
-        crate::primitives::appear::Rise::popover(crate::primitives::appear::OriginX::Left, false),
-        exit,
+        crate::primitives::appear::Rise::popover(origin_x, false),
+        progress,
         None,
     );
     let centre = (c.layout.width / 2.0, c.layout.height / 2.0);
     let shift = |at: f32, mid: f32| (1.0 - pose.scale) * (at - mid);
     gpui::div()
         .id("site-panel-pose")
-        .opacity_group()
         .absolute()
         .left(crate::scale::px(shift(corner.0, centre.0)))
         .top(crate::scale::px(shift(corner.1, centre.1) + pose.dy))
         .size_full()
-        .when(exit < 1.0, |this| {
-            this.opacity(pose.opacity).scale(pose.scale)
+        .when(progress < 1.0, |this| {
+            this.opacity_group().opacity(pose.opacity).scale(pose.scale)
         })
         .child(element)
         .into_any_element()
