@@ -404,10 +404,12 @@ jobs:
         run: |
           set -euo pipefail
           volume="Ardia-PR-$PR"
+          built=$(git rev-parse HEAD)
           mkdir -p "$RUNNER_TEMP/dmg-notes"
           readme="$RUNNER_TEMP/dmg-notes/README.txt"
           cat > "$readme" <<EOF
-          Ardia Dev for pull request $PR, commit $HEAD_SHA
+          Ardia Dev for pull request $PR: built from $built, its head
+          $HEAD_SHA merged into its base branch
 
           This is the debug build GPUI CI packages. It runs on the mock engine with no
           Chromium, so web pages don't load: use it to try the change's UI.
