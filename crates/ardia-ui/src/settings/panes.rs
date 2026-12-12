@@ -2991,23 +2991,6 @@ fn custom_control(view: &SettingsWindowView, row: &'static Row, which: Custom) -
                 Msg::Command(SharedString::from(format!("{command}:{on}")))
             })
         }
-        Custom::SuggestOpenTabs => {
-            let profile = selected_profile(view).unwrap_or_else(|| default_profile(view));
-            let on = view
-                .state
-                .profiles
-                .get(&profile)
-                .is_none_or(|profile| profile.suggest_open_tabs);
-            toggle(view, "suggestOpenTabs", on, move |on| {
-                Msg::Store(ardia_state::Action::UpdateProfile {
-                    profile: profile.clone(),
-                    patch: ardia_state::ProfilePatch {
-                        suggest_open_tabs: Some(on),
-                        ..ardia_state::ProfilePatch::default()
-                    },
-                })
-            })
-        }
         Custom::NewTabUrl => {
             let typed = view.new_tab_typed.clone();
             let invalid = !typed.trim().is_empty() && rows::custom_new_tab_url(&typed).is_none();
@@ -3528,8 +3511,8 @@ fn inline_row(view: &SettingsWindowView, row: &'static Row) -> AnyElement {
             let items = items
                 .iter()
                 .map(|(key, label)| {
-                    let on = bool_value(settings, key);
-                    (*key, rows::shown_keys(label), on, set(key, !on))
+                    let (on, message) = crate::settings_search::checklist_item(view, key);
+                    (*key, rows::shown_keys(label), on, message)
                 })
                 .collect();
             row_shell(view, row, None, Some(checklist(view, items)), None)

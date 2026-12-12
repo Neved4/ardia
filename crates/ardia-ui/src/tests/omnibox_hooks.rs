@@ -306,7 +306,7 @@ fn open_tab_suggestions_follow_the_profile_setting_in_every_command_bar(cx: &mut
     browser.act(
         cx,
         Action::UpdateProfile {
-            profile: profile.clone(),
+            profile,
             patch: ardia_state::ProfilePatch {
                 suggest_open_tabs: Some(false),
                 ..ardia_state::ProfilePatch::default()

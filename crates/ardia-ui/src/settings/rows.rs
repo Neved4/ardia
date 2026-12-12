@@ -146,7 +146,6 @@ pub enum Custom {
     UpdateChannel,
     ShareDiagnostics,
     ProfileFlag(Flag),
-    SuggestOpenTabs,
     PluginList,
     ProfileName,
     ProfileIcon,
@@ -714,11 +713,6 @@ pub const LANGUAGES: Options = &[
     ("en", "English"),
     ("zh-Hans", "简体中文"),
 ];
-const SUGGEST: Options = &[
-    ("searchSuggestions", "Searches"),
-    ("commandBarHistory", "Pages from history"),
-];
-
 pub const ROWS: &[Row] = &[
     row("general.defaultBrowser", General, "Default browser", "Default browser", Button("Set Ardia as Default", Act::Command("settings:makeDefaultBrowser")))
         .says("Make Ardia your default browser.")
@@ -832,12 +826,9 @@ pub const ROWS: &[Row] = &[
     row("profiles.otherEngines", Profiles, "Search", "Other search engines", Link(Act::Command(crate::settings::subpages::OPEN_OTHER_ENGINES)))
         .says("Additional search engines you can set as default or search with a shortcut.")
         .keys("custom search site search keyword"),
-    row("profiles.suggestWhileTyping", Profiles, "Search", "Suggest while typing", Checklist(SUGGEST))
-        .explains("Searches and pages from your history.")
-        .keys("autocomplete show search suggestions history visited pages browsing history command bar omnibox search suggestions history suggestions"),
-    row("profiles.suggestOpenTabs", Profiles, "Search", "Suggest open tabs", Control::Custom(C::SuggestOpenTabs))
-        .says("Show matching tabs from this profile in the command bar.")
-        .keys("open tabs current profile command bar omnibox suggestions switch hide"),
+    row("profiles.suggestWhileTyping", Profiles, "Search", "Suggest while typing", Checklist(crate::settings_search::SUGGEST))
+        .explains("Searches, pages from your history and matching open tabs.")
+        .keys("autocomplete show search suggestions history visited pages browsing history command bar omnibox suggest open tabs current profile suggestions switch hide"),
     row("profiles.showSelectionSearch", Profiles, "Search", "Search button on selected text", Toggle("showSelectionSearch"))
         .says("Shows a Search button over text you select.")
         .keys("selection selected text popover popup highlight show search button when selecting text"),
@@ -1335,7 +1326,6 @@ pub fn toggle_title(key: &str) -> Option<&'static str> {
             Control::Custom(Custom::ProfileFlag(flag)) => {
                 crate::settings::panes::flag_key(flag) == key
             }
-            Control::Custom(Custom::SuggestOpenTabs) => key == "suggestOpenTabs",
             _ => row.id.rsplit('.').next() == Some(key),
         })
         .map(|row| row.title)
