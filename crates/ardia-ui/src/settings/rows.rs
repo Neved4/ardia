@@ -827,7 +827,7 @@ pub const ROWS: &[Row] = &[
         .says("Additional search engines you can set as default or search with a shortcut.")
         .keys("custom search site search keyword"),
     row("profiles.suggestWhileTyping", Profiles, "Search", "Suggest while typing", Checklist(crate::settings_search::SUGGEST))
-        .explains("Searches, pages from your history and matching open tabs.")
+        .explains("Searches and pages from your history.")
         .keys("autocomplete show search suggestions history visited pages browsing history command bar omnibox suggest open tabs current profile suggestions switch hide"),
     row("profiles.showSelectionSearch", Profiles, "Search", "Search button on selected text", Toggle("showSelectionSearch"))
         .says("Shows a Search button over text you select.")
