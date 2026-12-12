@@ -99,6 +99,9 @@ impl Tx<'_> {
         if let Some(sync_tabs) = patch.sync_tabs {
             profile.sync_tabs = sync_tabs;
         }
+        if let Some(suggest_open_tabs) = patch.suggest_open_tabs {
+            profile.suggest_open_tabs = suggest_open_tabs;
+        }
         if let Some(manager) = patch.password_manager {
             profile.password_manager = manager;
         }

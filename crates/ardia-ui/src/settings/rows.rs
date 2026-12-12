@@ -146,6 +146,7 @@ pub enum Custom {
     UpdateChannel,
     ShareDiagnostics,
     ProfileFlag(Flag),
+    SuggestOpenTabs,
     PluginList,
     ProfileName,
     ProfileIcon,
@@ -834,6 +835,9 @@ pub const ROWS: &[Row] = &[
     row("profiles.suggestWhileTyping", Profiles, "Search", "Suggest while typing", Checklist(SUGGEST))
         .explains("Searches and pages from your history.")
         .keys("autocomplete show search suggestions history visited pages browsing history command bar omnibox search suggestions history suggestions"),
+    row("profiles.suggestOpenTabs", Profiles, "Search", "Suggest open tabs", Control::Custom(C::SuggestOpenTabs))
+        .says("Show matching tabs from this profile in the command bar.")
+        .keys("open tabs current profile command bar omnibox suggestions switch hide"),
     row("profiles.showSelectionSearch", Profiles, "Search", "Search button on selected text", Toggle("showSelectionSearch"))
         .says("Shows a Search button over text you select.")
         .keys("selection selected text popover popup highlight show search button when selecting text"),
@@ -1331,6 +1335,7 @@ pub fn toggle_title(key: &str) -> Option<&'static str> {
             Control::Custom(Custom::ProfileFlag(flag)) => {
                 crate::settings::panes::flag_key(flag) == key
             }
+            Control::Custom(Custom::SuggestOpenTabs) => key == "suggestOpenTabs",
             _ => row.id.rsplit('.').next() == Some(key),
         })
         .map(|row| row.title)
