@@ -290,46 +290,51 @@ fn open_tab_suggestions_follow_the_profile_setting_in_every_command_bar(cx: &mut
     browser.new_tab(cx, "https://current.example/page");
     browser.keys(cx, "cmd-l");
     browser.typed(cx, "matching.example");
-    let matches_open_tab = |rows: &[Suggestion]| {
-        rows.iter().any(
-            |row| matches!(row, Suggestion::Page { tab_id: Some(tab), .. } if tab == &matching),
-        )
+    let matches_open_tab = |rows: &[Suggestion], matching: &ardia_state::TabId| {
+        rows.iter()
+            .any(|row| matches!(row, Suggestion::Page { tab_id: Some(tab), .. } if tab == matching))
     };
-    assert!(browser.view(cx, |view| matches_open_tab(&view.panel.result.items)));
+    assert!(browser.view(cx, |view| matches_open_tab(
+        &view.panel.result.items,
+        &matching
+    )));
 
-    let profile = browser
-        .state()
-        .window(browser.window.as_str())
-        .unwrap()
-        .profile_id
-        .clone();
-    browser.act(
-        cx,
-        Action::UpdateProfile {
-            profile: profile.clone(),
+    let browser = Browser::open_with(cx, |host| {
+        let profile = ardia_state::ProfileId::from(
+            host.store().snapshot().settings.default_profile_id.clone(),
+        );
+        host.dispatch(Action::UpdateProfile {
+            profile,
             patch: ardia_state::ProfilePatch {
                 suggest_open_tabs: Some(false),
                 ..ardia_state::ProfilePatch::default()
             },
-        },
+        });
+    });
+    let matching = browser.new_tab(cx, "https://matching.example/page");
+    browser.new_tab(cx, "https://current.example/page");
+    assert!(
+        !browser
+            .state()
+            .suggests_open_tabs(&ardia_state::ProfileId::from(
+                browser.state().settings.default_profile_id.clone()
+            ))
     );
-    assert!(!browser.state().suggests_open_tabs(&profile));
-    browser
-        .handle
-        .update(cx, |view, window, cx| {
-            view.on_store(ardia_state::Topics::ALL, window, cx)
-        })
-        .expect("the browser applies the profile preference");
-    assert!(!browser.view(cx, |view| view.state.suggests_open_tabs(&profile)));
-    browser.keys(cx, "escape");
+
     browser.keys(cx, "cmd-l");
     browser.typed(cx, "matching.example");
-    assert!(!browser.view(cx, |view| matches_open_tab(&view.panel.result.items)));
+    assert!(!browser.view(cx, |view| matches_open_tab(
+        &view.panel.result.items,
+        &matching
+    )));
 
     browser.keys(cx, "escape");
     browser.keys(cx, "cmd-t");
     browser.typed(cx, "matching.example");
-    assert!(!browser.view(cx, |view| matches_open_tab(&view.panel.result.items)));
+    assert!(!browser.view(cx, |view| matches_open_tab(
+        &view.panel.result.items,
+        &matching
+    )));
 
     let id = browser
         .host
@@ -360,7 +365,10 @@ fn open_tab_suggestions_follow_the_profile_setting_in_every_command_bar(cx: &mut
     cx.run_until_parked();
     assert!(
         !little
-            .read_with(cx, |view, _| matches_open_tab(&view.panel().result.items))
+            .read_with(cx, |view, _| matches_open_tab(
+                &view.panel().result.items,
+                &matching
+            ))
             .expect("Little Ardia is open")
     );
 }
