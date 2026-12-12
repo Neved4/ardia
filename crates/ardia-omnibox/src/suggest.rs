@@ -1289,7 +1289,11 @@ pub fn build_suggestions(
     if let Some(guess) = &guessed {
         let row = tabs
             .iter()
-            .find(|t| Some(t.id) != options.current_tab && same_address(t.url, guess))
+            .find(|t| {
+                options.switch_to_open_tab
+                    && Some(t.id) != options.current_tab
+                    && same_address(t.url, guess)
+            })
             .map(|t| Suggestion::Page {
                 url: t.url.to_owned(),
                 title: t.custom_title.unwrap_or(t.title).to_owned(),
