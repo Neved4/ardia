@@ -31,7 +31,7 @@ impl OnboardingWindowView {
         let mut actions = Vec::new();
         if !self.flow.redo && id != QuestionId::Outro {
             let skip = self.listen(cx, |this, _, cx| this.skip_setup(cx));
-            actions.push(parts::secondary_button(
+            actions.push(parts::compact_secondary_button(
                 "onboarding-skip-setup",
                 "Skip setup",
                 false,

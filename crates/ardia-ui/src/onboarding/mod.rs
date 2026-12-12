@@ -1515,7 +1515,11 @@ impl OnboardingWindowView {
                             .flex()
                             .flex_row()
                             .items_center()
-                            .gap(px(ardia_theme::tokens::space::ML))
+                            .gap(px(if self.flow.step == Step::Source {
+                                ardia_theme::tokens::space::M
+                            } else {
+                                ardia_theme::tokens::space::ML
+                            }))
                             .debug_selector(|| "onboarding-actions".into())
                             .children(actions),
                     ),

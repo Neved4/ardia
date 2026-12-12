@@ -12,6 +12,9 @@ use crate::primitives::theme_bridge::hsla;
 use crate::primitives::{controls::shadow, hover_fill::pressed_scale};
 use crate::scale::px;
 
+mod buttons;
+pub use buttons::compact_secondary_button;
+
 pub const COLUMN: f32 = 432.0;
 pub const COLUMN_PAD: f32 = 32.0;
 pub const TITLE_BAR: f32 = 46.0;
@@ -233,7 +236,7 @@ pub fn card_symbol(name: &str, ink: &Ink) -> crate::primitives::icons::IconEleme
     crate::primitives::icons::symbol_icon(name.to_owned(), Icon::Puzzle, 13., ink.title)
 }
 
-pub const PRESS_SCALE: f32 = 0.98;
+const PRESS_SCALE: f32 = 0.98;
 pub const CIRCLE_PRESS_SCALE: f32 = 0.96;
 
 fn button(face: gpui::Div, id: SharedString, title: SharedString) -> gpui::Stateful<gpui::Div> {
