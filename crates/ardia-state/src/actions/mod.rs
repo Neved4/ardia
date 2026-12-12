@@ -33,7 +33,9 @@ mod container_ops;
 mod folder_looks;
 mod group_moves;
 mod group_ops;
+mod layout_restore;
 mod library;
+mod move_tabs;
 mod peek;
 mod pin_homes;
 mod pin_mirror;
@@ -77,6 +79,8 @@ pub enum ActionError {
     NoContainer(String),
     #[error("{0}")]
     Invalid(&'static str),
+    #[error("{at}: {why}")]
+    LayoutEntry { at: String, why: &'static str },
     #[error(transparent)]
     Bookmark(#[from] BookmarkError),
 }
@@ -95,6 +99,7 @@ pub struct Outcome {
     pub counts: Vec<(&'static str, u64)>,
     pub reopened: Option<Reopened>,
     pub reopened_tabs: Vec<(TabId, TabId)>,
+    pub layout: Option<crate::saved_layout::RestoredLayout>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -570,6 +575,11 @@ impl<'a> Tx<'a> {
             Action::CancelFreshTab { tab, previous } => self.cancel_fresh_tab(&tab, &previous),
             Action::ReopenClosed { window } => self.reopen(window.as_ref()),
             Action::RestoreClosed { id, window } => self.restore_entry(&id, window.as_ref()),
+            Action::RestoreLayout {
+                window,
+                layout,
+                close_others,
+            } => self.restore_layout(&window, &layout, close_others),
             Action::ClearRecentlyClosed { window } => {
                 self.clear_recently_closed(window.as_ref());
                 Ok(())
@@ -885,6 +895,12 @@ impl<'a> Tx<'a> {
                 title,
                 favicon,
             } => self.record_visit(profile, url, title, favicon),
+            Action::UpdateVisit {
+                profile,
+                url,
+                title,
+                favicon,
+            } => self.update_visit(profile, url, title, favicon),
             Action::RemoveHistory { profile, url } => self.remove_history(profile, url),
             Action::RemoveHistoryPages { profile, urls } => {
                 self.remove_history_pages(profile, urls)
@@ -1010,24 +1026,22 @@ impl BrowserState {
         if let Action::TearOffTabs { tabs, frame } = &action {
             return self.tear_off(tabs, *frame, now, ids);
         }
-        if let Action::UpdatePage { tab, update } = &action
-            && self.is_fast_live_update(tab, update)
-        {
-            let mut next = self.clone();
-            let mut tx = Tx::new(&mut next, now, ids);
-            tx.update_page(tab, update.clone())?;
-            let out = std::mem::take(&mut tx.out);
-            return Ok((next, out));
-        }
+        let fast = self.is_fast_live_update(&action);
         let mut next = self.clone();
         let mut tx = Tx::new(&mut next, now, ids);
         tx.run(action)?;
         let out = std::mem::take(&mut tx.out);
+        if fast {
+            return Ok((next, out));
+        }
         let moved = std::mem::take(&mut tx.sidebar_moves);
         Ok(next.settled_with(self, now, ids, out, &moved))
     }
 
-    fn is_fast_live_update(&self, id: &TabId, update: &PageUpdate) -> bool {
+    fn is_fast_live_update(&self, action: &Action) -> bool {
+        let Action::UpdatePage { tab: id, update } = action else {
+            return false;
+        };
         if update.url.is_some() || update.engine_tab_id.is_some() || update.requested.is_some() {
             return false;
         }
@@ -1141,13 +1155,9 @@ impl BrowserState {
         now: Millis,
         ids: &IdGen,
     ) -> Result<Outcome, ActionError> {
-        if let Action::UpdatePage { tab, update } = &action
-            && self.is_fast_live_update(tab, update)
-        {
-            let tab = tab.clone();
-            let update = update.clone();
+        if self.is_fast_live_update(&action) {
             let mut tx = Tx::new(self, now, ids);
-            tx.update_page(&tab, update)?;
+            tx.run(action)?;
             return Ok(std::mem::take(&mut tx.out));
         }
         let (next, out) = self.reduce(action, now, ids)?;

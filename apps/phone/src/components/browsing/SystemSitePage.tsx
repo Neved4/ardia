@@ -1,5 +1,5 @@
 import { PlatformColor } from "react-native";
-import { Button, Form, HStack, Image, Label, LabeledContent, Section, Spacer, Toggle } from "@expo/ui/swift-ui";
+import { Button, Form, HStack, Image, Label, LabeledContent, Section, Spacer, Text, Toggle } from "@expo/ui/swift-ui";
 import { accessibilityHidden, accessibilityLabel, accessibilityValue, buttonStyle, disabled, font, foregroundStyle, monospacedDigit, navigationBarTitleDisplayMode, navigationTitle, tint } from "@expo/ui/swift-ui/modifiers";
 import { PERMISSION_NAMES, sortedPermissions, type PermissionKind } from "../../lib/sitePermissionNames";
 import { siteOrigin } from "../../lib/siteOrigin";
@@ -9,6 +9,7 @@ import { usePageUi } from "../../state/page/store";
 import { usePages } from "../../state/pages/store";
 import { revokeSiteAccess, useSitePermissions } from "../../state/settings/sitePermissions";
 import { useTab } from "../../state/tabs/hooks";
+import { ALL_SITE_SETTINGS } from "../settings/SitePages";
 import { THIS_SITE_FALLBACK, useThisSite } from "../settings/ThisSite";
 import { modifierList, PageZoomStepper, settingsSwitchStyle } from "../ui";
 import type { SFSymbolName } from "../ui/sfSymbolNames";
@@ -17,6 +18,7 @@ import { useHeldSwitch } from "./heldSwitch";
 const PRIMARY = { type: "hierarchical", style: "primary" } as const;
 const SECONDARY = { type: "hierarchical", style: "secondary" } as const;
 const TERTIARY = { type: "hierarchical", style: "tertiary" } as const;
+const CHEVRON = 13;
 const PERMISSION_SYMBOLS: Record<PermissionKind, SFSymbolName> = { camera: "camera", microphone: "mic", location: "location" };
 
 const switchModifiers = (enabled = true) => modifierList(settingsSwitchStyle(), disabled(!enabled));
@@ -77,10 +79,10 @@ export function SystemSitePage({ token }: { token: number }) {
         </Section>
       ) : null}
       {site?.origin && !isPrivate ? <SitePermissions origin={site.origin} /> : null}
-      <Section>
+      <Section footer={<Text>{ALL_SITE_SETTINGS.footer}</Text>}>
         <Button key={siteOpening} onPress={() => openAllSiteSettings(token, siteOpening)} modifiers={[tint("primary")]}>
-          <LabeledContent label={<RowLabel title="All Site Settings" systemImage="gearshape" />}>
-            <Image systemName="chevron.right" size={13} modifiers={[foregroundStyle(TERTIARY), font({ weight: "semibold" }), accessibilityHidden(true)]} />
+          <LabeledContent label={<RowLabel title={ALL_SITE_SETTINGS.title} systemImage="gearshape" />}>
+            <Image systemName="chevron.right" size={CHEVRON} modifiers={[foregroundStyle(TERTIARY), font({ weight: "semibold" }), accessibilityHidden(true)]} />
           </LabeledContent>
         </Button>
       </Section>

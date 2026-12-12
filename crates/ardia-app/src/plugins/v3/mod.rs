@@ -2,6 +2,7 @@ pub mod bridge;
 pub mod bridge_resources;
 pub mod bridge_shim;
 pub mod capabilities;
+pub mod commands;
 pub mod contributions;
 pub mod crash_guard;
 pub mod crx;
@@ -34,13 +35,15 @@ pub mod style_shim;
 pub mod suspension;
 pub mod themes;
 pub mod ui;
-pub mod url_match;
+pub use ardia_webkit::url_match;
 pub mod webkit_bridge;
 
 #[cfg(test)]
 mod bridge_tests;
 #[cfg(test)]
 mod bridge_wire_tests;
+#[cfg(test)]
+mod commands_tests;
 #[cfg(test)]
 mod confine_tests;
 #[cfg(test)]

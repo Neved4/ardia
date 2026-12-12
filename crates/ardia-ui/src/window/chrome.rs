@@ -20,6 +20,7 @@ use crate::window::layout::ChromeLayout;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ChromeUi {
+    pub live_feed: Option<Arc<crate::sidebar::live_folders::LiveFeed>>,
     pub menu: Option<(MenuTarget, Point<Pixels>)>,
     pub rename: Option<RenameTarget>,
     pub url_hover: bool,
@@ -37,6 +38,7 @@ pub struct ChromeUi {
     pub snapshot_epoch: (u64, u64),
     pub a11y_active: bool,
     pub middle_tab: Option<TabId>,
+    pub address_press: crate::sidebar::header::PressToDrag,
 }
 
 pub struct Chrome<'a> {
@@ -105,6 +107,24 @@ impl<'a> Chrome<'a> {
             self.host.as_ref(),
             &tab.profile_id,
         );
+        self.classic_dark(resolved)
+    }
+
+    pub fn tile_favicon(&self, tab: &Tab) -> Favicon {
+        let Some(face) = crate::primitives::favicon::pinned_tile_face(tab) else {
+            return self.favicon(tab);
+        };
+        let resolved = crate::primitives::favicon::resolve_tab_favicon(
+            face.favicon,
+            &face.page,
+            true,
+            self.host.as_ref(),
+            &tab.profile_id,
+        );
+        self.classic_dark(resolved)
+    }
+
+    fn classic_dark(&self, resolved: Favicon) -> Favicon {
         if !self.look.glass
             && self.p.dark
             && let Favicon::Template {

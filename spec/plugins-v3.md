@@ -61,17 +61,13 @@ Window Overrides, Extensions & Page Scripts, WebView Origins, Secrets & Clipboar
 Windows and, for Command Line, Ardia control), and is never empty: a plugin that declares nothing
 says it has no special access. Installing an official plugin turns it on.
 
-- Nothing runs until the user turns the plugin on. Your own plugins ask first, listing **What it
-  gets**; the switch sends the access it showed, and a `plugin.json` that changed since is refused
-  until it's turned on again. Turning it on grants everything **What it gets**
-  lists (the ledger still keeps Enabled, Private Windows, Subprocesses, Ardia Data & Config, Engine
-  Services, UI Overrides, Replace the Whole Window, Show Tabs in Its Panels, Show Its Web Pages,
-  Chrome Extensions and Page Scripts and Styles apart), and never a capability the manifest doesn't
-  declare. Approval records a hash of the plugin's id,
-  name, description and declared capabilities; when a new version asks for more or renames itself,
-  the plugin stays off until it's turned on again, and a runtime already going stops as soon as Ardia
-  rediscovers the changed, broken or deleted `plugin.json`. **Enabled** can always be turned off
-  while a plugin runs, whatever its `plugin.json` now says.
+- Nothing runs until the user turns the plugin on. Once enabled, a plugin runs trusted with full
+  direct access to every host module (`ardia/fs`, `ardia/net`, `ardia/process`, `ardia/browser`,
+  `ardia/engine`, `ardia/state`, `ardia/cdp`, `ardia/chrome`, `ardia/shortcuts`, `ardia/secrets`,
+  `ardia/clipboard`, `ardia/worker`, `ardia/storage`, `ardia/theme`) without per-capability grant
+  sub-toggles, path jails, or capability-hash re-review. `capabilities` in `plugin.json` remains
+  parsed for manifest compatibility and **What it gets** disclosure. **Enabled** can always be
+  turned off while a plugin runs.
 - The official Command Line plugin's switch is also the control switch: turning it on (or installing
   it) lets the `ardia` command and the programs you let in reach the control socket, and turning it
   off or removing it shuts the socket. Its switch shows whether control is on, so control left on
@@ -86,21 +82,15 @@ says it has no special access. Installing an official plugin turns it on.
   change at a time, so a quick off and on never leaves an enabled plugin stopped. A grant that
   can't be saved is shown on the plugin's row and never kept; turning off still stops the plugin and says
   the change won't last past a restart.
-- `capabilities.fullAccess: true` is a shorthand that requests full browser access across state,
-  engine, browser, tabs, filesystem, Ardia data/config, network, subprocesses, CDP, secrets,
-  clipboard, workers, shortcuts, chrome, UI overrides, windowRoot, and tabViewport. High-blast-radius
-  grants (Subprocesses, Ardia Data & Config, Engine Services, Window Root, Tab Viewport, WebView
-  Origins, Private Windows) are only ever granted when the manifest declares them, and are listed
-  under **What it gets** before the switch is turned on.
-- Grants live in `<data>/PluginsV3/grants.json` (the grant ledger stays write-protected from plugins
-  even when Ardia Data & Config is granted).
+- Grants live in `<data>/PluginsV3/grants.json` (tracking enabled state and manifest fingerprint for
+  Settings).
 
 ## Host modules
 
 | Module | What it does |
 | --- | --- |
 | `ardia/process` | `spawn(command, args, { cwd, env, pty, cols, rows })`, `write`, `closeStdin`, `kill`, `resize`, `list`; events `output`, `exit`. Login `PATH`. Process groups + watchdog (macOS, Linux; plus `PR_SET_PDEATHSIG` on Linux), `KILL_ON_JOB_CLOSE` job objects (Windows). PTY on macOS and Linux. |
-| `ardia/fs` | `paths`, `readText`, `readBase64`, `writeText`, `writeBase64`, `stat`, `exists`, `readDir`, `mkdir`, `remove`, `rename`, `watch`/`unwatch` (event `changed`). Relative paths resolve inside the plugin's storage folder. With `capabilities.ardiaData` granted, reaches `<data>` and `<config>` while keeping `PluginsV3`, `Plugins`, `<config>/plugins`, `PluginExtensions`, `ProgramsV3`, `OfficialPlugins`, and other plugins' `PluginStorage` protected. |
+| `ardia/fs` | `paths`, `readText`, `readBase64`, `writeText`, `writeBase64`, `stat`, `exists`, `readDir`, `mkdir`, `remove`, `rename`, `watch`/`unwatch` (event `changed`). Relative paths resolve inside the plugin's storage folder; absolute and `~` paths run with the user's account access directly. |
 | `ardia/net` | Streaming `fetch` (events `chunk`, `end`), `websocket` (events `message`, `closed`), `connect` to TCP or Unix sockets (events `data`, `closed`), `send`, `close`. |
 | `ardia/storage` | Per-profile (validated against existing browser profiles) or global KV (`get`, `set`, `remove`, `keys`, `clear`, up to 64 MB per store) plus private file and append-log APIs (`readFile`, `writeFile`, `append`, `listFiles`, `removeFile`, `path`, up to 256 MB per scope, 512 MB total per plugin) under `<data>/PluginStorage/<id>/` with private permissions. When a profile is deleted, Ardia automatically wipes `<data>/PluginStorage/<id>/profiles/<profile>/` for every plugin. Local-only and excluded from Ardia Sync by default. |
 | `ardia/secrets` | `get`, `set`, `remove`, `keys` in the system keychain under `v3.<id>`, a name no manifest 2 plugin can take; in memory for hidden and scratch instances. |
@@ -108,12 +98,76 @@ says it has no special access. Installing an official plugin turns it on.
 | `ardia/worker` | `start(module)`, `post`, `terminate`; event `message`. Workers run with a 512 MB heap, 10 s turn budget, and 16 MB messages, and can import `ardia/worker/self`, `ardia/storage`, `ardia/process`, `ardia/fs`, `ardia/net`, `ardia/secrets`, `ardia/clipboard`, `ardia/tabs`, `ardia/browser`, `ardia/state`, and `ardia/engine` (each gated by the plugin's declared capabilities; `ardia/cdp`, `ardia/theme`, `ardia/shortcuts`, and `ardia/chrome` run on the main plugin VM). |
 | `ardia/state` | `snapshot({ include })`, `windowLayout(windowId?)`, `eventsSince(cursor?, { limit, types })`, `latestCursor()`, `apiVersion()`; events `changed`, `historyDeleted`, `profileDeleted`. Exposes full browser state (windows, tabs, groups, folders, splits, profiles, settings, bookmarks, history, downloads, closed tabs) filtered by the Private Windows grant, plus a durable host-maintained event journal (`<data>/PluginsV3/event-journal.jsonl`, non-private windows only) for catch-up across plugin restarts, crashes, hot reloads, and Safe Mode. Clearing a profile's history or deleting a profile purges prior `navigation` entries for that profile from the journal. |
 | `ardia/engine` | `call(service, args, { profile })`, `profiles()`. Calls allow-listed Chromium and WebKit engine services when the Engine Services grant is on (`ac_extension*` services also require `extensions`, private profiles require `privateWindows`, and `ac_cli_*` page/DevTools services, download-folder overrides, password, autofill, cookie, local-storage, site-permission, and file services are refused — use `ardia/cdp` and `ardia/browser` for page access). |
-| `ardia/tabs` | `active`, `list`, `open`, `activate`, `close`, `navigate`, `restoreLayout`; events `activeChanged`, `opened`, `updated`, `closed`, with full tab metadata (pin kind, home URL, group, split, order, favicon, audio, mute, discard, back/forward, unread count). |
+| `ardia/tabs` | `active`, `list`, `layout`, `open`, `activate`, `close`, `navigate`, `restoreLayout` (see › Saving and restoring a tab layout); events `activeChanged`, `opened`, `updated`, `closed`, with full tab metadata (pin kind, home URL, group, split, order, favicon, audio, mute, discard, back/forward, unread count). |
 | `ardia/browser` | `call(method, params)` across Ardia's control catalog, `methods()`, `windows()`. Page-reading/driving methods (`tabs.snapshot`, `tabs.pageDelta`, `tabs.networkDelta`, `tabs.act`, `tabs.waitSettled`, `tabs.hitTest`, `tabs.click`, `tabs.screenshot`, `tabs.diagnostics`, `tabs.input`, `tabs.setInterceptors`, `tabs.getInterceptors`, `tabs.answerDialog`, `offscreen`) require `cdp`, `extensions.*` requires `extensions`, `downloads.open`/`downloads.reveal` require `process`, and `files.*`, `passwords.*`, `autofill.*`, `permissions.*`, `sites.set`/`sites.reset`, `downloads.setSettings`/`downloads.keep`, `devtools.*` (use `ardia/cdp`), and `test.*` are excluded. |
 | `ardia/cdp` | `attach(tabId)`, `send`, `detach`; events `event`, `detached`. |
 | `ardia/theme` | `current`, `isDark`; event `changed`. |
 | `ardia/shortcuts` | `register(command, keys, { when })`, `unregister`; event `fired`. Chords must start with Cmd, Ctrl, Alt or a function key. |
 | `ardia/chrome` | `registerSlot`, `registerDock`, `unregister`, `commands`, `notify`; event `command`. |
+
+## Saving and restoring a tab layout
+
+`layout({ windowId?, profile? })` in `ardia/tabs` reads one window's tabs in one profile (the
+window's shown profile by default) as `{ windowId, profile, tabs, groups, folders, splits }`. It
+reads the same window `restoreLayout` would pick, refuses a Little Ardia window, and refuses a
+window it couldn't put back (more than 500 tabs or 256 groups, or a tab whose address, home or name
+is longer than `restoreLayout` takes), naming the tab, instead of returning or shortening it.
+`restoreLayout(options)` takes the same shape, so `restoreLayout({ ...layout(), closeOthers: true })`
+puts a window back as it was, as long as the plugin may open every tab's URL (see below).
+
+- `windowId` names the window to restore into: a main window, or a private one with the Private
+  Windows grant. Left out, it is the most recently focused such window, so a focused Little Ardia
+  window is passed over. A window that has closed is refused, so a layout kept for later (after a
+  restart, say) drops `windowId` or names a window that is open now.
+- Tabs come back in the order given, with their pins (`pinKind`, `homeUrl`), pinned tile folders
+  (`folderId`, naming an entry in `folders`), the name the user gave them (`customTitle`) and their
+  container (`container`, which must be one of the tab's profile's containers).
+- Groups come back from `groups`, which tabs name by `groupId`. Each keeps its `title`, `color`,
+  `icon`, `collapsed` and `pinned` state, and nests under `parentId`.
+- Splits come back from `splits`: `orientation` and `slots` of `{ tabId, size }` or
+  `{ stack: [a, b], size, stackSizes }`.
+- Any `id` will do; ids only link entries within one call. The exceptions are folder and group
+  ids from `layout()`. When that tile folder is still in the window, in the tile's profile, it is
+  kept, not copied, and renamed as a whole if the saved name differs. When the restore takes every tab out of that group
+  (its pins are reused), the restored group keeps the group's id, so a pinned group stays the same
+  group in every window.
+- It is all or nothing. Every URL is checked as `open` checks it, so a plugin without the Browser
+  capability restores only http, https, `about:blank`, new-tab and blank tabs. The whole layout is
+  then placed in one state change. If any part can't be placed (a URL the plugin can't open, an id
+  that names nothing or isn't a string, a group loop, a split of one tab, a tab in two splits, a
+  pinned tile inside a group, a pinned group nested in an unpinned one, a container the profile
+  doesn't have, a `pinKey` over 256 bytes or a `customTitle` over 2 KiB, more than 500 tabs), the
+  call fails naming the entry (`tabs[3].url: …`, `splits[1]: …`), and nothing changes. When the given order already fits the window
+  (pins first, each split's panes side by side), it is kept exactly.
+- Restored tabs come back asleep, showing their saved `title` and `favicon` (an http, https or
+  `data:image` URL; a `data:image` favicon over 64 KiB is dropped and the tab shows no icon). Only the front tab loads: the one marked `active`, or, when `closeOthers`
+  replaced the window's tabs and none is marked, the first unpinned one. When the front tab sits
+  in a split, the split's other panes are on screen too, so they load with it. Otherwise the front
+  tab stays as it was.
+- Pins are shared by every window of the profile. A pinned entry whose `pinKey` (or `id`) names a
+  pin already in the window reuses that pin instead of adding a copy and leaves a loaded page as
+  it is. A reused tile takes the entry's folder, so an entry without `folderId` takes it out of its
+  folder. A pin inside a pinned group is reused only by an entry in a group, and a plain pin only
+  by an entry outside one. A layout that reuses some but not all of a pinned group's pins is
+  refused, so a pinned group shared by every window is never split. A reused pin keeps its
+  container unless the entry names one; naming another container for a pin whose page is open is
+  refused, since moving it would reload the page. A
+  pin that has to be made again keeps its `pinKey` when no other tab of the profile uses it, so
+  restoring the same layout twice reuses it the second time. A reused pin takes the entry's
+  `homeUrl`, or its `url` when there is none, and a sleeping pin that moves to another address
+  drops the page it had saved.
+  `restoreLayout` never deletes a pin.
+- `closeOthers` closes the window's other tabs in the restored profiles into Recently Closed, as
+  closing them by hand does, so pins it doesn't reuse go to sleep and stay.
+- It resolves with `{ tabIds, groupIds }` in the order given. An id is new, or the id of the pin or
+  group the restore reused; a front pin whose page was open in another window answers with the
+  tab that now holds it in this one. A group no tab names comes back as `null`. An empty `tabs`
+  list changes nothing and resolves with empty lists.
+- Unlike the old one-tab-at-a-time call, it refuses an entry without a string `url`, a `profile`
+  that doesn't exist, and a `homeUrl` the plugin can't open, instead of skipping or ignoring them.
+
+`windowLayout()` in `ardia/state` is the raw state view and needs the Ardia Data grant. `layout()`
+is the shape `restoreLayout` takes, and it needs only `tabs`.
 
 ## Chrome slots that render
 

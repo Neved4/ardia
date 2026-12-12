@@ -267,7 +267,7 @@ pub fn ink_for(c: &Chrome, tab: Option<&Tab>) -> ToolbarInk {
             if c.host.reader_status(&tab.id).active {
                 Some(crate::pages::reader::reader_ground(c.look.dark))
             } else {
-                tab.live.theme_color
+                ardia_state::adaptive_dark::page_tint(c.state, tab, c.look.app_dark(c.state))
             }
         })
         .filter(|color| color.a > 0.5);
@@ -902,7 +902,6 @@ fn address(
             c.window.id.as_str().to_owned(),
             tab.id.clone(),
         ))
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .absolute()
         .left(px(left))
         .top(px(toolbar::url_field_top(row)))
@@ -930,27 +929,13 @@ fn address(
             })
         })
         .on_hover(move |hovered, window, cx| emit.send(Msg::UrlHover(*hovered), window, cx))
-        .on_click(send_all(
-            c.emit,
-            focus_first(Msg::OpenCommandPanel {
-                new_tab: false,
-                text: None,
-            }),
-        ))
+        .map(|field| {
+            let open = send_all(c.emit, focus_first(Msg::OPEN_COMMAND_BAR));
+            c.ui.address_press.drags_window(field, open)
+        })
         .on_mouse_down(MouseButton::Right, move |event, window, cx| {
             cx.stop_propagation();
-            let paste = cx
-                .read_from_clipboard()
-                .and_then(|item| item.text())
-                .and_then(|text| ardia_state::omnibox::classify_paste(&text));
-            menu_emit.send(
-                Msg::Menu(Some((
-                    crate::msg::MenuTarget::UrlBar(menu_tab.clone(), paste),
-                    event.position,
-                ))),
-                window,
-                cx,
-            );
+            menu_emit.open_url_bar_menu(menu_tab.clone(), event.position, window, cx);
         })
         .child(crate::content::load_fill::FieldLoadFill {
             id: ElementId::Name(SharedString::from(format!("field-load:{}", tab.id))),

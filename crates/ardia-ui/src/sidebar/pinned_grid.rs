@@ -448,12 +448,11 @@ pub(crate) fn letter_face(
     } else {
         tokens.quiet_text
     };
-    div()
+    crate::sidebar::tile_letters::letters_face(letters)
         .when(asleep && !active, |d| d.opacity(ASLEEP_LETTER))
         .text_size(px(size))
         .font_weight(FontWeight::MEDIUM)
         .text_color(look.p.text_tab.alpha(alpha))
-        .child(letters)
         .into_any_element()
 }
 
@@ -482,11 +481,20 @@ pub(crate) fn tile_glyph(
     }
     let side = look.icon_points(16.);
     let tab = glyph.tab;
+    let white = white_selection
+        .filter(|_| !glyph.custom_icon)
+        .and_then(|_| crate::primitives::favicon::white_glyph(glyph.favicon, side));
+    let lift = row_look::favicon_lift(look, glyph.favicon);
+    let chip = white
+        .is_none()
+        .then(|| row_look::favicon_chip(&lift, side))
+        .flatten();
     div()
         .relative()
-        .when(glyph.dimmed, |d| d.opacity(row_look::SLEEPING_ICON_OPACITY))
+        .when(glyph.dimmed, |d| d.opacity(lift.faded_opacity))
         .child(
             div()
+                .relative()
                 .when_some(tab, |this, tab| {
                     this.debug_selector(move || format!("tile-icon:{}", tab.as_str()))
                 })
@@ -500,12 +508,8 @@ pub(crate) fn tile_glyph(
                     side,
                     crate::primitives::cap_letter::RETINA_PIXELS_PER_POINT,
                 )))
-                .child(
-                    white_selection
-                        .filter(|_| !glyph.custom_icon)
-                        .and_then(|_| crate::primitives::favicon::white_glyph(glyph.favicon, side))
-                        .unwrap_or(drawn),
-                ),
+                .children(chip)
+                .child(white.unwrap_or(drawn)),
         )
         .children(mark)
         .into_any_element()
@@ -772,7 +776,7 @@ fn tile(
     let bare = row_look::closed_top_app(c.state, tab);
     let theme = icon_theme(c, tab);
     let selection = (active && !quiet && !joined).then(|| selected_face(theme, c.look, style.mode));
-    let favicon = c.favicon(tab);
+    let favicon = c.tile_favicon(tab);
     if !active
         && !quiet
         && style.mode == SelectedTopApp::Ring
@@ -831,7 +835,7 @@ fn tile(
         ghost.art = Some(drag::GhostArt::Mosaic(
             folders::mosaic_rows(members)
                 .into_iter()
-                .map(|row| row.iter().map(|t| c.favicon(t)).collect())
+                .map(|row| row.iter().map(|t| c.tile_favicon(t)).collect())
                 .collect(),
         ));
         (
@@ -1201,7 +1205,7 @@ fn folder_tile(
         ghost.art = Some(drag::GhostArt::Mosaic(
             folders::mosaic_rows(members)
                 .into_iter()
-                .map(|row| row.iter().map(|t| c.favicon(t)).collect())
+                .map(|row| row.iter().map(|t| c.tile_favicon(t)).collect())
                 .collect(),
         ));
         (
@@ -1433,18 +1437,23 @@ pub fn pinned_grid(
 ) -> AnyElement {
     let glass_group = pinned_grid_glass_group(profile.as_str());
     let balanced = c.state.settings.balanced_top_apps;
-    let dragging = drag::snapshot(c);
-    let dragged_tile = dragging
-        .dragging
-        .as_ref()
-        .filter(|_| dragging.kind == Some(DragKind::Tile) && dragging.lift.is_lifted());
+    let (tile, dragged_folder, aimed) = drag::with_drag(c.window.id.as_str(), |s| {
+        let lifted = s.grip.lift.is_lifted();
+        (
+            (lifted && s.kind == DragKind::Tile).then(|| s.tab.clone()),
+            s.subject
+                .folder()
+                .filter(|_| lifted)
+                .map(|(id, _)| id.to_owned()),
+            s.aim.spot.is_some() || s.aim.into.is_some(),
+        )
+    });
+    let dragged_tile = tile.as_ref();
     let all = folders::tile_cells(tiles);
     let home = dragged_tile.and_then(|id| {
         all.iter()
             .position(|cell| matches!(cell, TileCell::Tab(tab) if &tab.id == id))
     });
-    let dragged_folder =
-        drag::dragged_folder(c.window.id.as_str()).filter(|_| dragging.lift.is_lifted());
     let home = home.or_else(|| {
         dragged_folder.as_ref().and_then(|id| {
             all.iter().position(
@@ -1459,7 +1468,6 @@ pub fn pinned_grid(
             !matches!(cell, TileCell::Folder { folder, .. } if Some(&folder.id) == dragged_folder.as_ref())
         })
         .collect();
-    let aimed = dragging.spot.is_some() || dragging.into.is_some();
     let resting_gap = home
         .filter(|_| !aimed || !cells.is_empty())
         .map(|_| drag::resting_tile_gap(home, cells.len(), aimed));

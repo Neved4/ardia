@@ -497,7 +497,7 @@ pub fn head(view: &SettingsWindowView) -> Option<AnyElement> {
                             .text_size(px(crate::primitives::tokens::type_size::small()))
                             .line_height(px(crate::primitives::tokens::line_height::small()))
                             .text_color(p.text_secondary)
-                            .child(crate::settings::panes::profile_stats(&view.state, &profile)),
+                            .child(crate::settings::panes::profile_stats(view, &profile)),
                     ),
             )
             .into_any_element(),
@@ -1214,8 +1214,9 @@ impl RenderOnce for ProfileTray {
                             let raw = event.delta.pixel_delta(window.line_height());
                             let mut locked = raw;
                             if event.delta.precise() {
+                                let now = cx.background_executor().now();
                                 gesture.update(cx, |motion, _| {
-                                    motion.gesture.filter(&mut locked, event.touch_phase)
+                                    motion.gesture.filter(&mut locked, event.touch_phase, now)
                                 });
                             }
                             if scroll.max_offset().x > Pixels::ZERO && claims_sideways(raw, locked)
@@ -1420,6 +1421,7 @@ mod tests {
 
     fn claims(gesture: &[(f32, f32)]) -> Vec<bool> {
         let mut lock = OngoingScroll::default();
+        let at = motion_clock::now();
         gesture
             .iter()
             .enumerate()
@@ -1431,7 +1433,7 @@ mod tests {
                 } else {
                     gpui::TouchPhase::Moved
                 };
-                lock.filter(&mut locked, phase);
+                lock.filter(&mut locked, phase, at);
                 claims_sideways(raw, locked)
             })
             .collect()

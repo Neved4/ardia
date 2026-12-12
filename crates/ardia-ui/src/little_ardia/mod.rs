@@ -14,7 +14,7 @@ use gpui::{
 
 use crate::content::toolbar::is_new_tab_page;
 use crate::content::web_slot::{PageSlots, SlotCorners, web_slot};
-use crate::host::UiHost;
+use crate::host::{HostCommand, UiHost};
 use crate::keybindings::{Dismiss, RunCommand, RunReservedCommand};
 use crate::look::{Look, ui_font};
 use crate::msg::{Emit, Msg};
@@ -44,7 +44,6 @@ pub const LITTLE_ARDIA_TOP_RADIUS: f32 = 6.0;
 pub struct LittleBarState {
     pub copied: bool,
     pub panel_open: bool,
-    pub address_press: crate::sidebar::header::PressToDrag,
 }
 
 pub fn handles_command(id: &str) -> bool {
@@ -88,12 +87,15 @@ fn runs_in_the_app(id: &str) -> bool {
 
 pub struct LittleArdiaWindowView {
     pub(crate) host: Arc<dyn UiHost>,
+    pub(crate) asked_decorations: gpui::WindowDecorations,
     pub(crate) window_id: WindowId,
     pub(crate) state: Arc<BrowserState>,
     pub(crate) look: Look,
     pub(crate) emit: Emit,
     pub(crate) panel: CommandPanel,
     pub(crate) find: find::LittleFind,
+    pub(crate) site: crate::site::SiteUi,
+    prompts_drawn: bool,
     focus: FocusHandle,
     rename: Entity<TextInput>,
     pub(crate) natives: NativeViews,
@@ -116,7 +118,7 @@ pub struct LittleArdiaWindowView {
     toast_hold: crate::popovers::toast::ToastHold,
     toast_stack: crate::popovers::toast::ToastStack,
     _store: StoreLink,
-    _page_swipes: crate::host_data::HostLink,
+    _host_link: crate::host_data::HostLink,
     full_screen_counts: crate::window::page_full_screen::EntryCounts,
     _subscriptions: Vec<Subscription>,
 }
@@ -171,12 +173,12 @@ impl LittleArdiaWindowView {
             cx,
             Self::sync,
         );
-        let page_swipes = crate::host_data::HostLink::new(
+        let host_link = crate::host_data::HostLink::new(
             host.host_signal(),
-            crate::host_data::HostTopics::PAGE,
+            crate::host_data::HostTopics::PAGE | crate::host_data::HostTopics::SITE,
             window,
             cx,
-            Self::on_page_swipes,
+            Self::on_host_data,
         );
         let close_host = Arc::clone(&host);
         let close_id = window_id.clone();
@@ -186,12 +188,17 @@ impl LittleArdiaWindowView {
         });
         let mut view = LittleArdiaWindowView {
             emit: Emit::new(cx.weak_entity(), Self::handle),
+            asked_decorations: crate::window::client_frame::wanted_decorations(
+                state.settings.window_buttons,
+            ),
             host,
             window_id,
             state,
             look,
             panel,
             find: little_find,
+            site: crate::site::SiteUi::new(),
+            prompts_drawn: false,
             focus,
             rename,
             natives: NativeViews::default(),
@@ -214,7 +221,7 @@ impl LittleArdiaWindowView {
             toast_hold: Default::default(),
             toast_stack: crate::popovers::toast::ToastStack::default(),
             _store: store,
-            _page_swipes: page_swipes,
+            _host_link: host_link,
             full_screen_counts: Default::default(),
             _subscriptions: subscriptions,
         };
@@ -265,11 +272,17 @@ impl LittleArdiaWindowView {
         }
         self.state = self.host.store().snapshot();
         crate::scale::sync(&self.state, cx);
+        crate::window::client_frame::follow_decorations(
+            self.state.settings.window_buttons,
+            &mut self.asked_decorations,
+            window,
+        );
         let Some(little) = self.state.window(self.window_id.as_str()).cloned() else {
             self.release(cx);
             window.remove_window();
             return;
         };
+        self.sync_find(&little, cx);
         self.schedule_toasts(cx);
         let full_page = self
             .state
@@ -521,7 +534,7 @@ impl LittleArdiaWindowView {
                     .active_tab(self.window_id.as_str())
                     .map(|t| t.id.clone())
                 {
-                    self.host.run_bookmarklet(tab, url);
+                    self.host.send(HostCommand::RunBookmarklet(tab, url));
                 }
             }
             Outcome::Command(id) => {
@@ -549,7 +562,8 @@ impl LittleArdiaWindowView {
             .map(|t| t.id.clone())
             && !target.is_empty()
         {
-            self.host.navigate(self.window_id.clone(), tab, target);
+            self.host
+                .send(HostCommand::Navigate(self.window_id.clone(), tab, target));
         }
         self.sync(Topics::ALL, window, cx);
     }
@@ -750,9 +764,19 @@ impl LittleArdiaWindowView {
                 self.menu = menu;
                 cx.notify();
             }
+            Msg::RefineMenu { open, into } => {
+                if self.menu.as_ref() == Some(&open) {
+                    self.menu = Some(into);
+                    cx.notify();
+                }
+            }
             Msg::Command(id) => self.run_command(&id, window, cx),
             Msg::Find(find) | Msg::FindIn(_, find) => self.find(find, window, cx),
-            Msg::Navigate { tab, input } => self.host.navigate(self.window_id.clone(), tab, input),
+            Msg::Site(msg) => self.site_msg(msg, window, cx),
+            Msg::Navigate { tab, input } => {
+                self.host
+                    .send(HostCommand::Navigate(self.window_id.clone(), tab, input))
+            }
             Msg::DismissToast(id) => self.dismiss_toast(id),
             Msg::ToastHeld { id, by, held } => {
                 if held {
@@ -770,7 +794,7 @@ impl LittleArdiaWindowView {
             Msg::ToastAction { id, command } => {
                 self.dismiss_toast(id);
                 match crate::popovers::toast::reveal_target(&command) {
-                    Some(path) => self.host.reveal_path(path.to_owned()),
+                    Some(path) => self.host.send(HostCommand::RevealPath(path.to_owned())),
                     None if self.host.toast_command(&command) => {}
                     None => self.run_command(&command, window, cx),
                 }
@@ -795,6 +819,15 @@ impl LittleArdiaWindowView {
     }
 
     fn run_command(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if crate::plugins::commands::is_action(id) {
+            let private = crate::chrome_slots::private_window(self.window_id.as_str())
+                || self
+                    .state
+                    .window(self.window_id.as_str())
+                    .is_some_and(|w| w.profile_id.is_incognito());
+            crate::plugins::commands::run_action(id, private, cx);
+            return;
+        }
         if !handles_command(id) {
             log::debug!("{id} does nothing in Little Ardia");
             return;
@@ -837,25 +870,26 @@ impl LittleArdiaWindowView {
             "copyUrl" => self.copy_url(cx),
             "reload" | "forceReload" => {
                 if let Some(tab) = tab {
-                    self.host.reload(tab, id == "forceReload");
+                    self.host
+                        .send(HostCommand::Reload(tab, id == "forceReload"));
                 }
             }
             "back" => {
                 if let Some(tab) = tab {
-                    self.host.go_back(tab);
+                    self.host.send(HostCommand::GoBack(tab));
                 }
             }
             "forward" => {
                 if let Some(tab) = tab {
-                    self.host.go_forward(tab);
+                    self.host.send(HostCommand::GoForward(tab));
                 }
             }
             "zoomIn" | "zoomOut" | "zoomReset" => {
                 if let Some(tab) = tab {
                     match id {
-                        "zoomIn" => self.host.zoom_step(tab, 1),
-                        "zoomOut" => self.host.zoom_step(tab, -1),
-                        _ => self.host.zoom_step(tab, 0),
+                        "zoomIn" => self.host.send(HostCommand::ZoomStep(tab, 1)),
+                        "zoomOut" => self.host.send(HostCommand::ZoomStep(tab, -1)),
+                        _ => self.host.send(HostCommand::ZoomStep(tab, 0)),
                     }
                 }
             }
@@ -942,6 +976,7 @@ impl LittleArdiaWindowView {
             &mut self.toast_hold,
             &mut self.toast_stack,
             Self::toast_deadline_reached,
+            Self::toast_left,
             cx,
         );
     }
@@ -1045,12 +1080,37 @@ impl LittleArdiaWindowView {
         self.take_swipe(&swipe, tab.live.can_go_back, window, cx);
     }
 
-    fn on_page_swipes(
+    fn site_msg(&mut self, msg: crate::site::SiteMsg, window: &mut Window, cx: &mut Context<Self>) {
+        match self.site.prompt_msg(msg, self.host.as_ref()) {
+            crate::site::SiteStep::Done => {}
+            crate::site::SiteStep::Then(then) => {
+                for msg in then {
+                    self.handle(msg, window, cx);
+                }
+            }
+            crate::site::SiteStep::Window(msg) => {
+                log::debug!("{msg:?} has no surface in Little Ardia");
+            }
+        }
+        cx.notify();
+    }
+
+    fn on_host_data(
         &mut self,
-        _: crate::host_data::HostTopics,
+        topics: crate::host_data::HostTopics,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if topics.contains(crate::host_data::HostTopics::PAGE) {
+            self.on_page_swipes(window, cx);
+            self.redraw_for_replace_note(cx);
+        }
+        if topics.contains(crate::host_data::HostTopics::SITE) {
+            cx.notify();
+        }
+    }
+
+    fn on_page_swipes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         for swipe in self.host.take_page_swipes(&self.window_id) {
             let can_go_back = self
                 .state
@@ -1168,6 +1228,8 @@ impl LittleArdiaWindowView {
             .is_some_and(|tab| tab.live.find.open)
         {
             self.find(crate::msg::FindMsg::Close, window, cx);
+        } else if self.prompts_drawn {
+            log::debug!("Escape keeps Little Ardia open while a page prompt waits for an answer");
         } else if self.state.fullscreen_tab(self.window_id.as_str()).is_none()
             && !window.is_fullscreen()
             && !self
@@ -1308,6 +1370,7 @@ impl LittleArdiaWindowView {
             peek: 0.0,
             compact: false,
             full_screen: false,
+            titled_by_desktop: crate::window::caption_buttons::titled_by_desktop(window),
             page_full_screen: false,
             has_sidebar: false,
             field_hidden: false,
@@ -1406,6 +1469,7 @@ impl LittleArdiaWindowView {
         let ui = ChromeUi {
             profile_alpha: 1.0,
             toast_hold: self.toast_hold,
+            address_press: self.address_press.clone(),
             ..ChromeUi::default()
         };
         let native_menu = if self.host.native_menus() {
@@ -1442,7 +1506,6 @@ impl LittleArdiaWindowView {
             &LittleBarState {
                 copied: self.copied.is_some(),
                 panel_open: self.panel.is_open(),
-                address_press: self.address_press.clone(),
             },
         )
         .children(crate::window::caption_buttons::caption_buttons(
@@ -1450,7 +1513,7 @@ impl LittleArdiaWindowView {
             &p,
             crate::window::caption_buttons::platform(),
             window.is_maximized(),
-            window.is_fullscreen(),
+            crate::window::caption_buttons::WindowFrame::of(window, window.is_fullscreen()),
             {
                 let host = Arc::clone(&self.host);
                 let window_id = self.window_id.clone();
@@ -1475,27 +1538,36 @@ impl LittleArdiaWindowView {
             ),
             None => div().into_any_element(),
         };
-        let find_layer = active.as_ref().and_then(|tab| {
-            find::little_find_bar(
+        let mut toast_layer = crate::popovers::toast::toasts(&chrome, card, &self.toast_stack);
+        let find_layer = active
+            .as_ref()
+            .filter(|tab| tab.live.find.open && !tab.url.is_empty())
+            .map(|tab| {
+                let toasts = toast_layer
+                    .take()
+                    .zip(shown_toasts.last())
+                    .map(|(stack, last)| {
+                        let slide = self.toast_stack.offset(last.id, now);
+                        find::toasts_under_find(stack, slide, swipe_alpha)
+                    });
+                find::little_find_bar(&chrome, &self.find, tab, card, toasts)
+            });
+        let prompt_layer = active.as_ref().and_then(|tab| {
+            crate::site::render::page_layer(
                 &chrome,
-                &self.find,
-                tab,
+                &self.site,
                 crate::window::layout::Rect::new(card.x, card.y, card.w, card.h),
+                tab,
+                false,
+                is_new_tab_page(Some(tab)),
             )
         });
-        let toast_layer = crate::popovers::toast::toasts(
-            &chrome,
-            find::toast_room(
-                active.as_deref(),
-                crate::window::layout::Rect::new(card.x, card.y, card.w, card.h),
-            ),
-            &self.toast_stack,
-        );
+        self.prompts_drawn = prompt_layer.is_some();
         let history_menu = self.history_menu.render_history_under(
             &chrome,
             crate::window::layout::Rect::new(0.0, card.y, width, card.h),
-            nav_center(0.0),
-            nav_center(1.0),
+            nav_center(chrome.layout.window_frame, 0.0),
+            nav_center(chrome.layout.window_frame, 1.0),
         );
         let panel_open = self.panel.is_open();
         let catcher_shown = panel_open || history_menu.is_some();
@@ -1565,7 +1637,8 @@ impl LittleArdiaWindowView {
                                     .children(history_capsule),
                             )
                             .child(bar)
-                            .children(find_layer),
+                            .children(find_layer)
+                            .children(prompt_layer),
                     ),
             )
             .when_some(menu, |this, (target, at)| {
@@ -1612,6 +1685,7 @@ impl LittleArdiaWindowView {
             .when_some(panel_layer, |this, layer| {
                 this.child(deferred(layer).with_priority(2))
             })
+            .children(crate::window::client_frame::resize_edges(window))
             .into_any_element()
     }
 }
@@ -1627,7 +1701,7 @@ pub fn fits_below_saved(fitted: [f32; 2], saved: [f64; 2]) -> bool {
         .any(|(fitted, saved)| f64::from(fitted.round()) < saved)
 }
 
-pub fn nav_left() -> f32 {
+pub fn nav_left(frame: crate::window::caption_buttons::WindowFrame) -> f32 {
     let after_lights = ardia_theme::layout::lights::LITTLE_ARDIA_CENTER[0]
         + 2.0 * TRAFFIC_LIGHT_PITCH
         + NAV_CENTER_PAST_ZOOM
@@ -1635,6 +1709,7 @@ pub fn nav_left() -> f32 {
     let after_buttons = crate::window::caption_buttons::utility_row_right(
         ardia_theme::layout::lights::LITTLE_ARDIA_CENTER,
         crate::window::caption_buttons::platform(),
+        frame,
     ) + SMALL_BAR_GAP * 3.0;
     after_lights.max(after_buttons)
 }
@@ -1643,8 +1718,8 @@ pub fn nav_pitch() -> f32 {
     SMALL_BAR_BUTTON + SMALL_BAR_GAP
 }
 
-pub fn nav_center(slot: f32) -> f32 {
-    nav_left() + slot * nav_pitch() + SMALL_BAR_BUTTON / 2.0
+pub fn nav_center(frame: crate::window::caption_buttons::WindowFrame, slot: f32) -> f32 {
+    nav_left(frame) + slot * nav_pitch() + SMALL_BAR_BUTTON / 2.0
 }
 
 fn nav_buttons(
@@ -1663,7 +1738,7 @@ fn nav_buttons(
         tab: Arc::clone(tab),
         history,
         place: NavPlace {
-            left: nav_left() + slot * nav_pitch(),
+            left: nav_left(c.layout.window_frame) + slot * nav_pitch(),
             top,
             button: SMALL_BAR_BUTTON,
             radius: small_chrome::SMALL_BUTTON_RADIUS,
@@ -1683,8 +1758,8 @@ fn nav_buttons(
     ]
 }
 
-pub fn field_left() -> f32 {
-    nav_left() + nav_pitch() + SMALL_BAR_BUTTON + SMALL_FIELD_GAP
+pub fn field_left(frame: crate::window::caption_buttons::WindowFrame) -> f32 {
+    nav_left(frame) + nav_pitch() + SMALL_BAR_BUTTON + SMALL_FIELD_GAP
 }
 
 const BAR_BUTTONS: usize = 2;
@@ -1702,9 +1777,9 @@ fn field_right(c: &Chrome) -> f32 {
 
 pub fn field_anchor(c: &Chrome) -> crate::omnibox::frame::UrlAnchor {
     crate::omnibox::frame::UrlAnchor {
-        left: field_left(),
+        left: field_left(c.layout.window_frame),
         top: (LITTLE_ARDIA_BAR_HEIGHT - SMALL_FIELD_HEIGHT) / 2.0,
-        width: (c.layout.width - field_left() - field_right(c)).max(0.0),
+        width: (c.layout.width - field_left(c.layout.window_frame) - field_right(c)).max(0.0),
     }
 }
 
@@ -1758,66 +1833,34 @@ fn little_bar(
             crate::sidebar::header::titlebar_press(event, window)
         })
         .when_some(tab, |this, tab| {
-            this.children(nav_buttons(c, tab, button_top))
-                .child(
-                    div()
-                        .id("little-ardia-address")
-                        .a11y_button(crate::content::toolbar::page_host_label(&tab.url))
-                        .debug_selector(|| "little-ardia-address".into())
-                        .group("little-ardia-address")
-                        .absolute()
-                        .left(px(field_left()))
-                        .right(px(field_right))
-                        .top(px((height - SMALL_FIELD_HEIGHT) / 2.0))
-                        .h(px(SMALL_FIELD_HEIGHT))
-                        .rounded(px(small_chrome::FIELD_RADIUS))
-                        .when(bar.panel_open, |this| this.opacity(0.0))
-                        .hover(move |style| style.bg(p.toolbar_hover))
-                        .on_mouse_down(MouseButton::Left, {
-                            let press = bar.address_press.clone();
-                            move |event, _, cx| {
-                                press.press(event);
-                                cx.stop_propagation();
-                            }
+            this.children(nav_buttons(c, tab, button_top)).child(
+                div()
+                    .id("little-ardia-address")
+                    .a11y_button(crate::content::toolbar::page_host_label(&tab.url))
+                    .debug_selector(|| "little-ardia-address".into())
+                    .group("little-ardia-address")
+                    .absolute()
+                    .left(px(field_left(c.layout.window_frame)))
+                    .right(px(field_right))
+                    .top(px((height - SMALL_FIELD_HEIGHT) / 2.0))
+                    .h(px(SMALL_FIELD_HEIGHT))
+                    .rounded(px(small_chrome::FIELD_RADIUS))
+                    .when(bar.panel_open, |this| this.opacity(0.0))
+                    .hover(move |style| style.bg(p.toolbar_hover))
+                    .map(|field| {
+                        let open = c.emit.click(Msg::OPEN_COMMAND_BAR);
+                        c.ui.address_press.drags_window(field, open)
+                    })
+                    .when(!tab.url.is_empty(), |this| {
+                        let emit = c.emit.clone();
+                        let menu_tab = tab.id.clone();
+                        this.on_mouse_down(MouseButton::Right, move |event, window, cx| {
+                            cx.stop_propagation();
+                            emit.open_url_bar_menu(menu_tab.clone(), event.position, window, cx);
                         })
-                        .on_click({
-                            let press = bar.address_press.clone();
-                            let emit = c.emit.clone();
-                            move |event, window, cx| {
-                                if press.is_click(event) {
-                                    emit.send(
-                                        Msg::OpenCommandPanel {
-                                            new_tab: false,
-                                            text: None,
-                                        },
-                                        window,
-                                        cx,
-                                    );
-                                }
-                            }
-                        })
-                        .when(!tab.url.is_empty(), |this| {
-                            let emit = c.emit.clone();
-                            let menu_tab = tab.id.clone();
-                            this.on_mouse_down(MouseButton::Right, move |event, window, cx| {
-                                cx.stop_propagation();
-                                let paste = cx
-                                    .read_from_clipboard()
-                                    .and_then(|item| item.text())
-                                    .and_then(|text| ardia_state::omnibox::classify_paste(&text));
-                                emit.send(
-                                    Msg::Menu(Some((
-                                        crate::msg::MenuTarget::UrlBar(menu_tab.clone(), paste),
-                                        event.position,
-                                    ))),
-                                    window,
-                                    cx,
-                                );
-                            })
-                        })
-                        .child(page_label(c, tab, false)),
-                )
-                .child(bar.address_press.watch())
+                    })
+                    .child(page_label(c, tab, false)),
+            )
         })
         .child(
             div()

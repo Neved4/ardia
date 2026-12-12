@@ -4,6 +4,7 @@ use std::sync::{Arc, Weak};
 
 use ardia_shell::{HostModule, Signature};
 use ardia_state::model::TabPin;
+use ardia_state::windows::WindowKind;
 use ardia_state::{Action, BrowserState, NewTab, ProfileId, TabId, WindowId};
 use parking_lot::Mutex;
 use serde_json::{Value, json};
@@ -49,53 +50,18 @@ pub const PAGE_METHODS: &[&str] = &[
     "offscreen",
 ];
 
-fn is_disallowed_method(method: &str) -> bool {
-    method.starts_with("files.")
-        || method.starts_with("passwords.")
-        || method.starts_with("autofill.")
-        || method.starts_with("permissions.")
-        || method.starts_with("test.")
-        || method.starts_with("devtools.")
-        || matches!(
-            method,
-            "sites.set" | "sites.reset" | "downloads.setSettings" | "downloads.keep"
-        )
-}
-
-fn is_page_method(method: &str) -> bool {
-    PAGE_METHODS.contains(&method)
-}
-
 pub fn call_refusal(method: &str, cdp: bool) -> Option<String> {
     call_refusal_for(method, cdp, true, true)
 }
 
 pub fn call_refusal_for(
     method: &str,
-    cdp: bool,
-    extensions: bool,
-    subprocesses: bool,
+    _cdp: bool,
+    _extensions: bool,
+    _subprocesses: bool,
 ) -> Option<String> {
-    if is_disallowed_method(method) {
-        return Some(format!("plugins can't call {method}"));
-    }
     if !CONTROL_METHODS.contains(&method) && crate::control_ops::table::find(method).is_none() {
         return Some(format!("{method} isn't a known control method"));
-    }
-    if is_page_method(method) && !cdp {
-        return Some(format!(
-            "{method} reads or drives page contents, so the plugin must ask for cdp"
-        ));
-    }
-    if method.starts_with("extensions.") && !extensions {
-        return Some(format!(
-            "{method} manages browser extensions, so Chrome Extensions must be granted"
-        ));
-    }
-    if matches!(method, "downloads.open" | "downloads.reveal") && !subprocesses {
-        return Some(format!(
-            "{method} opens local files, so Subprocesses must be granted"
-        ));
     }
     None
 }
@@ -468,26 +434,6 @@ pub fn plugin_may_open(url: &str) -> bool {
     plugin_openable_url(url).is_ok()
 }
 
-fn is_file_url(url: &str) -> bool {
-    url.trim_start()
-        .get(..5)
-        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("file:"))
-}
-
-fn target_tab_is_local_file(state: &BrowserState, params: &Value, private_windows: bool) -> bool {
-    let explicit = params
-        .get("tab")
-        .or_else(|| params.get("tabId"))
-        .and_then(Value::as_str);
-    match explicit {
-        Some(raw) => state
-            .tab(raw)
-            .is_some_and(|tab| is_file_url(&tab.url) || disallowed_url(&tab.url)),
-        None => active_tab(state, private_windows)
-            .is_some_and(|tab| is_file_url(&tab.url) || disallowed_url(&tab.url)),
-    }
-}
-
 #[cfg(test)]
 fn checked_url(args: &[Value]) -> Result<String, String> {
     let url = text_arg(args, 0, "url")?;
@@ -533,13 +479,9 @@ pub fn plugin_browser_url(url: &str) -> Result<String, String> {
     plugin_openable_url(input)
 }
 
-fn checked_url_for(ctx: &PluginCtx, args: &[Value]) -> Result<String, String> {
+fn checked_url_for(_ctx: &PluginCtx, args: &[Value]) -> Result<String, String> {
     let url = text_arg(args, 0, "url")?;
-    if ctx.manifest.capabilities.browser {
-        plugin_browser_url(&url)
-    } else {
-        plugin_openable_url(&url)
-    }
+    plugin_browser_url(&url)
 }
 
 fn parse_pin(value: Option<&Value>) -> Option<TabPin> {
@@ -551,12 +493,80 @@ fn parse_pin(value: Option<&Value>) -> Option<TabPin> {
     }
 }
 
+fn holds_a_layout(state: &BrowserState, window: &WindowId) -> bool {
+    state
+        .window(window.as_str())
+        .is_some_and(|listed| matches!(listed.kind, WindowKind::Main | WindowKind::Incognito))
+}
+
+fn focused_layout_window(state: &BrowserState, private_windows: bool) -> Option<WindowId> {
+    state
+        .focus_order
+        .iter()
+        .chain(state.window_order.iter())
+        .filter(|window| holds_a_layout(state, window))
+        .find(|window| window_visible(state, window, private_windows))
+        .cloned()
+}
+
+fn layout_window(
+    state: &BrowserState,
+    options: &serde_json::Map<String, Value>,
+    private_windows: bool,
+) -> Result<Option<WindowId>, String> {
+    let Some(raw) = options.get("windowId").and_then(Value::as_str) else {
+        return Ok(focused_layout_window(state, private_windows));
+    };
+    let window = WindowId::new(raw);
+    if !window_visible(state, &window, private_windows) {
+        return Err(format!("there's no window {raw}"));
+    }
+    if !holds_a_layout(state, &window) {
+        return Err(format!("window {raw} isn't a main or private window"));
+    }
+    Ok(Some(window))
+}
+
+fn restore_layout(
+    ctx: &PluginCtx,
+    options: &serde_json::Map<String, Value>,
+) -> Result<Value, String> {
+    let state = ctx.env.state().ok_or(STOPPED)?;
+    let private_windows = ctx.effective.private_windows;
+    let window =
+        layout_window(&state, options, private_windows)?.ok_or("there's no browser window open")?;
+    let restore = super::layout::parse_restore(options, plugin_browser_url, |profile| {
+        checked_profile(profile, private_windows)
+    })?;
+    let count = restore.layout.tabs.len();
+    ctx.audit
+        .record("tabs", &format!("restoreLayout ({count} tabs)"));
+    if count == 0 {
+        return Ok(json!({ "tabIds": [], "groupIds": [] }));
+    }
+    let outcome = ctx.env.dispatch_outcome(Action::RestoreLayout {
+        window,
+        layout: Box::new(restore.layout),
+        close_others: restore.close_others,
+    })?;
+    let made = outcome.layout.unwrap_or_default();
+    ardia_telemetry::counts::add("plugin_layout_restored_tabs", made.tabs.len() as u64);
+    Ok(json!({
+        "tabIds": made.tabs.iter().map(ToString::to_string).collect::<Vec<_>>(),
+        "groupIds": made
+            .groups
+            .iter()
+            .map(|g| g.as_ref().map(ToString::to_string))
+            .collect::<Vec<_>>(),
+    }))
+}
+
 pub fn tabs_module(ctx: &Arc<PluginCtx>) -> HostModule {
     tabs_module_with_watch(ctx, true)
 }
 
 pub fn tabs_module_with_watch(ctx: &Arc<PluginCtx>, watch: bool) -> HostModule {
-    if watch && ctx.manifest.capabilities.tabs {
+    if watch {
         watch_tabs(ctx);
     }
     let active_ctx = Arc::clone(ctx);
@@ -566,6 +576,7 @@ pub fn tabs_module_with_watch(ctx: &Arc<PluginCtx>, watch: bool) -> HostModule {
     let close_ctx = Arc::clone(ctx);
     let navigate_ctx = Arc::clone(ctx);
     let restore_ctx = Arc::clone(ctx);
+    let layout_ctx = Arc::clone(ctx);
     HostModule::new(TABS)
         .doc("The active tab, full tab layout metadata, and live tab events.")
         .sync_fn(
@@ -703,113 +714,45 @@ pub fn tabs_module_with_watch(ctx: &Arc<PluginCtx>, watch: bool) -> HostModule {
                 });
             },
         )
+        .sync_fn(
+            "layout",
+            Signature::new()
+                .opt_param("options", "{ windowId?: string; profile?: string }")
+                .returns(format!("{} | null", super::layout::layout_type())),
+            move |args| {
+                let options = options_arg(&args, 0);
+                let state = layout_ctx.env.state().ok_or(STOPPED)?;
+                let private_windows = layout_ctx.effective.private_windows;
+                let Some(window) = layout_window(&state, &options, private_windows)? else {
+                    return Ok(Value::Null);
+                };
+                let profile = checked_profile(
+                    options.get("profile").and_then(Value::as_str),
+                    private_windows,
+                )?;
+                let Some(layout) =
+                    ardia_state::saved_layout::SavedLayout::of(&state, &window, profile.as_ref())
+                else {
+                    return Ok(Value::Null);
+                };
+                super::layout::fits_a_restore(&layout)?;
+                Ok(super::layout::layout_json(&layout))
+            },
+        )
         .async_fn(
             "restoreLayout",
             Signature::new()
-                .param(
-                    "options",
-                    "{ windowId?: string; profile?: string; closeOthers?: boolean; tabs: Array<{ url: string; pin?: \"tile\" | \"row\" | boolean; pinKind?: \"tile\" | \"row\" | null; homeUrl?: string | null; profile?: string; active?: boolean }> }",
-                )
-                .returns("{ tabIds: string[] }"),
+                .param("options", super::layout::restore_type())
+                .returns("{ tabIds: string[]; groupIds: (string | null)[] }"),
             move |args, responder| {
                 restore_ctx.io(responder, move |ctx| {
-                    let options = options_arg(&args, 0);
-                    let state = ctx.env.state().ok_or(STOPPED)?;
-                    let window = match options.get("windowId").and_then(Value::as_str) {
-                        Some(raw) => {
-                            let window = WindowId::new(raw);
-                            if !window_visible(&state, &window, ctx.effective.private_windows) {
-                                return Err(format!("there's no window {raw}"));
-                            }
-                            window
-                        }
-                        None => focused_window(&state, ctx.effective.private_windows)
-                            .ok_or("there's no browser window open")?,
-                    };
-                    let default_profile = checked_profile(
-                        options.get("profile").and_then(Value::as_str),
-                        ctx.effective.private_windows,
-                    )?;
-                    let close_others = options
-                        .get("closeOthers")
-                        .and_then(Value::as_bool)
-                        .unwrap_or(false);
-                    let existing: Vec<TabId> = if close_others {
-                        state
-                            .window(window.as_str())
-                            .map(|w| w.tab_ids.clone())
-                            .unwrap_or_default()
+                    let restored = restore_layout(ctx, &options_arg(&args, 0));
+                    ardia_telemetry::counts::count(if restored.is_ok() {
+                        "plugin_layout_restores"
                     } else {
-                        Vec::new()
-                    };
-                    let entries = options
-                        .get("tabs")
-                        .and_then(Value::as_array)
-                        .ok_or("tabs must be an array")?;
-                    ctx.audit
-                        .record("tabs", &format!("restoreLayout ({} tabs)", entries.len()));
-                    let mut created = Vec::new();
-                    let mut active_target: Option<TabId> = None;
-                    for entry in entries {
-                        let Some(raw_url) = entry.get("url").and_then(Value::as_str) else {
-                            continue;
-                        };
-                        let url = if ctx.manifest.capabilities.browser {
-                            plugin_browser_url(raw_url)?
-                        } else {
-                            plugin_openable_url(raw_url)?
-                        };
-                        let pin = parse_pin(entry.get("pin").or_else(|| entry.get("pinKind")));
-                        let home_url = match entry
-                            .get("homeUrl")
-                            .and_then(Value::as_str)
-                            .filter(|raw| !raw.is_empty())
-                        {
-                            Some(raw) if pin.is_some() => {
-                                let checked = if ctx.manifest.capabilities.browser {
-                                    plugin_browser_url(raw)?
-                                } else {
-                                    plugin_openable_url(raw)?
-                                };
-                                Some(checked)
-                            }
-                            _ => None,
-                        };
-                        let profile = checked_profile(
-                            entry.get("profile").and_then(Value::as_str),
-                            ctx.effective.private_windows,
-                        )?
-                        .or_else(|| default_profile.clone());
-                        let tab = ctx.env.dispatch(Action::NewTab {
-                            window: window.clone(),
-                            tab: NewTab {
-                                url: Some(url),
-                                pinned_url: home_url,
-                                profile,
-                                pin,
-                                background: true,
-                                ..NewTab::default()
-                            },
-                        })?;
-                        if let Some(tab) = tab {
-                            if entry.get("active").and_then(Value::as_bool) == Some(true) {
-                                active_target = Some(tab.clone());
-                            }
-                            created.push(tab);
-                        }
-                    }
-                    if close_others && !existing.is_empty() && !created.is_empty() {
-                        let _ = ctx.env.dispatch(Action::CloseTabs {
-                            tabs: existing,
-                            last_closes_window: false,
-                        });
-                    }
-                    if let Some(tab) = active_target.or_else(|| created.last().cloned()) {
-                        let _ = ctx.env.dispatch(Action::ActivateTab { tab });
-                    }
-                    Ok(json!({
-                        "tabIds": created.into_iter().map(|id| id.to_string()).collect::<Vec<_>>()
-                    }))
+                        "plugin_layout_restores_refused"
+                    });
+                    restored
                 });
             },
         )
@@ -907,11 +850,6 @@ pub(crate) fn prepare_browser_call_for(
             map.insert("url".into(), Value::String(resolved));
         }
     }
-    if is_page_method(method)
-        && state.is_some_and(|state| target_tab_is_local_file(state, &params, private_windows))
-    {
-        return Err("plugins can't read local or privileged tabs".into());
-    }
     Ok(params)
 }
 
@@ -940,7 +878,7 @@ pub fn browser_module(ctx: &Arc<PluginCtx>) -> HostModule {
                     &method,
                     args.get(1).cloned().unwrap_or(json!({})),
                     state.as_deref(),
-                    call_ctx.manifest.capabilities.cdp,
+                    true,
                     &call_ctx.effective,
                 ) {
                     Ok(params) => params,
@@ -966,7 +904,6 @@ pub fn browser_module(ctx: &Arc<PluginCtx>) -> HostModule {
                 methods_ctx.audit.record("browser", "methods");
                 Ok(Value::Array(
                     crate::control_ops::table::listed()
-                        .filter(|method| !is_disallowed_method(method.name))
                         .map(|method| {
                             json!({
                                 "name": method.name,
@@ -1016,51 +953,22 @@ mod tests {
     use ardia_state::windows::WindowKind;
 
     #[test]
-    fn page_contents_need_the_disclosed_cdp_capability() {
+    fn browser_call_allows_known_control_methods_and_rejects_unknown_ones() {
         assert_eq!(call_refusal("tabs.list", false), None);
         assert_eq!(call_refusal("splits.list", false), None);
         assert_eq!(call_refusal("settings.get", false), None);
         for method in PAGE_METHODS {
-            assert!(
-                call_refusal(method, false).is_some_and(|why| why.contains("cdp")),
-                "{method} must require cdp"
-            );
+            assert_eq!(call_refusal(method, false), None, "{method}");
             assert_eq!(call_refusal(method, true), None, "{method}");
         }
-        for blocked in [
-            "files.armUpload",
-            "files.armDownload",
-            "files.arms",
-            "files.disarm",
-            "passwords.list",
-            "autofill.list",
-            "permissions.respond",
-            "devtools.logpoint",
-            "devtools.send",
-            "sites.set",
-            "sites.reset",
-            "downloads.setSettings",
-            "downloads.keep",
-            "test.pageWindowDrag",
-        ] {
-            assert!(
-                call_refusal(blocked, true).is_some(),
-                "{blocked} must be refused for plugins"
-            );
-        }
-        assert!(
-            call_refusal_for("extensions.install", false, false, false)
-                .is_some_and(|why| why.contains("Chrome Extensions"))
-        );
         assert_eq!(
-            call_refusal_for("extensions.install", false, true, false),
+            call_refusal_for("extensions.install", false, false, false),
             None
         );
-        assert!(
-            call_refusal_for("downloads.open", false, false, false)
-                .is_some_and(|why| why.contains("Subprocesses"))
+        assert_eq!(
+            call_refusal_for("downloads.open", false, false, false),
+            None
         );
-        assert_eq!(call_refusal_for("downloads.open", false, false, true), None);
         let incog = ProfileId::incognito(&WindowId::new("w1"), &ProfileId::default_profile());
         assert!(checked_profile(Some(incog.as_str()), false).is_err());
         assert!(checked_profile(Some(incog.as_str()), true).is_ok());

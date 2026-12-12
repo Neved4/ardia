@@ -424,11 +424,10 @@ fn address_field(c: &Chrome) -> AnyElement {
         .flex()
         .items_center()
         .cursor_pointer()
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .on_click(c.emit.click(Msg::OpenCommandPanel {
-            new_tab: false,
-            text: None,
-        }))
+        .map(|field| {
+            let open = c.emit.click(Msg::OPEN_COMMAND_BAR);
+            c.ui.address_press.drags_window(field, open)
+        })
         .map(|this| {
             let show_incognito = crate::content::toolbar::incognito_cue_placement(c)
                 == crate::content::toolbar::IncognitoCuePlacement::SidebarAddressField;
@@ -871,7 +870,7 @@ fn rows(
     let pinned_rows = pinned.is_some();
     let show_divider = pinned_rows
         || !sections.pinned.is_empty()
-        || live_folders::has_folders(profile)
+        || live_folders::has_folders(c, profile)
         || (c.state.settings.show_clear_button && clearable > 0)
         || clear_divider::offers_tidy(c);
     div()
@@ -1726,7 +1725,7 @@ fn pages(c: &Chrome, position: f32, index: Option<usize>, page_height: f32) -> A
                 &slot_key,
                 page_active_tab.map(|t| &t.id),
             )
-            && !crate::sidebar::live_folders::has_folders(&profile)
+            && !crate::sidebar::live_folders::has_folders(c, &profile)
             && c.host.sidebar_player_tab(&c.window.id, &profile).is_none();
         if can_snapshot {
             let scroll_y = crate::scale::points(handle.offset().y).to_bits();
@@ -2176,37 +2175,27 @@ pub fn floating_sidebar(
     let emit = c.emit.clone();
     let fades = !c.layout.sidebar_shows_address();
     let shown = c.layout.peek_shown();
-    div()
-        .id("peek-sidebar")
-        .debug_selector(|| "peek-sidebar".into())
-        .absolute()
-        .left(px(rect.x))
-        .top(px(rect.y))
-        .w(px(rect.w))
-        .h(px(rect.h))
-        .rounded(px(radius))
-        .occlude()
-        .child(crate::content::web_slot::page_hole(radius))
-        .shadow(peek_backdrop::panel_shadow(c.look))
-        .when(fades, |this| this.opacity(shown).opacity_group())
-        .on_hover(move |hovered, window, cx| emit.send(Msg::PeekHover(*hovered), window, cx))
-        .on_drop::<crate::bookmarks_bar::BarDrag>(crate::bookmarks_bar::drop_on_floating_sidebar(c))
-        .on_drop(drag::sidebar_link_drop(c))
-        .child(
-            peek_backdrop::SidebarBackdrop::new(
-                "peek-sidebar-backdrop",
-                c.look,
-                [c.layout.width, c.layout.height],
-                rect,
-                radius,
-            )
-            .keep_active(keep_vibrancy_active)
-            .painted(painted_backdrop),
-        )
-        .child(sidebar_body(c))
-        .child(peek_backdrop::panel_rim(c.look, radius))
-        .children(window_controls)
-        .into_any_element()
+    peek_backdrop::floating_card(
+        div()
+            .id("peek-sidebar")
+            .debug_selector(|| "peek-sidebar".into()),
+        c.look,
+        peek_backdrop::FloatingCard {
+            backdrop_id: "peek-sidebar-backdrop",
+            window: [c.layout.width, c.layout.height],
+            rect,
+            radius,
+            keep_active: keep_vibrancy_active,
+            painted: painted_backdrop,
+        },
+        sidebar_body(c),
+    )
+    .when(fades, |this| this.opacity(shown).opacity_group())
+    .on_hover(move |hovered, window, cx| emit.send(Msg::PeekHover(*hovered), window, cx))
+    .on_drop::<crate::bookmarks_bar::BarDrag>(crate::bookmarks_bar::drop_on_floating_sidebar(c))
+    .on_drop(drag::sidebar_link_drop(c))
+    .children(window_controls)
+    .into_any_element()
 }
 
 #[cfg(test)]
