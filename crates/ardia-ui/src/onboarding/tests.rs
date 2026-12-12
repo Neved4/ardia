@@ -22,7 +22,7 @@ fn ids(flow: &Flow, cx: &Context) -> Vec<QuestionId> {
 
 #[test]
 fn skipping_before_choices_completes_the_default_record() {
-    let record = super::skip_record(&Flow::new());
+    let record = super::skip_setup::record(&Flow::new());
     assert!(record.completed);
     assert_eq!(record.step.as_deref(), Some("intro"));
     assert_eq!(record.source, None);
@@ -35,12 +35,12 @@ fn skipping_after_choices_keeps_the_source_preset_and_unconfirmed_settings() {
     flow.choose_source(Some(Source::Chrome));
     flow.change(super::flow::patch(&[("newTabOpens", json!("commandBar"))]));
 
-    let record = super::skip_record(&flow);
+    let record = super::skip_setup::record(&flow);
     assert!(record.completed);
     assert_eq!(record.source.as_deref(), Some("chrome"));
     assert_eq!(record.preset.as_deref(), Some("chrome"));
     assert_eq!(
-        flow.draft_effects(),
+        super::flow::split_layout(flow.draft.clone(), false),
         vec![Effect::Settings {
             values: super::flow::patch(&[("newTabOpens", json!("commandBar"))]),
             from_sync: false,

@@ -802,10 +802,6 @@ impl Flow {
         (self.revert(&keys), self.color_baseline.take())
     }
 
-    pub fn draft_effects(&self) -> Vec<Effect> {
-        split_layout(self.draft.clone(), false)
-    }
-
     pub fn picked_lines(&self) -> Vec<String> {
         QUESTION_ORDER
             .iter()
