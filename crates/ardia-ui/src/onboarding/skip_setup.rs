@@ -1,6 +1,6 @@
 use gpui::{AnyElement, Context, MouseButton, ParentElement, Styled, Window, div, prelude::*};
 
-use super::flow::{Flow, Step};
+use super::flow::{Flow, QuestionId, Step};
 use super::parts::{COLUMN_PAD, TITLE_BAR};
 use super::{OnboardingWindowView, parts};
 use crate::host::{OnboardingRecord, OnboardingSystemChoice, UtilityWindowKind};
@@ -23,6 +23,28 @@ pub(super) fn record(flow: &Flow) -> OnboardingRecord {
 }
 
 impl OnboardingWindowView {
+    pub(super) fn footer_exit_actions(
+        &mut self,
+        id: QuestionId,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let mut actions = Vec::new();
+        if !self.flow.redo && id != QuestionId::Outro {
+            let skip = self.listen(cx, |this, _, cx| this.skip_setup(cx));
+            actions.push(parts::secondary_button(
+                "onboarding-skip-setup",
+                "Skip setup",
+                false,
+                &self.ink(),
+                skip,
+            ));
+        }
+        if id == QuestionId::Source {
+            actions.push(self.setup_code_link(cx));
+        }
+        actions
+    }
+
     pub(super) fn skip_setup(&mut self, cx: &mut Context<Self>) {
         if self.flow.redo || self.leaving.is_some() {
             return;
@@ -94,7 +116,6 @@ impl OnboardingWindowView {
     pub(super) fn header(&self, cx: &mut Context<Self>) -> AnyElement {
         let ink = self.ink();
         let cancel = self.listen(cx, |this, window, cx| this.cancel(window, cx));
-        let skip = self.listen(cx, |this, _, cx| this.skip_setup(cx));
         div()
             .h(px(TITLE_BAR))
             .flex_none()
@@ -116,19 +137,6 @@ impl OnboardingWindowView {
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(cancel)
                         .child(crate::i18n::t("Cancel")),
-                )
-            })
-            .when(!self.flow.redo, |this| {
-                this.child(
-                    div()
-                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .child(parts::secondary_button(
-                            "onboarding-skip-setup",
-                            "Skip setup",
-                            false,
-                            &ink,
-                            skip,
-                        )),
                 )
             })
             .into_any_element()

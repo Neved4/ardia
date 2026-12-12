@@ -1526,9 +1526,7 @@ impl OnboardingWindowView {
                 skip,
             ));
         }
-        if id == QuestionId::Source {
-            out.push(self.setup_code_link(cx));
-        }
+        out.extend(self.footer_exit_actions(id, cx));
         out
     }
 }
