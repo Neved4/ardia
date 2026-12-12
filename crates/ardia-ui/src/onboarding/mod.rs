@@ -59,6 +59,15 @@ pub const SECTION_EDGE: f32 = 32.0;
 
 pub const LEAVE: std::time::Duration = std::time::Duration::from_millis(400);
 
+fn skip_record(flow: &Flow) -> OnboardingRecord {
+    OnboardingRecord {
+        completed: true,
+        step: Some(flow.step.key().to_owned()),
+        source: flow.source.map(|source| source.key().to_owned()),
+        preset: Some(flow.preset.key().to_owned()),
+    }
+}
+
 pub mod intro {
     pub const ICON: f32 = 96.0;
     pub const INSET: f32 = 28.0;
@@ -112,6 +121,7 @@ pub struct OnboardingWindowView {
     pub(crate) stage: preview::Stage,
     pub(crate) setup_code: Option<setup_screen::SetupCode>,
     pub(crate) leaving: Option<(Instant, bool)>,
+    open_browser_on_dismiss: bool,
     pub(crate) overlay: overlay_motion::OverlayMotion,
     pub(crate) ring_themes: Vec<(u64, ardia_theme::IconTheme)>,
     pub(crate) editor_shown: Option<Instant>,
@@ -212,6 +222,7 @@ impl OnboardingWindowView {
             stage: preview::Stage::default(),
             setup_code: None,
             leaving: None,
+            open_browser_on_dismiss: false,
             overlay: if picker {
                 overlay_motion::OverlayMotion::settled()
             } else {
@@ -689,6 +700,53 @@ impl OnboardingWindowView {
         self.finish_as(false, window, cx);
     }
 
+    pub(crate) fn skip_setup(&mut self, cx: &mut Context<Self>) {
+        if self.flow.redo || self.leaving.is_some() {
+            return;
+        }
+        if self.flow.step == Step::Source && self.flow.source.is_some() {
+            let effects = self.flow.source_patch(&self.context());
+            self.apply(flow::split_layout(effects, false));
+        }
+        self.apply(self.flow.draft_effects());
+        if let Some(share) = self.flow.extras.share {
+            self.host
+                .set_sharing(share, ardia_telemetry::SharingSource::Onboarding, None);
+        }
+        if let Some(pins) = self.flow.extras.pins.clone() {
+            self.pin_sites(&pins);
+        }
+        let extras = &self.flow.extras;
+        if extras.set_default.is_some()
+            || extras.trial.is_some()
+            || extras.dock.is_some()
+            || extras.login.is_some()
+        {
+            let set_default = extras.set_default.unwrap_or(false);
+            let trial = extras.trial.unwrap_or(false);
+            let wants_default = !self.system.is_default && (set_default || trial);
+            self.host.apply_onboarding_system(OnboardingSystemChoice {
+                set_default: wants_default && set_default,
+                trial: wants_default && trial,
+                login: extras.login.unwrap_or(self.system.login_enabled),
+                dock: extras.dock.unwrap_or(false)
+                    && self.system.dock_available
+                    && !self.system.in_dock,
+            });
+        }
+        if let Some(icon) = self.flow.extras.app_icon.clone() {
+            self.host.set_app_icon(icon);
+        }
+        let now = crate::sidebar::motion_clock::now();
+        self.host
+            .intro_music(crate::host::IntroMusicCommand::Stop { fade: 0.35 });
+        self.host.save_onboarding(skip_record(&self.flow));
+        self.open_browser_on_dismiss = true;
+        self.leaving = Some((now, false));
+        self.overlay.leave(now);
+        cx.notify();
+    }
+
     fn finish_as(&mut self, tour: bool, _: &mut Window, cx: &mut Context<Self>) {
         if self.leaving.is_some() {
             return;
@@ -734,6 +792,10 @@ impl OnboardingWindowView {
         if tour && let Some(target) = self.target.clone() {
             let keys = crate::keybindings::hint(&self.state, "toggleSidebar");
             tour::start(target, keys, cx);
+        } else if self.open_browser_on_dismiss
+            && let Some(target) = self.target.clone()
+        {
+            self.host.raise_window(target);
         } else if self.flow.redo {
             crate::settings::request_pane(crate::settings::rows::Pane::General, cx);
             self.host.open_utility_window(UtilityWindowKind::Settings);
@@ -1117,7 +1179,14 @@ impl OnboardingWindowView {
                     crate::icon_picker::symbols::SymbolWeight::Medium,
                     ink.no_thanks_text,
                 ));
-        let skip = self.listen(cx, |this, _, cx| this.skip_intro(cx));
+        let is_redo = self.flow.redo;
+        let skip = self.listen(cx, move |this, _, cx| {
+            if is_redo {
+                this.skip_intro(cx);
+            } else {
+                this.skip_setup(cx);
+            }
+        });
         div()
             .id("onboarding-intro")
             .debug_selector(|| "onboarding-intro".into())
@@ -1186,7 +1255,7 @@ impl OnboardingWindowView {
                     .bottom(px(intro::INSET))
                     .child(parts::secondary_button(
                         "onboarding-intro-skip",
-                        "Skip",
+                        if is_redo { "Skip" } else { "Skip setup" },
                         false,
                         &ink,
                         skip,
@@ -1392,6 +1461,49 @@ impl OnboardingWindowView {
                     )
                     .children(after),
             )
+            .into_any_element()
+    }
+
+    fn header(&self, cx: &mut Context<Self>) -> AnyElement {
+        let ink = self.ink();
+        let cancel = self.listen(cx, |this, window, cx| this.cancel(window, cx));
+        let skip = self.listen(cx, |this, _, cx| this.skip_setup(cx));
+        div()
+            .h(px(TITLE_BAR))
+            .flex_none()
+            .px(px(COLUMN_PAD))
+            .flex()
+            .flex_row()
+            .items_center()
+            .justify_end()
+            .on_mouse_down(MouseButton::Left, |_, window, _| {
+                crate::sidebar::header::move_window_natively(window)
+            })
+            .when(self.flow.redo, |this| {
+                this.child(
+                    div()
+                        .id("onboarding-cancel")
+                        .cursor_pointer()
+                        .text_size(px(crate::primitives::tokens::type_size::body()))
+                        .text_color(ink.subtitle)
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .on_click(cancel)
+                        .child(crate::i18n::t("Cancel")),
+                )
+            })
+            .when(!self.flow.redo, |this| {
+                this.child(
+                    div()
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .child(parts::secondary_button(
+                            "onboarding-skip-setup",
+                            "Skip setup",
+                            false,
+                            &ink,
+                            skip,
+                        )),
+                )
+            })
             .into_any_element()
     }
 }
