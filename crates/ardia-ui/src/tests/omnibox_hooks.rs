@@ -317,7 +317,7 @@ fn open_tab_suggestions_follow_the_profile_setting_in_every_command_bar(cx: &mut
     browser
         .handle
         .update(cx, |view, window, cx| {
-            view.on_store(ardia_state::store::Topics::ALL, window, cx)
+            view.on_store(ardia_state::Topics::ALL, window, cx)
         })
         .expect("the browser applies the profile preference");
     assert!(!browser.view(cx, |view| view.state.suggests_open_tabs(&profile)));
