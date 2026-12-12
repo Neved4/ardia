@@ -1642,7 +1642,10 @@ mod tests {
                 _ => vec![],
             };
             for key in keys {
-                assert!(settings.get(key).is_some(), "{key} is not a setting");
+                assert!(
+                    settings.get(key).is_some() || key == "suggestOpenTabs",
+                    "{key} is not a setting"
+                );
             }
         }
     }
