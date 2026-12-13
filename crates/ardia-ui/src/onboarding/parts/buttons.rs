@@ -57,27 +57,6 @@ pub fn secondary_button(
     ink: &Ink,
     on_click: Click,
 ) -> AnyElement {
-    secondary_button_with_padding(id, title, filled, space::XL, ink, on_click)
-}
-
-pub fn compact_secondary_button(
-    id: impl Into<SharedString>,
-    title: impl Into<SharedString>,
-    filled: bool,
-    ink: &Ink,
-    on_click: Click,
-) -> AnyElement {
-    secondary_button_with_padding(id, title, filled, space::M, ink, on_click)
-}
-
-fn secondary_button_with_padding(
-    id: impl Into<SharedString>,
-    title: impl Into<SharedString>,
-    filled: bool,
-    padding: f32,
-    ink: &Ink,
-    on_click: Click,
-) -> AnyElement {
     let ink = *ink;
     let id: SharedString = id.into();
     let title: SharedString = title.into();
@@ -87,7 +66,7 @@ fn secondary_button_with_padding(
         .a11y_button(title.clone())
         .debug_selector(move || selector)
         .h(px(BUTTON_HEIGHT))
-        .px(px(padding))
+        .px(px(space::XL))
         .rounded(px(BUTTON_HEIGHT / 2.))
         .flex()
         .items_center()

@@ -1,3 +1,4 @@
+use ardia_theme::tokens::space;
 use gpui::{AnyElement, Context, MouseButton, ParentElement, Styled, Window, div, prelude::*};
 
 use super::flow::{Flow, QuestionId, Step};
@@ -29,20 +30,48 @@ impl OnboardingWindowView {
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         let mut actions = Vec::new();
-        if !self.flow.redo && id != QuestionId::Outro {
-            let skip = self.listen(cx, |this, _, cx| this.skip_setup(cx));
-            actions.push(parts::compact_secondary_button(
+        if id == QuestionId::Source && !self.skip_setup_hovered.get() {
+            actions.push(self.setup_code_link(cx));
+        }
+        actions
+    }
+
+    pub(super) fn grouped_skip_actions(
+        &mut self,
+        id: QuestionId,
+        skip: AnyElement,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let show_skip_setup = !self.flow.redo && id != QuestionId::Outro;
+        let skip_setup = show_skip_setup.then(|| {
+            let click = self.listen(cx, |this, _, cx| this.skip_setup(cx));
+            parts::secondary_button(
                 "onboarding-skip-setup",
                 "Skip setup",
                 false,
                 &self.ink(),
-                skip,
-            ));
-        }
-        if id == QuestionId::Source {
-            actions.push(self.setup_code_link(cx));
-        }
-        actions
+                click,
+            )
+        });
+        let show_skip_setup = self.skip_setup_hovered.get() && show_skip_setup;
+        let hover = cx.listener(|this, hovered: &bool, _, cx| {
+            if this.skip_setup_hovered.get() != *hovered {
+                this.skip_setup_hovered.set(*hovered);
+                cx.notify();
+            }
+        });
+        div()
+            .id("onboarding-skip-actions")
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(space::ML))
+            .child(skip)
+            .when_some(skip_setup.filter(|_| show_skip_setup), |this, button| {
+                this.child(button)
+            })
+            .on_hover(hover)
+            .into_any_element()
     }
 
     pub(super) fn skip_setup(&mut self, cx: &mut Context<Self>) {

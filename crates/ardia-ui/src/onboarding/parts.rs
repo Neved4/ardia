@@ -13,7 +13,6 @@ use crate::primitives::{controls::shadow, hover_fill::pressed_scale};
 use crate::scale::px;
 
 mod buttons;
-pub use buttons::compact_secondary_button;
 
 pub const COLUMN: f32 = 432.0;
 pub const COLUMN_PAD: f32 = 32.0;

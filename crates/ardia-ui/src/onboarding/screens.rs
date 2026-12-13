@@ -1502,29 +1502,28 @@ impl OnboardingWindowView {
                 tour,
             ));
         }
-        if id == QuestionId::Plugins {
-            if !self.plugins_settled() {
+        let skip = if id == QuestionId::Plugins {
+            (!self.plugins_settled()).then(|| {
                 let skip = self.listen(cx, |this, window, cx| this.skip_plugins(window, cx));
-                out.push(parts::secondary_button(
-                    "onboarding-skip",
-                    "Skip",
-                    false,
-                    &ink,
-                    skip,
-                ));
-            }
+                parts::secondary_button("onboarding-skip", "Skip", false, &ink, skip)
+            })
         } else if id != QuestionId::Outro {
             let whole_step = matches!(id, QuestionId::Source | QuestionId::Pins);
             let skip = self.listen(cx, move |this, window, cx| {
                 this.skip(whole_step, window, cx)
             });
-            out.push(parts::secondary_button(
+            Some(parts::secondary_button(
                 "onboarding-skip",
                 "Skip",
                 false,
                 &ink,
                 skip,
-            ));
+            ))
+        } else {
+            None
+        };
+        if let Some(skip) = skip {
+            out.push(self.grouped_skip_actions(id, skip, cx));
         }
         out.extend(self.footer_exit_actions(id, cx));
         out
