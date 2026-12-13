@@ -15,6 +15,7 @@ use super::intro;
 use super::mock::{STRIP_H, frame_lights};
 use crate::host::{OnboardingRecord, UiHost};
 use crate::look::system_dark;
+use crate::primitives::a11y::Accessible;
 
 pub const APPEAR_IN: f32 = 0.5;
 pub const READY_LIMIT: Duration = Duration::from_millis(2500);
