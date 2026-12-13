@@ -1492,6 +1492,9 @@ impl OnboardingWindowView {
                 ))
                 .into_any_element(),
         );
+        if !self.flow.redo && id != QuestionId::Outro {
+            out.push(self.skip_setup_action(cx));
+        }
         if id == QuestionId::Outro && !self.flow.redo {
             let tour = self.listen(cx, |this, window, cx| this.finish_with_tour(window, cx));
             out.push(parts::secondary_button(
@@ -1502,30 +1505,9 @@ impl OnboardingWindowView {
                 tour,
             ));
         }
-        let skip = if id == QuestionId::Plugins {
-            (!self.plugins_settled()).then(|| {
-                let skip = self.listen(cx, |this, window, cx| this.skip_plugins(window, cx));
-                parts::secondary_button("onboarding-skip", "Skip", false, &ink, skip)
-            })
-        } else if id != QuestionId::Outro {
-            let whole_step = matches!(id, QuestionId::Source | QuestionId::Pins);
-            let skip = self.listen(cx, move |this, window, cx| {
-                this.skip(whole_step, window, cx)
-            });
-            Some(parts::secondary_button(
-                "onboarding-skip",
-                "Skip",
-                false,
-                &ink,
-                skip,
-            ))
-        } else {
-            None
-        };
-        if let Some(skip) = skip {
-            out.push(self.grouped_skip_actions(id, skip, cx));
+        if id == QuestionId::Source {
+            out.push(self.setup_code_link(cx));
         }
-        out.extend(self.footer_exit_actions(id, cx));
         out
     }
 }

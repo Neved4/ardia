@@ -112,7 +112,6 @@ pub struct OnboardingWindowView {
     pub(crate) director: mock::SceneDirector,
     pub(crate) stage: preview::Stage,
     pub(crate) setup_code: Option<setup_screen::SetupCode>,
-    skip_setup_hovered: std::cell::Cell<bool>,
     leaving: Option<(Instant, skip_setup::LeaveReason)>,
     pub(crate) overlay: overlay_motion::OverlayMotion,
     pub(crate) ring_themes: Vec<(u64, ardia_theme::IconTheme)>,
@@ -213,7 +212,6 @@ impl OnboardingWindowView {
             director: mock::SceneDirector::new(None),
             stage: preview::Stage::default(),
             setup_code: None,
-            skip_setup_hovered: std::cell::Cell::new(false),
             leaving: None,
             overlay: if picker {
                 overlay_motion::OverlayMotion::settled()
