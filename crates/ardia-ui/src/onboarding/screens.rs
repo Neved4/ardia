@@ -1460,8 +1460,6 @@ impl OnboardingWindowView {
             let mut out = actions;
             if self.flow.redo {
                 out.push(self.redo_skip_action(cx));
-            } else {
-                out.push(self.skip_setup_action(cx));
             }
             return out;
         }
