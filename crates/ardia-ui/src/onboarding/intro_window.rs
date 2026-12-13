@@ -3,17 +3,17 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyWindowHandle, App, AppContext, Context, FocusHandle, Focusable, Image, ImageFormat,
-    IntoElement, KeyDownEvent, NativeView, ParentElement, Render, Styled, Task, TitlebarOptions,
-    Window, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, div, img,
-    prelude::*,
+    AnyWindowHandle, App, AppContext, ClickEvent, Context, FocusHandle, Focusable, Image,
+    ImageFormat, IntoElement, KeyDownEvent, NativeView, ParentElement, Render, Styled, Task,
+    TitlebarOptions, Window, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions,
+    div, img, prelude::*,
 };
 
 use ardia_theme::layout::{CARD_INSET, DEFAULT_WINDOW_CORNER_RADIUS};
 
 use super::intro;
 use super::mock::{STRIP_H, frame_lights};
-use crate::host::UiHost;
+use crate::host::{OnboardingRecord, UiHost};
 use crate::look::system_dark;
 
 pub const APPEAR_IN: f32 = 0.5;
@@ -203,6 +203,7 @@ pub struct IntroWindowView {
     finished: Option<Instant>,
     was_active: bool,
     handed_over: bool,
+    skip_setup: bool,
     consent: Option<ardia_telemetry::consent::Consent>,
     _clock: Task<()>,
 }
@@ -261,6 +262,7 @@ impl IntroWindowView {
             finished: None,
             was_active: host_active,
             handed_over: false,
+            skip_setup: false,
             consent: ardia_telemetry::counts::consent_in_scope(),
             _clock: clock,
         }
@@ -344,7 +346,37 @@ impl IntroWindowView {
         if std::mem::replace(&mut self.handed_over, true) {
             return;
         }
+        if self.skip_setup {
+            self.host.save_onboarding(OnboardingRecord {
+                completed: true,
+                step: Some("intro".to_owned()),
+                source: None,
+                preset: Some("dia".to_owned()),
+            });
+            let state = self.host.store().snapshot();
+            let target = state
+                .windows
+                .values()
+                .find(|window| window.kind == ardia_state::windows::WindowKind::Main)
+                .map(|window| window.id.clone());
+            if let Some(target) = target {
+                self.host.raise_window(target);
+            } else {
+                self.host.open_home_window(None);
+            }
+            cx.notify();
+            return;
+        }
         self.host.open_onboarding_picker();
+        cx.notify();
+    }
+
+    fn skip_setup(&mut self, _: &ClickEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if self.handed_over || self.exit.is_some() {
+            return;
+        }
+        self.skip_setup = true;
+        self.skip(cx.background_executor().now());
         cx.notify();
     }
 
@@ -459,6 +491,7 @@ impl Render for IntroWindowView {
             window.request_animation_frame();
         }
         let (opacity, progress) = presence.unwrap_or((1.0, 0.0));
+        let skip_setup = cx.listener(Self::skip_setup);
         let size = window.viewport_size();
         let bounds = self
             .browser
@@ -539,6 +572,30 @@ impl Render for IntroWindowView {
                             .map(|view| div().absolute().inset_0().child(view)),
                     ),
             )
+            .when(!self.handed_over && self.exit.is_none(), |this| {
+                this.child(
+                    div()
+                        .id("intro-skip-setup")
+                        .absolute()
+                        .right(gpui::px(32.))
+                        .bottom(gpui::px(28.))
+                        .h(gpui::px(42.))
+                        .px(gpui::px(18.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_full()
+                        .border_1()
+                        .border_color(gpui::white().opacity(0.28))
+                        .bg(gpui::black().opacity(0.32))
+                        .text_size(gpui::px(14.))
+                        .font_weight(gpui::FontWeight::MEDIUM)
+                        .text_color(gpui::white())
+                        .cursor_pointer()
+                        .on_click(skip_setup)
+                        .child("Skip setup"),
+                )
+            })
     }
 }
 
