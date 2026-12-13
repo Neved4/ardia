@@ -1,4 +1,3 @@
-use ardia_theme::tokens::space;
 use gpui::{AnyElement, Context, MouseButton, ParentElement, Styled, Window, div, prelude::*};
 
 use super::flow::{Flow, Step};

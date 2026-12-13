@@ -299,15 +299,6 @@ impl OnboardingWindowView {
         );
     }
 
-    pub(crate) fn plugins_settled(&self) -> bool {
-        let plugins = self.official_plugins();
-        let nothing = self.plugins_step.phase == Phase::Offer
-            && !plugins
-                .iter()
-                .any(|p| p.state == OfficialPluginState::Available);
-        self.plugins_step.phase == Phase::Installed || nothing
-    }
-
     pub(crate) fn plugins_section(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let ink = self.ink();
         let plugins = self.official_plugins();
