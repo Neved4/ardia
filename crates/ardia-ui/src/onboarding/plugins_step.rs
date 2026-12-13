@@ -285,6 +285,18 @@ impl OnboardingWindowView {
         }
     }
 
+    pub(crate) fn skip_plugins(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let plugins = self.official_plugins();
+        if let Some(current) = self.plugins_step.current.clone() {
+            self.host.cancel_official_install(current);
+        }
+        if self.plugins_step.phase != Phase::Working {
+            self.plugins_step.note_skipped(&plugins, true);
+        }
+        self.plugins_step.reset();
+        self.skip(false, window, cx);
+    }
+
     fn finish_plugins(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let plugins = self.official_plugins();
         let lines = self.plugins_step.installed_lines(&plugins);
