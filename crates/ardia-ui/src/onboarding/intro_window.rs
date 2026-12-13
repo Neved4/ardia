@@ -33,6 +33,7 @@ pub const TICK_AT_LEAST: Duration = Duration::from_millis(4);
 pub enum Exit {
     Timed,
     Skipped(Instant),
+    SetupSkipped(Instant),
 }
 
 pub struct Poster {
@@ -203,7 +204,6 @@ pub struct IntroWindowView {
     finished: Option<Instant>,
     was_active: bool,
     handed_over: bool,
-    skip_setup: bool,
     consent: Option<ardia_telemetry::consent::Consent>,
     _clock: Task<()>,
 }
@@ -262,7 +262,6 @@ impl IntroWindowView {
             finished: None,
             was_active: host_active,
             handed_over: false,
-            skip_setup: false,
             consent: ardia_telemetry::counts::consent_in_scope(),
             _clock: clock,
         }
@@ -296,6 +295,7 @@ impl IntroWindowView {
                 due.push(began + Duration::from_secs_f32(intro::exit_at() + self.exit_duration()));
             }
             (Some(Exit::Skipped(at)), _) => due.push(at + Duration::from_secs_f32(SKIP_FADE)),
+            (Some(Exit::SetupSkipped(at)), _) => due.push(at + Duration::from_secs_f32(SKIP_FADE)),
             _ => {}
         }
         let next = due
@@ -346,7 +346,7 @@ impl IntroWindowView {
         if std::mem::replace(&mut self.handed_over, true) {
             return;
         }
-        if self.skip_setup {
+        if matches!(self.exit, Some(Exit::SetupSkipped(_))) {
             self.host.save_onboarding(OnboardingRecord {
                 completed: true,
                 step: Some("intro".to_owned()),
@@ -375,8 +375,12 @@ impl IntroWindowView {
         if self.handed_over || self.exit.is_some() {
             return;
         }
-        self.skip_setup = true;
-        self.skip(cx.background_executor().now());
+        let now = cx.background_executor().now();
+        self.exit = Some(Exit::SetupSkipped(now));
+        ardia_telemetry::counts::count("intros_skipped");
+        self.host
+            .intro_music(crate::host::IntroMusicCommand::Stop { fade: 0.35 });
+        self.start_exit(now);
         cx.notify();
     }
 
@@ -442,10 +446,14 @@ impl IntroWindowView {
                 let t = now.duration_since(at).as_secs_f32() / SKIP_FADE;
                 (t, ease_out_cubic(t))
             }
+            Some(Exit::SetupSkipped(at)) => {
+                let t = now.duration_since(at).as_secs_f32() / SKIP_FADE;
+                (t, ease_out_cubic(t))
+            }
             None => (0.0, 0.0),
         };
         if progress >= 1.0 && self.finished.is_none() {
-            if !matches!(self.exit, Some(Exit::Skipped(_))) {
+            if !matches!(self.exit, Some(Exit::Skipped(_) | Exit::SetupSkipped(_))) {
                 ardia_telemetry::counts::add_for(self.consent.as_ref(), "intros_finished", 1);
             }
             self.finished = Some(now);
