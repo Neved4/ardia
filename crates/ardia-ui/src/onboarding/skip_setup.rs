@@ -3,8 +3,29 @@ use gpui::{AnyElement, Context, MouseButton, ParentElement, Styled, Window, div,
 use super::flow::{Flow, Step};
 use super::parts::{COLUMN_PAD, TITLE_BAR};
 use super::{OnboardingWindowView, parts};
-use crate::host::{OnboardingRecord, OnboardingSystemChoice, UtilityWindowKind};
+use crate::host::{OnboardingRecord, OnboardingSystemChoice, UiHost, UtilityWindowKind};
 use crate::scale::px;
+
+fn main_target(
+    host: &dyn UiHost,
+    preferred: Option<&ardia_state::WindowId>,
+) -> Option<ardia_state::WindowId> {
+    let state = host.store().snapshot();
+    preferred
+        .filter(|target| {
+            state
+                .window(target.as_str())
+                .is_some_and(|window| window.kind == ardia_state::windows::WindowKind::Main)
+        })
+        .cloned()
+        .or_else(|| {
+            state
+                .windows
+                .values()
+                .find(|window| window.kind == ardia_state::windows::WindowKind::Main)
+                .map(|window| window.id.clone())
+        })
+}
 
 #[derive(Clone, Copy)]
 pub(super) enum LeaveReason {
@@ -38,6 +59,11 @@ impl OnboardingWindowView {
         if self.flow.redo || self.leaving.is_some() {
             return;
         }
+        let target = main_target(&*self.host, self.target.as_ref()).or_else(|| {
+            self.host.open_home_window(None);
+            main_target(&*self.host, None)
+        });
+        self.target = target;
         if self.flow.step == Step::Source && self.flow.source.is_some() {
             let effects = self.flow.source_patch(&self.context());
             self.apply(super::flow::split_layout(effects, false));
@@ -89,23 +115,7 @@ impl OnboardingWindowView {
                 }
             }
             Some(LeaveReason::Skip) => {
-                let state = self.host.store().snapshot();
-                let target = self
-                    .target
-                    .as_ref()
-                    .filter(|target| {
-                        state.window(target.as_str()).is_some_and(|window| {
-                            matches!(window.kind, ardia_state::windows::WindowKind::Main)
-                        })
-                    })
-                    .cloned()
-                    .or_else(|| {
-                        state
-                            .windows
-                            .values()
-                            .find(|window| window.kind == ardia_state::windows::WindowKind::Main)
-                            .map(|window| window.id.clone())
-                    });
+                let target = main_target(&*self.host, self.target.as_ref());
                 if let Some(target) = target {
                     self.host.raise_window(target);
                 } else {
