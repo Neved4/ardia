@@ -584,6 +584,7 @@ impl Render for IntroWindowView {
                 this.child(
                     div()
                         .id("intro-skip-setup")
+                        .a11y_button("Skip setup")
                         .absolute()
                         .right(gpui::px(32.))
                         .bottom(gpui::px(28.))
