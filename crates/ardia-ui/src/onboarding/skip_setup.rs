@@ -60,8 +60,8 @@ impl OnboardingWindowView {
             let trial = extras.trial.unwrap_or(false);
             let wants_default = !self.system.is_default && (set_default || trial);
             self.host.apply_onboarding_system(OnboardingSystemChoice {
-                set_default: wants_default && set_default,
-                trial: wants_default && trial,
+                set_default: wants_default,
+                trial: wants_default && !set_default,
                 login: extras.login.unwrap_or(self.system.login_enabled),
                 dock: extras.dock.unwrap_or(false)
                     && self.system.dock_available
@@ -89,8 +89,27 @@ impl OnboardingWindowView {
                 }
             }
             Some(LeaveReason::Skip) => {
-                if let Some(target) = self.target.clone() {
+                let state = self.host.store().snapshot();
+                let target = self
+                    .target
+                    .as_ref()
+                    .filter(|target| {
+                        state.window(target.as_str()).is_some_and(|window| {
+                            matches!(window.kind, ardia_state::windows::WindowKind::Main)
+                        })
+                    })
+                    .cloned()
+                    .or_else(|| {
+                        state
+                            .windows
+                            .values()
+                            .find(|window| window.kind == ardia_state::windows::WindowKind::Main)
+                            .map(|window| window.id.clone())
+                    });
+                if let Some(target) = target {
                     self.host.raise_window(target);
+                } else {
+                    self.host.open_home_window(None);
                 }
             }
             _ if self.flow.redo => {
