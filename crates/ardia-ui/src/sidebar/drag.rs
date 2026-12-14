@@ -2086,8 +2086,7 @@ pub fn note_cross_move(
         crate::scale::points(origin.x + event.event.position.x),
         crate::scale::points(origin.y + event.event.position.y),
     );
-    let tab = event.drag(cx).tab.clone();
-    if crate::sidebar::strip_drag::moved(window, &tab, at) {
+    if crate::sidebar::strip_drag::moved(window, &event.drag(cx).tab.clone(), at) {
         cx.refresh_windows();
     }
 }
