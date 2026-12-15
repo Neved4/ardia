@@ -1,4 +1,4 @@
-use gpui::{Pixels, Point, px};
+use gpui::{Pixels, Point};
 
 pub fn top_left_y(frame_bottom: f64, frame_height: f64, primary_height: f64) -> f64 {
     primary_height - frame_bottom - frame_height
@@ -6,6 +6,7 @@ pub fn top_left_y(frame_bottom: f64, frame_height: f64, primary_height: f64) -> 
 
 #[cfg(target_os = "macos")]
 pub fn global_origin(window: &mut gpui::Window) -> Point<Pixels> {
+    use gpui::px;
     use objc2::rc::Retained;
     use objc2::runtime::AnyObject;
     use objc2::{class, msg_send};
