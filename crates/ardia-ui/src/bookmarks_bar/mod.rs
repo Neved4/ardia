@@ -1,3 +1,4 @@
+mod closed_groups;
 pub mod dialog;
 pub mod fit;
 pub mod groups;
@@ -976,20 +977,7 @@ pub fn bookmarks_bar(c: &Chrome, width: f32, window: &Window, cx: &mut App) -> A
     let closed_groups_overflow = ctx.ui.read(cx).closed_groups_overflow;
     BarView {
         tree: c.state.bookmarks_of(&ctx.profile).cloned(),
-        closed: c
-            .state
-            .closed_groups_on_bar(c.window)
-            .into_iter()
-            .map(|group| {
-                let name = group.group.name.trim();
-                let title = if name.is_empty() {
-                    "Untitled group".to_owned()
-                } else {
-                    name.to_owned()
-                };
-                (group.id.clone(), title)
-            })
-            .collect(),
+        closed: closed_groups::titles(c),
         closed_groups_overflow,
         import_dismissed: c.state.settings.bookmarks_import_dismissed,
         ink: ink(c),
@@ -1023,37 +1011,7 @@ impl RenderOnce for BarView {
             .map(|p| p.parent.clone());
         let spot = ui.spot.clone();
         let dragging = ui.dragging.clone();
-        let other_width = if has_other {
-            1.0 + 12.0
-                + fit::chip_width(
-                    Some(text_width(crate::i18n::t("Other Bookmarks"), window)),
-                    fit::ICON_BOX,
-                )
-        } else {
-            0.0
-        };
-        let lane_room =
-            (self.width - fit::PADDING * 2.0 - other_width).max(0.0) * fit::CLOSED_GROUPS_FRACTION;
-        let closed_widths: Vec<_> = self
-            .closed
-            .iter()
-            .map(|(_, title)| fit::chip_width(Some(text_width(title, window)), fit::ICON_BOX))
-            .collect();
-        let (shown_closed, closed_overflow) = fit::closed_group_fit(&closed_widths, lane_room);
-        let mut lane: Vec<(EntryId, String, f32)> = Vec::new();
-        for ((id, title), width) in self.closed.iter().zip(closed_widths).take(shown_closed) {
-            lane.push((id.clone(), title.clone(), width));
-        }
-        let lane_used = lane
-            .iter()
-            .map(|(_, _, width)| width + fit::CLOSED_GAP)
-            .sum::<f32>()
-            + if closed_overflow {
-                fit::OVERFLOW_WIDTH + fit::CLOSED_GAP
-            } else {
-                0.0
-            };
-        let room = (self.width - fit::PADDING * 2.0 - other_width - lane_used).max(0.0);
+        let (room, lane, closed_overflow) = self.fit_lanes(has_other, window);
         let children: Vec<BookmarkId> = tree.children(bar_root.as_str()).to_vec();
         let mut items: Vec<Item> = Vec::new();
         let mut used = 0.0;
@@ -1267,101 +1225,8 @@ impl RenderOnce for BarView {
                     },
                 ))
         });
-        let shown_closed_count = lane.len();
-        let closed_lane = (!lane.is_empty()).then(|| {
-            div()
-                .flex()
-                .items_center()
-                .flex_none()
-                .children(lane.into_iter().map(|(id, title, width)| {
-                    let host = Arc::clone(&ctx.host);
-                    let window_id = ctx.window.clone();
-                    let tip = format!("Reopen {title}");
-                    div().mr(px(fit::CLOSED_GAP)).child(chip(
-                        ctx.host.as_ref(),
-                        gpui::ElementId::Name(format!("bookmarks-bar-closed:{id}").into()),
-                        None,
-                        Some("folder"),
-                        Some(title.into()),
-                        Some(width),
-                        ink,
-                        false,
-                        false,
-                        &p,
-                        Some(tip.into()),
-                        true,
-                        move |_, _, _| {
-                            host.dispatch(Action::RestoreClosed {
-                                id: id.clone(),
-                                window: Some(window_id.clone()),
-                            });
-                        },
-                    ))
-                }))
-        });
-        let closed_overflow_button = closed_overflow.then(|| {
-            let opener = ctx.clone();
-            div()
-                .relative()
-                .child(measure(&ctx.ui, "closed-groups-overflow".into()))
-                .child(chip(
-                    ctx.host.as_ref(),
-                    "bookmarks-bar-closed-groups-overflow",
-                    None,
-                    Some("chevron.right.2"),
-                    None,
-                    Some(fit::OVERFLOW_WIDTH),
-                    ink,
-                    false,
-                    false,
-                    &p,
-                    Some("More closed groups".into()),
-                    false,
-                    move |_, _, cx| {
-                        let Some(anchor) = opener.ui.read(cx).rect("closed-groups-overflow") else {
-                            return;
-                        };
-                        opener.ui.update(cx, |ui, cx| {
-                            ui.closed_groups_overflow = Some(anchor);
-                            cx.notify();
-                        });
-                    },
-                ))
-        });
-        let closed_groups_popup = self.closed_groups_overflow.map(|anchor| {
-            let hidden = self.closed.iter().skip(shown_closed_count);
-            let items: Vec<_> = hidden
-                .map(|(id, title)| NativeMenuItem::new(id.as_str(), title.clone(), "folder"))
-                .collect();
-            let chooser = ctx.clone();
-            let closer = ctx.clone();
-            crate::bookmarks_bar::popup::render(
-                "closed-groups-overflow-menu",
-                &items,
-                gpui::point(px(anchor.x), px(anchor.y + anchor.h)),
-                ctx.glass,
-                &p,
-                false,
-                false,
-                Rc::new(move |choice, _, cx| {
-                    chooser.host.dispatch(Action::RestoreClosed {
-                        id: EntryId::new(choice),
-                        window: Some(chooser.window.clone()),
-                    });
-                    chooser.ui.update(cx, |ui, cx| {
-                        ui.closed_groups_overflow = None;
-                        cx.notify();
-                    });
-                }),
-                Rc::new(move |cx| {
-                    closer.ui.update(cx, |ui, cx| {
-                        ui.closed_groups_overflow = None;
-                        cx.notify();
-                    });
-                }),
-                Rc::new(|_| {}),
-            )
-        });
+        let [closed_lane, closed_overflow_button, closed_groups_popup] =
+            self.render_closed_groups(lane, closed_overflow);
         let other = has_other.then(|| {
             let opener = ctx.clone();
             let root = other_root.clone();
