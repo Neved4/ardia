@@ -2551,6 +2551,9 @@ impl BrowserWindowView {
             return;
         }
         self.ui.compact_address = None;
+        self.panel.input.update(cx, |input, cx| {
+            input.set_report_mouse_down(false, cx);
+        });
         cx.notify();
     }
 
