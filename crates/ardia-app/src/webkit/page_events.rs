@@ -12,11 +12,6 @@ use serde_json::Value;
 use super::{certs, downloads, page};
 use crate::coordinator::AppCoordinator;
 
-fn securities() -> &'static Mutex<HashMap<TabId, Value>> {
-    static MAP: OnceLock<Mutex<HashMap<TabId, Value>>> = OnceLock::new();
-    MAP.get_or_init(|| Mutex::new(HashMap::new()))
-}
-
 pub fn security_state(level: SecurityLevel) -> SecurityState {
     match level {
         SecurityLevel::Secure => SecurityState::Secure,
