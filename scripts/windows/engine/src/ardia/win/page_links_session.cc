@@ -196,7 +196,8 @@ bool PageLinks::Attach() {
 }
 
 void PageLinks::AttachFrame(content::RenderFrameHost* frame) {
-  if (!frame || !frame->IsActive() || GetWebContents().IsBeingDestroyed()) {
+  if (!host_ || !frame || !frame->IsActive() ||
+      GetWebContents().IsBeingDestroyed()) {
     return;
   }
   scoped_refptr<content::DevToolsAgentHost> host =
