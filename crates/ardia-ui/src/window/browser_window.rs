@@ -2340,6 +2340,12 @@ impl BrowserWindowView {
             }
             _ => String::new(),
         });
+        if new_tab {
+            self.ui.compact_address = None;
+            self.panel.input.update(cx, |input, cx| {
+                input.set_report_mouse_down(false, cx);
+            });
+        }
         let compact_row = (!new_tab && !active.as_ref().is_some_and(|tab| tab.live.peek))
             .then(|| crate::omnibox::hero::compact_row_tab(&self.state, self.window_id.as_str()))
             .flatten();
