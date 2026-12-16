@@ -169,6 +169,9 @@ pub enum Action {
     ClearRecentlyClosed {
         window: Option<WindowId>,
     },
+    MergeAllWindows {
+        window: WindowId,
+    },
     MoveTab {
         tab: TabId,
         window: WindowId,
