@@ -1226,7 +1226,7 @@ impl RenderOnce for BarView {
                 ))
         });
         let [closed_lane, closed_overflow_button, closed_groups_popup] =
-            self.render_closed_groups(lane, closed_overflow);
+            self.render_closed_groups(lane, closed_overflow, window);
         let other = has_other.then(|| {
             let opener = ctx.clone();
             let root = other_root.clone();

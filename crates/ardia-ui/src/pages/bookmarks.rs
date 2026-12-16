@@ -1577,6 +1577,7 @@ fn menu_view(
         &ctx.p,
         alternate,
         menu.open_in,
+        None,
         Rc::new(move |choice: String, window: &mut Window, cx: &mut App| {
             chooser.run_choice(&choice, &node, &ids, window, cx)
         }),

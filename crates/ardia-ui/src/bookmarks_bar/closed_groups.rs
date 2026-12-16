@@ -62,6 +62,7 @@ impl BarView {
         &self,
         lane: Vec<ChipSpec>,
         closed_overflow: bool,
+        window: &Window,
     ) -> [Option<AnyElement>; 3] {
         let ctx = &self.ctx;
         let ink = self.ink;
@@ -142,6 +143,7 @@ impl BarView {
                 &p,
                 false,
                 false,
+                Some((window.viewport_size().height - px(32.)).max(px(0.))),
                 Rc::new(move |choice, _, cx| {
                     chooser.host.dispatch(Action::RestoreClosed {
                         id: EntryId::new(choice),
