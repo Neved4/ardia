@@ -57,24 +57,11 @@ impl AppCoordinator {
 
     pub fn dispatch_action(&self, action: Action) -> Result<Outcome, ActionError> {
         if let Action::MergeAllWindows { window } = &action
-            && self.is_started()
-            && self.engine_window(window).is_none()
+            && !self.can_receive_merged_tabs(window)
         {
-            let state = self.store.snapshot();
-            let bridge = self.bridge.lock();
-            if state.windows.values().any(|source| {
-                source.id != *window
-                    && source.kind == WindowKind::Main
-                    && !source.profile_id.is_incognito()
-                    && source
-                        .tab_ids
-                        .iter()
-                        .any(|id| bridge.tabs.by_left(id).is_some())
-            }) {
-                return Err(ActionError::Invalid(
-                    "the destination window isn't ready to receive tabs",
-                ));
-            }
+            return Err(ActionError::Invalid(
+                "the destination window isn't ready to receive tabs",
+            ));
         }
         self.note_close_request(&action);
         if let Action::ActivateTab { tab } = &action
