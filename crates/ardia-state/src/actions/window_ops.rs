@@ -528,19 +528,14 @@ impl Tx<'_> {
     }
 
     pub(super) fn park_pins(&mut self, w: &BrowserWindow) {
-        self.park_window_pins(w, true, false);
+        self.park_window_pins(w, true);
     }
 
     pub(crate) fn park_pins_for_launch(&mut self, w: &BrowserWindow) {
-        self.park_window_pins(w, false, true);
+        self.park_window_pins(w, false);
     }
 
-    fn park_window_pins(
-        &mut self,
-        w: &BrowserWindow,
-        skip_if_others_hold: bool,
-        collapse_groups: bool,
-    ) {
+    fn park_window_pins(&mut self, w: &BrowserWindow, skip_if_others_hold: bool) {
         let others_hold: HashSet<ProfileId> = if skip_if_others_hold {
             self.s
                 .windows
@@ -637,7 +632,7 @@ impl Tx<'_> {
                     name: g.name.clone(),
                     icon: g.icon.clone(),
                     color: g.color,
-                    collapsed: collapse_groups || g.collapsed,
+                    collapsed: g.collapsed,
                     parent_id: g
                         .parent_id
                         .as_ref()
