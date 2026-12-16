@@ -1559,7 +1559,9 @@ fn folding_the_parent_carries_over_rows_kept_in_a_folded_descendant() {
     e.collapse(&outer);
     assert_eq!(e.select(e.index_of(&a) + 2), b);
     e.check();
+}
 
+#[test]
 fn tidy_tabs_is_refused_while_its_setting_is_off() {
     let mut e = Env::new();
     for i in 0..30 {
