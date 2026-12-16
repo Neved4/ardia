@@ -779,6 +779,7 @@ pub fn dia_menu_bar(context: &MenuContext) -> MenuBar {
         command("New Group with Tab", "newGroupWithTabs")
             .key("n", CTRL | CMD)
             .item(),
+        command("Sleep Other Tabs", "sleepOtherTabs").item(),
         command("Close Group", "closeTabGroup")
             .key("w", CTRL | CMD)
             .hidden()

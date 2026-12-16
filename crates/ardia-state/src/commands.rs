@@ -68,6 +68,7 @@ string_enum!(Command {
     TogglePin = "togglePin",
     TogglePinnedRow = "togglePinnedRow",
     DuplicateTab = "duplicateTab",
+    SleepOtherTabs = "sleepOtherTabs",
     MoveTabToProfile = "moveTabToProfile",
     MoveTabToWindow = "moveTabToWindow",
     BookmarkPage = "bookmarkPage",
@@ -616,6 +617,9 @@ pub const COMMANDS: &[CommandSpec] = &[
     spec(Command::DuplicateTab, "Duplicate")
         .bar("Duplicate Tab")
         .symbol("plus.square.on.square")
+        .window_off(),
+    spec(Command::SleepOtherTabs, "Sleep Other Tabs")
+        .symbol("moon.zzz")
         .window_off(),
     spec(Command::MoveTabToProfile, "Move Tab to Profile").window_off(),
     spec(Command::MoveTabToWindow, "Move Tab to Window").window_off(),
