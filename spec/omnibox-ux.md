@@ -88,7 +88,7 @@ field, and the active tab row (or the top strip's chip) shows the page's host. E
 - Cmd+L on a page other than New Tab enters the same edit state on the active row.
 - Esc, a tab switch, closing the panel, or the window losing key status returns the row to the host.
 - The site controls that sat in the address field (lock, zoom, reader, translate) are not shown in Compact.
-- A click on the web page returns a Full row to the host. An Edit row stays in edit mode after a page click. Esc, a tab switch, or closing the panel returns it to the host.
+- Clicking the web page dismisses the compact address editor and returns the row to its host. Escape, a tab switch, or closing the panel also restores the host.
 
 ## Prioritized gaps
 
