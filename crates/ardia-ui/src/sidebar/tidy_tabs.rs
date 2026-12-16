@@ -46,6 +46,9 @@ fn recalled(id: u64) -> Option<Tidied> {
 }
 
 pub fn tidy_messages(state: &BrowserState, window: &WindowId, profile: &ProfileId) -> Vec<Msg> {
+    if !state.settings.tidy_tabs {
+        return Vec::new();
+    }
     scoped_messages(state, window, Some(profile), TidyScope::Tabs)
 }
 
@@ -263,6 +266,12 @@ mod tests {
     #[test]
     fn the_undo_toast_leaves_once_undo_is_no_longer_possible() {
         let store = BrowserStore::in_memory(BrowserState::default(), IdGen::with_launch("w"));
+        store
+            .dispatch(Action::UpdateSettings {
+                patch: SettingsPatch::new().set("tidyTabs", true),
+                from_sync: false,
+            })
+            .expect("enabled tidy tabs");
         let (window, ids) = window_with(
             &store,
             &[
