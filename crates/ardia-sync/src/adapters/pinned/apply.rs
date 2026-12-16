@@ -429,8 +429,19 @@ pub fn pinned_state(
         if let Some(key) = k.strip_prefix(PIN_TAB) {
             let value = pin_value(v);
             let id = tid(&mut ids, &s, profile, key);
-            if super::refused_address(&value.u) {
-                if pinned_member.contains(id.as_str()) {
+            let grouped = pinned_member.contains(id.as_str());
+            let refused_local = s.tabs.get(id.as_str()).is_some_and(|tab| {
+                let address = if grouped {
+                    Some(tab.url.as_str())
+                } else if tab.pin.is_some() {
+                    tab.pinned_url.as_deref().filter(|url| !url.is_empty()).or(Some(&tab.url))
+                } else {
+                    None
+                };
+                address.is_some_and(super::refused_address)
+            });
+            if refused_local || super::refused_address(&value.u) {
+                if grouped {
                     refused_members.insert(id);
                 }
                 continue;
