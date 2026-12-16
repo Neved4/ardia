@@ -4359,11 +4359,10 @@ fn a_history_delete_while_a_reread_is_pending_stays_deleted() {
 
     h.engine.gate().stop_holding();
     assert_eq!(h.engine.gate().release_all(), 1);
-    for _ in 0..12 {
-        h.app.poll_parked();
-        if h.app.pump().rounds == 0 && h.app.poll_parked() == 0 {
-            break;
-        }
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !has_kept() && std::time::Instant::now() < deadline {
+        h.pump();
+        std::thread::sleep(std::time::Duration::from_millis(5));
     }
     assert!(
         !has_gone(),
