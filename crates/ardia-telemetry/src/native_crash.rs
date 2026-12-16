@@ -982,7 +982,7 @@ pub fn advance(cursor: &Cursor, reports: &[Report]) -> Option<Cursor> {
         .iter()
         .map(|r| r.file_time)
         .fold(f64::NEG_INFINITY, f64::max);
-    if newest < cursor.time {
+    if newest < cursor.time || (newest == cursor.time && cursor.names.is_empty()) {
         return None;
     }
     let mut names: Vec<String> = reports
@@ -1010,11 +1010,11 @@ fn cursor_names_field(names: &[String]) -> Value {
     json!(json!(names).to_string())
 }
 
-fn saved_cursor(client: &Client) -> Cursor {
+fn saved_cursor(saved: &crate::choice::Saved) -> Cursor {
     Cursor {
-        time: client.saved_number("crashCursor").unwrap_or(0) as f64,
-        names: client
-            .saved_text("crashCursorNames")
+        time: saved.number("crashCursor").unwrap_or(0) as f64,
+        names: saved
+            .text("crashCursorNames")
             .and_then(|text| decode_cursor_names(&text))
             .unwrap_or_default(),
     }
@@ -1124,7 +1124,7 @@ pub fn report_new(
     consent: Option<&Consent>,
     context: &dyn Fn(&Report) -> Map<String, Value>,
 ) -> usize {
-    let cursor = saved_cursor(client);
+    let (cursor, epoch) = client.with_saved(|saved| (saved_cursor(saved), saved.epoch()));
     let mut reports = read_since(dir, &cursor, owner);
     layout::restore(client, &mut reports, consent);
     let now = now_ms();
@@ -1146,12 +1146,16 @@ pub fn report_new(
             sent += 1;
         }
     }
-    if let Some(next) = advance(&cursor, &reports) {
-        client.save_fields(Map::from_iter([
+    client.update_saved(|saved| {
+        if saved.epoch() != epoch {
+            return None;
+        }
+        let next = advance(&saved_cursor(saved), &reports)?;
+        Some(Map::from_iter([
             ("crashCursor".to_owned(), json!(next.time as i64)),
             ("crashCursorNames".to_owned(), cursor_names_field(&next.names)),
-        ]));
-    }
+        ]))
+    });
     sent
 }
 
@@ -1164,6 +1168,20 @@ mod tests {
         let names = vec!["Ardia-a\nb.ips".into()];
         let field = cursor_names_field(&names);
         assert_eq!(decode_cursor_names(field.as_str().unwrap()), Some(names));
+    }
+
+    #[test]
+    fn a_late_scan_cannot_move_a_newer_cursor_back() {
+        let cursor = Cursor {
+            time: 23.0,
+            names: vec![],
+        };
+        let report = Report {
+            file_time: 22.0,
+            file_name: "Ardia-before-sharing.ips".into(),
+            ..Report::default()
+        };
+        assert!(advance(&cursor, &[report]).is_none());
     }
 
     fn owner() -> Owner {
