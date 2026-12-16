@@ -1002,12 +1002,20 @@ pub fn advance(cursor: &Cursor, reports: &[Report]) -> Option<Cursor> {
     (next != *cursor).then_some(next)
 }
 
+fn decode_cursor_names(text: &str) -> Option<Vec<String>> {
+    serde_json::from_str(text).ok()
+}
+
+fn cursor_names_field(names: &[String]) -> Value {
+    json!(json!(names).to_string())
+}
+
 fn saved_cursor(client: &Client) -> Cursor {
     Cursor {
         time: client.saved_number("crashCursor").unwrap_or(0) as f64,
         names: client
             .saved_text("crashCursorNames")
-            .map(|text| text.lines().map(str::to_owned).collect())
+            .and_then(|text| decode_cursor_names(&text))
             .unwrap_or_default(),
     }
 }
@@ -1141,7 +1149,7 @@ pub fn report_new(
     if let Some(next) = advance(&cursor, &reports) {
         client.save_fields(Map::from_iter([
             ("crashCursor".to_owned(), json!(next.time as i64)),
-            ("crashCursorNames".to_owned(), json!(next.names.join("\n"))),
+            ("crashCursorNames".to_owned(), cursor_names_field(&next.names)),
         ]));
     }
     sent
@@ -1150,6 +1158,13 @@ pub fn report_new(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn crash_cursor_names_round_trip_without_splitting_newlines() {
+        let names = vec!["Ardia-a\nb.ips".into()];
+        let field = cursor_names_field(&names);
+        assert_eq!(decode_cursor_names(field.as_str().unwrap()), Some(names));
+    }
 
     fn owner() -> Owner {
         Owner {
