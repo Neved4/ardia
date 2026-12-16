@@ -900,11 +900,6 @@ mod tests {
         let loaded = Settings::from_value(Some(&json!({ "keepTopAppsRunning": true })));
         assert_eq!(loaded.get("keepTopAppsRunning"), None);
         assert_eq!(loaded, Settings::default());
-=======
-        assert_eq!(SETTINGS.len(), 144);
-        assert_eq!(SETTINGS.len(), 145);
-        assert_eq!(SETTINGS.iter().filter(|s| !s.config_file).count(), 18);
->>>>>>> b567030f3 (fix(tabs): resolve post-rebase CI failures)
     }
 
     #[test]

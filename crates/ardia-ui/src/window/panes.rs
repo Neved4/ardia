@@ -166,7 +166,7 @@ impl ChromeProps {
             ui: &source.ui,
             active: self.active.as_ref(),
             rename_input: &source.rename_input,
-            panel_input: &self.panel_input,
+            panel_input: &source.panel_input,
             sections: &self.sections,
             toast_focus: source.toast_focus.as_ref(),
         }
