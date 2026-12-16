@@ -12,6 +12,13 @@ fn priority(tab: &Tab) -> (bool, bool, bool) {
     )
 }
 
+fn independent_page(tab: &Tab, owner: &Tab) -> bool {
+    tab.container_id != owner.container_id
+        || tab.page.has_page()
+        || (tab.page.wake.is_some() && (tab.url != owner.url || tab.page.wake != owner.page.wake))
+        || (tab.live.discarded && !owner.live.discarded)
+}
+
 impl Tx<'_> {
     pub(super) fn merge_windows(&mut self, window: &WindowId) -> Result<(), ActionError> {
         let target = self.require_window(window)?;
@@ -32,34 +39,42 @@ impl Tx<'_> {
         }
         let moving: HashSet<_> = sources.iter().map(|w| w.id.clone()).collect();
         let mut slots = Vec::new();
-        let mut owners: HashMap<String, TabId> = HashMap::new();
-        let mut shared = Vec::new();
-        let mut extra = HashSet::new();
+        let mut families: IndexMap<String, Vec<Arc<Tab>>> = IndexMap::new();
         for w in std::iter::once(&target).chain(&sources) {
             for id in &w.tab_ids {
                 let t = self.require_listed_tab(id)?;
                 if crate::pin_share::shares(self.s, Some(&t)) {
-                    let key = crate::tab_share::family_key(&t);
-                    shared.push((id.clone(), key.clone()));
-                    if let Some(owner) = owners.get_mut(&key) {
-                        if priority(&t) > priority(&self.s.tabs[&*owner]) {
-                            *owner = id.clone();
-                        }
-                        extra.insert(id.clone());
-                        continue;
-                    }
-                    owners.insert(key, id.clone());
+                    families
+                        .entry(crate::tab_share::family_key(&t))
+                        .or_default()
+                        .push(t);
                 }
                 slots.push(id.clone());
             }
         }
         let mut replace = HashMap::new();
-        for (id, key) in &shared {
-            let owner = &owners[key];
-            if owner != id {
-                replace.insert(id.clone(), owner.clone());
+        let mut extra = HashSet::new();
+        for family in families.values().filter(|family| family.len() > 1) {
+            let Some(owner) = family.iter().rev().max_by_key(|t| priority(t)) else {
+                continue;
+            };
+            let mut placed = false;
+            for t in family {
+                if t.id != owner.id && independent_page(t, owner) {
+                    let key = self.ids.tab().to_string();
+                    self.edit_tab(&t.id, Topics::TABS, false, |t| t.pin_key = Some(key))?;
+                    continue;
+                }
+                if placed {
+                    extra.insert(t.id.clone());
+                }
+                placed = true;
+                if t.id != owner.id {
+                    replace.insert(t.id.clone(), owner.id.clone());
+                }
             }
         }
+        slots.retain(|id| !extra.contains(id));
         let remap = |id: &mut TabId| {
             if let Some(owner) = replace.get(id) {
                 *id = owner.clone();
@@ -133,5 +148,38 @@ impl Tx<'_> {
         }
         self.reorder_window(window);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn matching_pin_keys_do_not_discard_independent_pages() {
+        for page in [
+            TabPage::LOADED,
+            TabPage {
+                wake: Some("restore".into()),
+                ..TabPage::ASLEEP
+            },
+        ] {
+            let mut s = crate::pin_share::tests::two_windows();
+            let copy = TabId::new("b");
+            Arc::make_mut(Arc::make_mut(&mut s.tabs).get_mut(&copy).unwrap()).page = page.clone();
+            let (next, _) = s
+                .reduce(
+                    Action::MergeAllWindows {
+                        window: WindowId::new("w1"),
+                    },
+                    100,
+                    &IdGen::new(0),
+                )
+                .unwrap();
+            let original = &next.tabs[&TabId::new("a")];
+            assert!(original.page.has_page());
+            assert_eq!(next.tabs[&copy].page, page);
+            assert_ne!(original.pin_key(), next.tabs[&copy].pin_key());
+        }
     }
 }
