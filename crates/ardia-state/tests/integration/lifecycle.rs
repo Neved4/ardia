@@ -1564,11 +1564,10 @@ fn folding_the_parent_carries_over_rows_kept_in_a_folded_descendant() {
 #[test]
 fn tidy_tabs_is_refused_while_its_setting_is_off() {
     let mut e = Env::new();
-    for i in 0..30 {
-        e.tab(&format!("site{i}.com"));
-    }
-    let before = e.s().session_json();
+    e.tabs(["https://github.com/a", "https://github.com/b"]);
     let win = e.win.clone();
+    assert!(ardia_state::tidy::tidy_plan(&e.s(), win.as_str(), None).is_some());
+    let before = e.s().session_json();
     assert!(
         e.w.try_act(Action::TidyTabs {
             window: win,
@@ -1577,5 +1576,4 @@ fn tidy_tabs_is_refused_while_its_setting_is_off() {
         .is_err()
     );
     assert_eq!(e.s().session_json(), before);
-
 }
