@@ -3032,7 +3032,8 @@
   };
   const noteInput = () => {
     inputAt = performance.now();
-    if (!scroller && document.scrollingElement) direction.rebase((scroller = document.scrollingElement).scrollTop);
+    const initialScroller = document.scrollingElement;
+    if (!scroller && initialScroller) direction.rebase(scrollTopOf(scroller = initialScroller));
   };
   const noteUndirectedInput = () => {
     smallScrollers = new WeakMap();
