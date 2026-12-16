@@ -12,18 +12,6 @@ use serde_json::Value;
 use super::{certs, downloads, page};
 use crate::coordinator::AppCoordinator;
 
-#[derive(Clone, Debug, PartialEq)]
-pub enum PageEvent {
-    ExternalApp(Value),
-    ExternalAskDropped(String),
-    PopupBlocked {
-        id: String,
-        url: String,
-        origin: String,
-    },
-    Security(Value),
-}
-
 fn securities() -> &'static Mutex<HashMap<TabId, Value>> {
     static MAP: OnceLock<Mutex<HashMap<TabId, Value>>> = OnceLock::new();
     MAP.get_or_init(|| Mutex::new(HashMap::new()))
