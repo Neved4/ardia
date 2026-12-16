@@ -1188,6 +1188,7 @@ impl AppCoordinator {
                 .collect()
         };
         for (window, engine_window) in gone {
+            self.rehome_waiting_links(&window, state, engine);
             let homed = self.bridge.lock().tabs_in_window(&window);
             if homed.iter().any(|tab| state.tabs.contains_key(tab)) {
                 self.bridge.lock().shown.remove(&window);
@@ -1220,7 +1221,6 @@ impl AppCoordinator {
                 bridge.app_windows.remove(&window);
             }
             self.forget_closed_window(&window);
-            self.rehome_waiting_links(&window, state, engine);
             if let Err(problem) = engine.close_window(engine_window)
                 && !problem.is_gone()
             {
