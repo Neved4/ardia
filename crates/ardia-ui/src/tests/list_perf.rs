@@ -417,6 +417,7 @@ fn omnibox_browser(cx: &mut TestAppContext, n: usize, bookmarks: usize) -> Brows
             favicon: None,
             visits: (i % 37 + 1) as u32,
             last_visit: 1_800_000_000_000 - i as i64 * 60_000,
+            title_at: 0,
             visit_times: Vec::new(),
         })
         .collect();
@@ -525,6 +526,7 @@ fn cold_omnibox(cx: &mut TestAppContext) -> Browser {
             favicon: None,
             visits: if i == 4095 { 50 } else { 1 },
             last_visit: 1_800_000_000_000,
+            title_at: 0,
             visit_times: Vec::new(),
         })
         .collect();

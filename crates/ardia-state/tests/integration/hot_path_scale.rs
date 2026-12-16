@@ -409,7 +409,7 @@ fn history_transitions_match_ordered_map_and_preserve_prior_snapshots() {
                             e.title = "edited".into();
                             changed
                         });
-                    assert_eq!(next.set_title(PAGES[1], "edited"), changed);
+                    assert_eq!(next.set_title(PAGES[1], "edited", 0), changed);
                 }
                 _ => {
                     let before = expected.entries.len();
@@ -436,7 +436,7 @@ fn history_compaction_keeps_order_lookups_and_untouched_blocks() {
     let before = History::from_entries(rows.clone());
     let mut after = before.clone();
     let last = &rows[383];
-    assert!(!after.set_title(&last.url, &last.title));
+    assert!(!after.set_title(&last.url, &last.title, 0));
     assert_eq!(after.remove_between(0, 192), 192);
     assert!(std::ptr::eq(
         before.get(&last.url).unwrap(),

@@ -1,10 +1,10 @@
 use crate::json;
 use crate::model::Millis;
-use crate::omnibox::suggest::PageRow;
+use crate::omnibox::suggest::{PageRow, page_key};
 use rows::Rows;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
-use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::collections::{BinaryHeap, HashMap};
 
 mod rows;
 

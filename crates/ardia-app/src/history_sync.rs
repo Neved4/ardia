@@ -211,7 +211,16 @@ fn merge_delta(
 ) -> Option<Arc<History>> {
     let empty = History::default();
     let delta = current.changed_since(expected.unwrap_or(&empty))?;
-    if !delta.removed.is_empty() || delta.changed.is_empty() {
+    if !delta.removed.is_empty() {
+        return None;
+    }
+    if current.has_pending_titles() {
+        let mut history = current.clone();
+        let entries = merged_history(built.entries().cloned().collect(), current.entries());
+        history.replace_entries(entries);
+        return Some(Arc::new(history));
+    }
+    if delta.changed.is_empty() {
         return None;
     }
     let history = Arc::make_mut(&mut built);
@@ -224,6 +233,7 @@ fn merge_delta(
             {
                 if entry.title != base.title {
                     merged.title.clone_from(&entry.title);
+                    merged.title_at = entry.title_at;
                 }
                 if entry.favicon != base.favicon {
                     merged.favicon.clone_from(&entry.favicon);
@@ -314,10 +324,17 @@ impl HistoryLoad {
                     .history_loaded
                     .insert(self.profile.clone(), HistoryLoadState::Ready);
                 let state = app.store.snapshot();
-                let active = history_load_active(&state, &state.profile_order, &bridge.history_loaded, &self.engine);
+                let active = history_load_active(
+                    &state,
+                    &state.profile_order,
+                    &bridge.history_loaded,
+                    &self.engine,
+                );
                 drop(bridge);
                 if !active {
-                    app.dispatch_quietly(Action::CommitHistoryTitles { profile: self.profile.clone() });
+                    app.dispatch_quietly(Action::CommitHistoryTitles {
+                        profile: self.profile.clone(),
+                    });
                 }
             }
             Err(problem) => {
@@ -455,7 +472,12 @@ impl AppCoordinator {
             for profile in &distinct_owners {
                 let engine_profile = state.engine_profile(profile);
                 let preserve_on_replace =
-                    history_load_active(&state, &owners, &self.bridge.lock().history_loaded, &engine_profile);
+                    history_load_active(
+                        &state,
+                        &owners,
+                        &self.bridge.lock().history_loaded,
+                        &engine_profile,
+                    );
                 self.dispatch_quietly(Action::SetHistoryTitles {
                     profile: profile.clone(),
                     titles: titles.clone(),
