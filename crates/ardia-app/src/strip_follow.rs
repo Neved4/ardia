@@ -112,6 +112,7 @@ impl StripFollow {
     }
 
     pub fn sent(&mut self, window: &WindowId, tab: EngineTabId, now: Instant) {
+        self.adopted.remove(&tab);
         let queue = self.echoes.entry(window.clone()).or_default();
         queue.retain(|(_, at)| now.saturating_duration_since(*at) <= ECHO_WINDOW);
         if queue.len() >= MAX_ECHOES {
@@ -261,6 +262,18 @@ mod tests {
 
     fn tab(n: u64) -> EngineTabId {
         EngineTabId::from_raw(n).expect("a nonzero id")
+    }
+
+    #[test]
+    fn selecting_an_adopted_tab_consumes_the_requested_activation() {
+        let w = WindowId::new("w");
+        let now = Instant::now();
+        let mut f = StripFollow::default();
+        f.adopted(w.clone(), tab(1), now);
+        f.sent(&w, tab(1), now);
+        assert!(!f.take_adoption(&w, tab(1), now));
+        assert!(f.is_echo(&w, tab(1), now));
+        assert!(!f.awaiting_echo(&w, now));
     }
 
     #[test]
