@@ -424,13 +424,17 @@ pub fn pinned_state(
                     && x.tab_ids.iter().any(|t| t == id)
             })
     };
+    let mut refused_members = HashSet::new();
     for (k, v) in visible {
         if let Some(key) = k.strip_prefix(PIN_TAB) {
             let value = pin_value(v);
+            let id = tid(&mut ids, &s, profile, key);
             if super::refused_address(&value.u) {
+                if pinned_member.contains(id.as_str()) {
+                    refused_members.insert(id);
+                }
                 continue;
             }
-            let id = tid(&mut ids, &s, profile, key);
             if let Some(g) = &value.g {
                 if !listed(g) && retained_in(&s, &id, g) {
                     continue;
@@ -905,6 +909,12 @@ pub fn pinned_state(
                 .iter()
                 .filter(|id| s.tabs.contains_key(id.as_str()))
                 .map(|id| TabId::new(id.as_str()))
+                .chain(
+                    g.tab_ids
+                        .iter()
+                        .filter(|id| refused_members.contains(id.as_str()))
+                        .cloned(),
+                )
                 .collect(),
             None => g
                 .tab_ids
