@@ -56,13 +56,7 @@ impl AppCoordinator {
     }
 
     pub fn dispatch_action(&self, action: Action) -> Result<Outcome, ActionError> {
-        if let Action::MergeAllWindows { window } = &action
-            && !self.can_receive_merged_tabs(window)
-        {
-            return Err(ActionError::Invalid(
-                "the destination window isn't ready to receive tabs",
-            ));
-        }
+        self.validate_merge_destination(&action)?;
         self.note_close_request(&action);
         if let Action::ActivateTab { tab } = &action
             && self.hands_off_pin(tab)

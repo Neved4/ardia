@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use ardia_engine::{BrowserEngine, EngineTabId};
-use ardia_state::actions::Action;
+use ardia_state::actions::{Action, ActionError};
 use ardia_state::windows::WindowKind;
 use ardia_state::{TabId, WindowId};
 
@@ -27,7 +27,18 @@ pub(super) fn same_tabs(left: &[TabId], right: &[TabId]) -> bool {
 }
 
 impl AppCoordinator {
-    pub(super) fn can_receive_merged_tabs(&self, window: &WindowId) -> bool {
+    pub(super) fn validate_merge_destination(&self, action: &Action) -> Result<(), ActionError> {
+        if let Action::MergeAllWindows { window } = action
+            && !self.can_receive_merged_tabs(window)
+        {
+            return Err(ActionError::Invalid(
+                "the destination window isn't ready to receive tabs",
+            ));
+        }
+        Ok(())
+    }
+
+    fn can_receive_merged_tabs(&self, window: &WindowId) -> bool {
         if !self.is_started() || self.engine_window(window).is_some() {
             return true;
         }
