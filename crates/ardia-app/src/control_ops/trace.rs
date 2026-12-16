@@ -347,7 +347,6 @@ fn build_model(raw: &[Value]) -> Model {
     }
     let targets = target_frames_of(&events, &main_frame);
     if let Some(nav) = &navigation {
-        let started = nav.ts;
         let until_index = events
             .iter()
             .enumerate()
@@ -355,7 +354,7 @@ fn build_model(raw: &[Value]) -> Model {
             .find(|(_, ev)| ev.name == "navigationStart" && in_main_frame(ev, &main_frame))
             .map_or(events.len(), |(index, _)| index);
         let until = events.get(until_index).map_or(f64::INFINITY, |ev| ev.ts);
-        let from = started - NAVIGATION_SLACK_US;
+        let from = nav.ts - NAVIGATION_SLACK_US;
         events = events
             .into_iter()
             .enumerate()
