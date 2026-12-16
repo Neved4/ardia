@@ -1024,7 +1024,6 @@ impl TextInput {
         self.report_mouse_down = report;
         cx.notify();
     }
-    }
 
     pub fn substitutions(&self) -> Substitutions {
         self.options.substitutions
