@@ -274,9 +274,15 @@ def cmd_apply(args):
             for path, is_dir in touched(steps):
                 if not is_dir and os.path.isfile(os.path.join(scratch, path)):
                     states.setdefault(path, []).append((len(steps), pathlib.Path(scratch, path).read_bytes()))
+    previously_applied = {
+        index
+        for index, step in enumerate(steps)
+        if matches_later_state(states, index, step)
+    }
     for index, step in enumerate(steps):
         if step.kind != "layer" and (
-            is_applied(step, SRC) or matches_later_state(states, index, step)
+            is_applied(step, SRC)
+            or (index in previously_applied and matches_later_state(states, index, step))
         ):
             print(f"already applied {step.name}")
             continue
