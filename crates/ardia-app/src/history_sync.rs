@@ -95,17 +95,15 @@ fn decode_history_snapshot(raw: &str) -> EngineResult<(Vec<HistoryEntry>, bool)>
                 .collect();
             Ok((entries, complete))
         }
-        Err(_) => {
-            ardia_engine::services::parse_service_reply("ac_history_query", Some(raw)).map(
-                |answer| {
-                    let complete = answer
-                        .get("entries")
-                        .and_then(Value::as_array)
-                        .is_some_and(|rows| rows.len() < MAX_ENTRIES);
-                    (engine_entries(&answer), complete)
-                },
-            )
-        }
+        Err(_) => ardia_engine::services::parse_service_reply("ac_history_query", Some(raw)).map(
+            |answer| {
+                let complete = answer
+                    .get("entries")
+                    .and_then(Value::as_array)
+                    .is_some_and(|rows| rows.len() < MAX_ENTRIES);
+                (engine_entries(&answer), complete)
+            },
+        ),
     }
 }
 
@@ -235,7 +233,6 @@ fn merge_delta(
             }
             merged
         } else if let Some(base) = expected.and_then(|history| history.get(&entry.url)) {
-            // The refresh removed this engine row. Keep only visits added after it started.
             let mut visit = entry.clone();
             visit
                 .visit_times
@@ -444,7 +441,9 @@ impl AppCoordinator {
                                 let (engine, complete) = decode_history_snapshot(&raw)?;
                                 let mut urls: std::collections::HashSet<_> = engine
                                     .iter()
-                                    .map(|entry| ardia_state::omnibox::suggest::page_key(&entry.url))
+                                    .map(|entry| {
+                                        ardia_state::omnibox::suggest::page_key(&entry.url)
+                                    })
                                     .collect();
                                 let kept =
                                     base.into_iter().flat_map(History::entries).filter(|entry| {

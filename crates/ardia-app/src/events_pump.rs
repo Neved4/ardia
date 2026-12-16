@@ -1598,7 +1598,7 @@ impl AppCoordinator {
                 }
                 ardia_engine::ServiceTopic::HistoryChanged => self.engine_history_changed(&service),
                 ardia_engine::ServiceTopic::BookmarksChanged => {
-                    self.engine_bookmarks_changed(&service)
+                    self.reread_engine_bookmarks(Some(&service))
                 }
                 ardia_engine::ServiceTopic::CliControl => self.control_server_changed(&service),
                 ardia_engine::ServiceTopic::CliDevTools => {
@@ -3477,8 +3477,8 @@ impl AppCoordinator {
 
     pub(crate) fn reread_engine_state(&self) {
         self.reread_engine_history();
-        self.reread_bookmarks_where(|_| true);
-        self.extensions_changed();
+        self.reread_engine_bookmarks(None);
+        self.extensions_changed(None);
     }
 
     pub(crate) fn resync(&self) {
