@@ -1798,10 +1798,7 @@ fn stock_pane_bar(
         upper,
         pane.in_split.then_some(badges),
     );
-    let field_hidden = c.state.compact_address_in(c.window.id.as_str())
-        && pane
-            .tab
-            .is_none_or(|tab| tab.pin.is_none() || ardia_state::pin_share::is_top_app(tab));
+    let field_hidden = c.state.compact_address_in(c.window.id.as_str());
     let incognito_badge = shows_incognito_badge(c, pane.owns_incognito);
     let field_floor = if field_hidden {
         if incognito_badge {
