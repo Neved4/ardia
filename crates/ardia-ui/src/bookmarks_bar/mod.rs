@@ -254,6 +254,7 @@ impl BarUi {
     }
 
     pub fn close_all(&mut self, outside: bool) {
+        self.closed_groups_overflow = None;
         if outside && let Some(root) = self.panels.iter().find(|p| p.level == 0) {
             self.last_closed = Some((root.key.clone(), motion_clock::now()));
         }
@@ -302,7 +303,7 @@ pub fn escape(window: &WindowId, cx: &mut App) -> bool {
         return false;
     };
     ui.update(cx, |ui, cx| {
-        if ui.panels.is_empty() {
+        if ui.panels.is_empty() && ui.closed_groups_overflow.is_none() {
             return false;
         }
         ui.close_all(false);
