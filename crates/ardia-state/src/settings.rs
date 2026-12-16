@@ -905,22 +905,11 @@ mod tests {
     fn unnamed_bookmark_urls_are_off_by_default_and_round_trip() {
         assert!(!Settings::default().show_untitled_bookmark_urls);
         let mut settings = Settings::default();
-        settings.set("showUntitledBookmarkUrls", &json!(true)).expect("set");
-        assert!(settings.show_untitled_bookmark_urls);
-        let loaded = Settings::from_value(Some(&settings.to_value()));
-        assert!(loaded.show_untitled_bookmark_urls);
-        let info = Settings::info("showUntitledBookmarkUrls").expect("info");
-        assert!(info.synced && info.config_file);
-    }
-        let mut settings = Settings::default();
         settings
             .set("showUntitledBookmarkUrls", &json!(false))
             .expect("set");
         assert!(!settings.show_untitled_bookmark_urls);
-        assert_eq!(
-            settings.to_value()["showUntitledBookmarkUrls"],
-            json!(false)
-        );
+        assert_eq!(settings.to_value()["showUntitledBookmarkUrls"], json!(false));
         settings
             .set("showUntitledBookmarkUrls", &json!(true))
             .expect("set");
