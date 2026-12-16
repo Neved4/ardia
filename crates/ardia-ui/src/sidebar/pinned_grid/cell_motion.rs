@@ -1,4 +1,6 @@
-use super::{AnyElement, Chrome, IntoElement, Styled, TabId, TileCell, folder_drop_ring, px, sidebar};
+use super::{
+    AnyElement, Chrome, IntoElement, Styled, TabId, TileCell, folder_drop_ring, px, sidebar,
+};
 use ardia_theme::motion::Spring;
 use gpui::{AnimationExt, ParentElement, SpringAnimation, SpringConfig, div};
 
