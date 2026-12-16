@@ -19,6 +19,15 @@ pub(super) fn titles(c: &Chrome) -> Vec<(EntryId, String)> {
 }
 
 impl BarView {
+    pub(super) fn dismiss_empty_overflow(&self, overflow: bool, cx: &mut App) {
+        if !overflow && self.closed_groups_overflow.is_some() {
+            self.ctx.ui.update(cx, |ui, cx| {
+                ui.closed_groups_overflow = None;
+                cx.notify();
+            });
+        }
+    }
+
     pub(super) fn fit_lanes(
         &self,
         has_other: bool,
@@ -128,7 +137,7 @@ impl BarView {
                     },
                 ))
         });
-        let closed_groups_popup = self.closed_groups_overflow.map(|anchor| {
+        let closed_groups_popup = self.closed_groups_overflow.filter(|_| closed_overflow).map(|anchor| {
             let hidden = self.closed.iter().skip(shown_closed_count);
             let items: Vec<_> = hidden
                 .map(|(id, title)| NativeMenuItem::new(id.as_str(), title.clone(), "folder"))
@@ -141,8 +150,7 @@ impl BarView {
                 gpui::point(px(anchor.x), px(anchor.y + anchor.h)),
                 ctx.glass,
                 &p,
-                false,
-                false,
+                (false, false),
                 Some((window.viewport_size().height - px(32.)).max(px(0.))),
                 Rc::new(move |choice, _, cx| {
                     chooser.host.dispatch(Action::RestoreClosed {

@@ -1012,6 +1012,7 @@ impl RenderOnce for BarView {
         let spot = ui.spot.clone();
         let dragging = ui.dragging.clone();
         let (room, lane, closed_overflow) = self.fit_lanes(has_other, window);
+        self.dismiss_empty_overflow(closed_overflow, cx);
         let children: Vec<BookmarkId> = tree.children(bar_root.as_str()).to_vec();
         let mut items: Vec<Item> = Vec::new();
         let mut used = 0.0;
