@@ -6,7 +6,7 @@ const KEYS = new Set(["date", "headline", "video"]);
 const PLATFORM_LABELS = Object.freeze({ macos: "macOS", linux: "Linux", windows: "Windows" });
 
 function validatePlatformLabels(body, path) {
-  const spans = [...body.matchAll(/<span\b[^>]*platform-label[^>]*>/g)];
+  const spans = [...body.matchAll(/<span\b[^>]*platform-label[^>]*>/gi)];
   const metadata = [...body.matchAll(/<span class="platform-label" data-platforms="([^"]+)">([^<]+)<\/span>/g)];
   if (spans.length !== metadata.length) throw new Error(`${path}: platform labels use <span class="platform-label" data-platforms="macos,linux,windows">…</span>`);
 

@@ -56,4 +56,6 @@ test("platform labels must start a list item and use the exact metadata markup",
   assert.throws(() => releaseNote(path), /start of a release-note item/);
   writeFileSync(path, source(`<span class="platform-label extra" data-platforms="linux">Linux</span> **A fix.**`));
   assert.throws(() => releaseNote(path), /platform labels use/);
+  writeFileSync(path, source('<SPAN class="platform-label" data-platforms="ios">iOS</SPAN> **A fix.**'));
+  assert.throws(() => releaseNote(path), /platform labels use/);
 });
