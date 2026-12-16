@@ -409,11 +409,11 @@ impl IntroWindowView {
             self.begin(self.created + READY_LIMIT);
         }
         let began = self.began.or(match self.exit {
-            Some(Exit::Skipped(at)) => Some(at),
+            Some(Exit::Skipped(at) | Exit::SetupSkipped(at)) => Some(at),
             _ => None,
         })?;
         let elapsed = now.duration_since(began).as_secs_f32();
-        let skipped = matches!(self.exit, Some(Exit::Skipped(_)));
+        let skipped = matches!(self.exit, Some(Exit::Skipped(_) | Exit::SetupSkipped(_)));
         let deadline = now.duration_since(self.created) >= COVER_DEADLINE;
         if !self.handed_over
             && (deadline || skipped || elapsed >= intro::exit_at() - PREPARE_PICKER)
