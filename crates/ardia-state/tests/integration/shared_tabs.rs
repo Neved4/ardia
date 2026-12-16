@@ -384,9 +384,9 @@ fn merge_keeps_live_owners_and_the_destination_selection() {
     let target = w.open();
     let source = w.open();
     w.set_setting("shareTabsAcrossWindows", true);
-    let active = w.open_tab(&target, "here.example");
-    let page = w.open_tab(&source, "there.example");
-    let copy = copy_of(&w, &target, "https://there.example").unwrap();
+    let active = w.open_tab(&target, "https://here.example/");
+    let page = w.open_tab(&source, "https://there.example/");
+    let copy = copy_of(&w, &target, &w.state.tabs[&page].url).expect("shared copy in destination");
     w.act(Action::SelectTabs {
         window: target.clone(),
         tabs: vec![copy.clone(), active.clone()],
@@ -411,10 +411,10 @@ fn merge_keeps_live_owners_and_the_destination_selection() {
 fn merge_preserves_background_tabs_across_profiles_and_leaves_private_windows_alone() {
     let mut w = World::new();
     let target = w.open();
-    let active = w.open_tab(&target, "here.example");
+    let active = w.open_tab(&target, "https://here.example/");
     let a = w.open();
-    let sleeping = w.open_tab(&a, "sleep.example");
-    let other = w.open_tab(&a, "other.example");
+    let sleeping = w.open_tab(&a, "https://sleep.example/");
+    let other = w.open_tab(&a, "https://other.example/");
     let group = w
         .act(Action::CreateGroup {
             tabs: vec![sleeping.clone(), other],
@@ -435,8 +435,8 @@ fn merge_preserves_background_tabs_across_profiles_and_leaves_private_windows_al
         })
         .window
         .unwrap();
-    let left = w.open_tab(&b, "left.example");
-    let right = w.open_tab(&b, "right.example");
+    let left = w.open_tab(&b, "https://left.example/");
+    let right = w.open_tab(&b, "https://right.example/");
     w.act(Action::SplitTabs {
         tabs: vec![left.clone(), right],
         orientation: ardia_state::model::Orientation::Horizontal,
@@ -482,10 +482,10 @@ fn merge_preserves_background_tabs_across_profiles_and_leaves_private_windows_al
 fn merge_keeps_the_live_pin_and_a_single_move_still_activates() {
     let mut w = World::new();
     let source = w.open();
-    let pin = w.open_tab(&source, "mail.example");
+    let pin = w.open_tab(&source, "https://mail.example/");
     w.set_pin(&pin, Some(ardia_state::model::TabPin::Row));
     let target = w.open();
-    let active = w.open_tab(&target, "here.example");
+    let active = w.open_tab(&target, "https://here.example/");
     w.act(Action::MergeAllWindows {
         window: target.clone(),
     });
@@ -499,7 +499,7 @@ fn merge_keeps_the_live_pin_and_a_single_move_still_activates() {
         1
     );
     let next = w.open();
-    let tab = w.open_tab(&next, "moving.example");
+    let tab = w.open_tab(&next, "https://moving.example/");
     w.act(Action::MoveTab {
         tab: tab.clone(),
         window: target.clone(),
