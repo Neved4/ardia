@@ -42,6 +42,9 @@ async function open(t, html) {
   await context.addInitScript(INIT);
   const page = await context.newPage();
   await page.goto(`${base}/`);
+  await page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent("ardia-test-receive", { detail: ["scrollDirection", "true"] }));
+  });
   return { page, sent };
 }
 
