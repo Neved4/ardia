@@ -431,6 +431,15 @@ cp "$here/../external.h" "$src/shared/external.h"
         self.assertEqual((self.tree / 'shared/external.h').read_text(), 'replacement header\n')
         self.run_command('check')
 
+    def test_a_preceding_mac_layer_can_make_a_patch_needed_again(self):
+        (self.here / 'mac.patch').write_text(
+            '--- a/shared/external.h\n+++ b/shared/external.h\n@@ -1 +1 @@\n-replacement header\n+patched header\n')
+        (self.here / 'series').write_text('layer engine/linux mac\nchromium mac.patch mac\nchromium linux.patch linux\n')
+        self.run_command('capture-base', platform='mac')
+        for _ in range(2):
+            self.run_command('apply', platform='mac')
+            self.assertEqual((self.tree / 'shared/external.h').read_text(), 'patched header\n')
+
     def test_mac_delete_only_patch_does_not_skip_on_fuzzy_reverse_match(self):
         original = 'topA\nshared\nremove this\nshared\nbottomA\nmiddle\ntopB\nshared\nshared\nbottomB\n'
         (self.tree / 'value').write_text(original)
