@@ -387,11 +387,19 @@ fn merge_keeps_live_owners_and_the_destination_selection() {
     let active = w.open_tab(&target, "here.example");
     let page = w.open_tab(&source, "there.example");
     let copy = copy_of(&w, &target, "https://there.example").unwrap();
+    w.act(Action::SelectTabs {
+        window: target.clone(),
+        tabs: vec![copy.clone(), active.clone()],
+    });
     let before = w.state.tabs[&page].clone();
     w.act(Action::MergeAllWindows {
         window: target.clone(),
     });
     assert_eq!(w.active(&target), active);
+    assert_eq!(
+        w.state.windows[&target].chrome.selection_anchor.as_ref(),
+        Some(&page)
+    );
     assert!(!w.state.tabs.contains_key(&copy));
     assert_eq!(w.state.tabs[&page].window_id, target);
     assert_eq!(w.state.tabs[&page].page, before.page);

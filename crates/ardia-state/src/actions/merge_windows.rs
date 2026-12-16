@@ -87,6 +87,7 @@ impl Tx<'_> {
                 .active_tab_ids
                 .values_mut()
                 .chain(w.chrome.selection.iter_mut())
+                .chain(w.chrome.selection_anchor.iter_mut())
             {
                 remap(id);
             }
