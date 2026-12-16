@@ -1,10 +1,8 @@
-use gpui::{AnyElement, Context, MouseButton, ParentElement, Styled, Window, div, prelude::*};
+use gpui::{AnyElement, Context, Window};
 
 use super::flow::{Flow, Step};
-use super::parts::{COLUMN_PAD, TITLE_BAR};
 use super::{OnboardingWindowView, parts};
 use crate::host::{OnboardingRecord, OnboardingSystemChoice, UiHost, UtilityWindowKind};
-use crate::scale::px;
 
 fn main_target(
     host: &dyn UiHost,
@@ -27,6 +25,15 @@ fn main_target(
         })
 }
 
+pub(super) fn finish_intro_skip(host: &dyn UiHost) {
+    host.save_onboarding(record(&Flow::new()));
+    if let Some(target) = main_target(host, None) {
+        host.raise_window(target);
+    } else {
+        host.open_home_window(None);
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) enum LeaveReason {
     Finish,
@@ -36,6 +43,7 @@ pub(super) enum LeaveReason {
 
 pub(super) fn record(flow: &Flow) -> OnboardingRecord {
     OnboardingRecord {
+        mode: flow.mode,
         completed: true,
         step: Some(flow.step.key().to_owned()),
         source: flow.source.map(|source| source.key().to_owned()),
@@ -69,10 +77,6 @@ impl OnboardingWindowView {
             self.apply(super::flow::split_layout(effects, false));
         }
         self.apply(super::flow::split_layout(self.flow.draft.clone(), false));
-        if let Some(share) = self.flow.extras.share {
-            self.host
-                .set_sharing(share, ardia_telemetry::SharingSource::Onboarding, None);
-        }
         if let Some(pins) = self.flow.extras.pins.clone() {
             self.pin_sites(&pins);
         }
@@ -88,7 +92,7 @@ impl OnboardingWindowView {
             self.host.apply_onboarding_system(OnboardingSystemChoice {
                 set_default: wants_default,
                 trial: wants_default && !set_default,
-                login: extras.login.unwrap_or(self.system.login_enabled),
+                login: extras.login,
                 dock: extras.dock.unwrap_or(false)
                     && self.system.dock_available
                     && !self.system.in_dock,
@@ -129,34 +133,5 @@ impl OnboardingWindowView {
             _ => {}
         }
         window.remove_window();
-    }
-
-    pub(super) fn header(&self, cx: &mut Context<Self>) -> AnyElement {
-        let ink = self.ink();
-        let cancel = self.listen(cx, |this, window, cx| this.cancel(window, cx));
-        div()
-            .h(px(TITLE_BAR))
-            .flex_none()
-            .px(px(COLUMN_PAD))
-            .flex()
-            .flex_row()
-            .items_center()
-            .justify_end()
-            .on_mouse_down(MouseButton::Left, |_, window, _| {
-                crate::sidebar::header::move_window_natively(window)
-            })
-            .when(self.flow.redo, |this| {
-                this.child(
-                    div()
-                        .id("onboarding-cancel")
-                        .cursor_pointer()
-                        .text_size(px(crate::primitives::tokens::type_size::body()))
-                        .text_color(ink.subtitle)
-                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .on_click(cancel)
-                        .child(crate::i18n::t("Cancel")),
-                )
-            })
-            .into_any_element()
     }
 }

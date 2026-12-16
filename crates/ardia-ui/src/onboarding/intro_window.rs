@@ -13,7 +13,7 @@ use ardia_theme::layout::{CARD_INSET, DEFAULT_WINDOW_CORNER_RADIUS};
 
 use super::intro;
 use super::mock::{STRIP_H, frame_lights};
-use crate::host::{OnboardingRecord, UiHost};
+use crate::host::UiHost;
 use crate::look::system_dark;
 use crate::primitives::a11y::Accessible;
 
@@ -348,23 +348,7 @@ impl IntroWindowView {
             return;
         }
         if matches!(self.exit, Some(Exit::SetupSkipped(_))) {
-            self.host.save_onboarding(OnboardingRecord {
-                completed: true,
-                step: Some("intro".to_owned()),
-                source: None,
-                preset: Some("dia".to_owned()),
-            });
-            let state = self.host.store().snapshot();
-            let target = state
-                .windows
-                .values()
-                .find(|window| window.kind == ardia_state::windows::WindowKind::Main)
-                .map(|window| window.id.clone());
-            if let Some(target) = target {
-                self.host.raise_window(target);
-            } else {
-                self.host.open_home_window(None);
-            }
+            super::skip_setup::finish_intro_skip(&*self.host);
             cx.notify();
             return;
         }
@@ -381,7 +365,6 @@ impl IntroWindowView {
         ardia_telemetry::counts::count("intros_skipped");
         self.host
             .intro_music(crate::host::IntroMusicCommand::Stop { fade: 0.35 });
-        self.start_exit(now);
         cx.notify();
     }
 

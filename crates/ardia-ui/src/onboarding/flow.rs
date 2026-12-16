@@ -801,18 +801,6 @@ impl Flow {
         let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
         (self.revert(&keys), self.color_baseline.take())
     }
-
-    pub fn picked_lines(&self) -> Vec<String> {
-        QUESTION_ORDER
-            .iter()
-            .flat_map(|q| {
-                self.picked
-                    .iter()
-                    .filter(move |(id, _)| id == q)
-                    .flat_map(|(_, lines)| lines.iter().cloned())
-            })
-            .collect()
-    }
 }
 
 pub(crate) fn split_layout(mut patch: Map<String, Value>, from_sync: bool) -> Vec<Effect> {

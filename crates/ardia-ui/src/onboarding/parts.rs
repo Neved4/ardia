@@ -234,7 +234,7 @@ pub fn card_symbol(name: &str, ink: &Ink) -> crate::primitives::icons::IconEleme
     crate::primitives::icons::symbol_icon(name.to_owned(), Icon::Puzzle, 13., ink.title)
 }
 
-const PRESS_SCALE: f32 = 0.98;
+pub const PRESS_SCALE: f32 = 0.98;
 pub const CIRCLE_PRESS_SCALE: f32 = 0.96;
 
 fn button(face: gpui::Div, id: SharedString, title: SharedString) -> gpui::Stateful<gpui::Div> {
