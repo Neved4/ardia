@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { after, before, test } from "node:test";
-import { chromium } from "playwright";
+import { CHROMIUM_MISSING, launchChromium } from "../../../scripts/lib/test-chromium.mjs";
 
 const SCRIPT = readFileSync(new URL("../../../crates/ardia-engine/src/page_script.js", import.meta.url), "utf8");
 const INIT = `(() => {
@@ -23,7 +23,7 @@ before(async () => {
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   base = `http://127.0.0.1:${server.address().port}`;
-  browser = await chromium.launch({ headless: true });
+  if (!CHROMIUM_MISSING) browser = await launchChromium();
 });
 
 after(async () => {
@@ -54,7 +54,7 @@ const waitFor = async (check, ms = 3000) => {
   return check();
 };
 
-test("window.open converts its address once, so the new-tab note names the address that opens", async (t) => {
+test("window.open converts its address once, so the new-tab note names the address that opens", { skip: CHROMIUM_MISSING }, async (t) => {
   const { page, sent } = await open(
     t,
     `<button id="open">Open</button>
@@ -75,7 +75,7 @@ test("window.open converts its address once, so the new-tab note names the addre
   assert.equal(note.url, opened.url(), "the note names a different address from the one that opened");
 });
 
-test("a cancelled click still notes a blank new tab when the page changes the popup's DOM reads", async (t) => {
+test("a cancelled click still notes a blank new tab when the page changes the popup's DOM reads", { skip: CHROMIUM_MISSING }, async (t) => {
   const { page, sent } = await open(
     t,
     `<a id="link" href="/target" target="_blank">Open</a>
@@ -94,7 +94,7 @@ test("a cancelled click still notes a blank new tab when the page changes the po
   assert.equal(note.url, `${base}/target`);
 });
 
-test("verification-code scanning reads the setup link's href from the browser, not a page-replaced getAttribute", async (t) => {
+test("verification-code scanning reads the setup link's href from the browser, not a page-replaced getAttribute", { skip: CHROMIUM_MISSING }, async (t) => {
   const { page, sent } = await open(
     t,
     `<a id="setup" href="otpauth://totp/Real?secret=JBSWY3DPEHPK3PXP">Set up</a>
@@ -110,7 +110,7 @@ test("verification-code scanning reads the setup link's href from the browser, n
   assert.match(code.url, /Real\?/, "the app received the page's replaced link");
 });
 
-test("the selection report takes its text from the browser, not a page-replaced toString", async (t) => {
+test("the selection report takes its text from the browser, not a page-replaced toString", { skip: CHROMIUM_MISSING }, async (t) => {
   const { page, sent } = await open(
     t,
     `<p id="text">Select this sentence please.</p>
@@ -124,7 +124,7 @@ test("the selection report takes its text from the browser, not a page-replaced 
   assert.equal(report.text, "Select this sentence please.");
 });
 
-test("a scroll report reads the real scroll position, and ignores a scrollTop the page forged", async (t) => {
+test("a scroll report reads the real scroll position, and ignores a scrollTop the page forged", { skip: CHROMIUM_MISSING }, async (t) => {
   const { page, sent } = await open(
     t,
     `<div style="height: 5000px">tall</div>`,
@@ -136,7 +136,7 @@ test("a scroll report reads the real scroll position, and ignores a scrollTop th
   assert.ok(await waitFor(() => sent.some(([kind, data]) => kind === "scroll" && data.state === "top")), "a real scroll to the top was not reported");
 });
 
-test("a scroll report does not report the top while the page is scrolled down, when the page forged scrollTop", async (t) => {
+test("a scroll report does not report the top while the page is scrolled down, when the page forged scrollTop", { skip: CHROMIUM_MISSING }, async (t) => {
   const { page, sent } = await open(
     t,
     `<div style="height: 5000px">tall</div>
