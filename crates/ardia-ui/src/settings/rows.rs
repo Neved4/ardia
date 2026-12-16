@@ -397,7 +397,7 @@ impl Row {
             When::ToolbarAddress => top || settings.address_bar == AddressBar::Toolbar,
             When::CentredCommandBar => settings.command_bar_placement != CommandBarPlacement::Field,
             When::Minimalism => settings.minimalism_mode,
-            When::BookmarksShown => settings.show_bookmarks,
+            When::BookmarksShown => settings.bookmarks_bar != ardia_state::settings::BookmarksBar::Never,
             When::Framed => !settings.borderless_mode,
             When::NewTabPage => {
                 settings.new_tab_opens == NewTabOpens::Page && !settings.minimalism_mode
