@@ -167,6 +167,9 @@ const { html, video } = Astro.props;
     --platform-paint: #b7c9d4;
     --platform-tilt: -0.7deg;
   }
+  .notes :global(.platform-label[data-platforms*=","]) {
+    --platform-paint: #d6c5a5;
+  }
   .notes :global(code) {
     font-family: var(--mono);
     font-size: 0.8em;
