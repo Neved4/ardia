@@ -3295,6 +3295,72 @@ mod little_frame_tests {
     }
 
     #[test]
+    fn merge_refuses_a_destination_without_a_native_window() {
+        let _scope = crate::control_scope::ControlScope::isolated();
+        let (app, _) = coordinator_with_mock();
+        let source = app.store().snapshot().window_order[0].clone();
+        let tab = new_tab(&app, &source, "https://source.example/", None);
+        pump_settled(&app);
+        let page = app.engine_tab(&tab).unwrap();
+        let target = app
+            .store()
+            .dispatch(Action::OpenWindow {
+                kind: WindowKind::Main,
+                profile: None,
+                url: None,
+                frame: None,
+            })
+            .unwrap()
+            .window
+            .unwrap();
+        app.bridge
+            .lock()
+            .window_failures
+            .insert(target.clone(), WINDOW_ATTEMPTS);
+        pump_settled(&app);
+        assert!(app.engine_window(&target).is_none());
+        assert!(
+            app.dispatch_action(Action::MergeAllWindows { window: target })
+                .is_err()
+        );
+        assert_eq!(app.store().snapshot().tabs[&tab].window_id, source);
+        assert_eq!(app.engine_tab(&tab), Some(page));
+    }
+
+    #[test]
+    fn merged_source_waits_for_its_last_live_page_to_move() {
+        let _scope = crate::control_scope::ControlScope::isolated();
+        let (app, _) = coordinator_with_mock();
+        let target = app.store().snapshot().window_order[0].clone();
+        let source = app
+            .dispatch_action(Action::OpenWindow {
+                kind: WindowKind::Main,
+                profile: None,
+                url: None,
+                frame: None,
+            })
+            .unwrap()
+            .window
+            .unwrap();
+        let moved = new_tab(&app, &source, "https://there.example/", None);
+        pump_settled(&app);
+        let page = app.engine_tab(&moved).unwrap();
+        let native = app.engine_window(&source).unwrap();
+        app.store()
+            .dispatch(Action::MergeAllWindows { window: target })
+            .unwrap();
+        let state = app.store().snapshot();
+        let engine = app.engine().unwrap();
+        app.close_vanished_windows(&state, &engine);
+        assert_eq!(app.engine_window(&source), Some(native));
+        assert_eq!(app.engine_tab(&moved), Some(page));
+        app.adopt_moved_tabs(&state, &engine);
+        app.close_vanished_windows(&state, &engine);
+        assert_eq!(app.engine_window(&source), None);
+        assert_eq!(app.engine_tab(&moved), Some(page));
+    }
+
+    #[test]
     fn a_page_moving_into_a_busy_browser_waits_without_spinning_the_pump() {
         let _scope = crate::control_scope::ControlScope::isolated();
         let (app, engine) = coordinator_with_backend(EngineBackend::Mac);
@@ -3412,39 +3478,6 @@ mod little_frame_tests {
             None,
             "a stray waiting on a busy Browser is taken in once it can be"
         );
-    }
-
-    #[test]
-    fn merged_source_waits_for_its_last_live_page_to_move() {
-        let _scope = crate::control_scope::ControlScope::isolated();
-        let (app, _) = coordinator_with_mock();
-        let target = app.store().snapshot().window_order[0].clone();
-        let source = app
-            .dispatch_action(Action::OpenWindow {
-                kind: WindowKind::Main,
-                profile: None,
-                url: None,
-                frame: None,
-            })
-            .unwrap()
-            .window
-            .unwrap();
-        let moved = new_tab(&app, &source, "https://there.example/", None);
-        pump_settled(&app);
-        let page = app.engine_tab(&moved).unwrap();
-        let native = app.engine_window(&source).unwrap();
-        app.store()
-            .dispatch(Action::MergeAllWindows { window: target })
-            .unwrap();
-        let state = app.store().snapshot();
-        let engine = app.engine().unwrap();
-        app.close_vanished_windows(&state, &engine);
-        assert_eq!(app.engine_window(&source), Some(native));
-        assert_eq!(app.engine_tab(&moved), Some(page));
-        app.adopt_moved_tabs(&state, &engine);
-        app.close_vanished_windows(&state, &engine);
-        assert_eq!(app.engine_window(&source), None);
-        assert_eq!(app.engine_tab(&moved), Some(page));
     }
 
     #[test]
