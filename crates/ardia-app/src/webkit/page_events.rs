@@ -12,16 +12,6 @@ use serde_json::Value;
 use super::{certs, downloads, page};
 use crate::coordinator::AppCoordinator;
 
-pub fn security_state(level: SecurityLevel) -> SecurityState {
-    match level {
-        SecurityLevel::Secure => SecurityState::Secure,
-        SecurityLevel::Insecure | SecurityLevel::Mixed => SecurityState::Insecure,
-        SecurityLevel::CertificateError => SecurityState::Dangerous,
-        SecurityLevel::Local => SecurityState::Internal,
-        SecurityLevel::None | SecurityLevel::Unknown => SecurityState::Unknown,
-    }
-}
-
 fn resources_dir() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     Some(exe.parent()?.parent()?.join("Resources"))
