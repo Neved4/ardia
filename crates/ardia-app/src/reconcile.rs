@@ -3433,7 +3433,8 @@ mod little_frame_tests {
         pump_settled(&app);
         let page = app.engine_tab(&moved).unwrap();
         let native = app.engine_window(&source).unwrap();
-        app.dispatch_action(Action::MergeAllWindows { window: target })
+        app.store()
+            .dispatch(Action::MergeAllWindows { window: target })
             .unwrap();
         let state = app.store().snapshot();
         let engine = app.engine().unwrap();
