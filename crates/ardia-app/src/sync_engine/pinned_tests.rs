@@ -928,10 +928,26 @@ fn a_pin_with_a_non_web_address_from_another_mac_opens_no_tab_and_is_never_writt
         .insert(1, refused_file);
     let mut a = Device::new("devA", a_data);
     let mut b = Device::new("devB", base_state("wB", "https://b-home.example/", false));
-    for _ in 0..2 {
-        a.sync(&folder);
-        b.sync(&folder);
-    }
+    let ops: Vec<_> = [
+        ("pin:t:refused", "javascript:alert(1)"),
+        ("pin:t:refused_file", "file:///tmp/private.html"),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, (key, address))| {
+        json!({
+            "k": key,
+            "h": format_hlc(NOW - 60_000, i as u64, "legacy"),
+            "v": {"u": address},
+        })
+    })
+    .collect();
+    let payload =
+        json!({"v": 1, "kind": "log", "device": "legacy", "seq": 1, "at": NOW, "ops": ops});
+    folder.write("p:S1", &payload.to_string()).unwrap();
+    b.sync(&folder);
+    assert!(b.scope.base_value("pin:t:refused").is_some());
+    assert!(b.scope.base_value("pin:t:refused_file").is_some());
     assert!(
         !b.pins_by_key().contains_key("refused"),
         "devB opens no tab for the refused pin"
