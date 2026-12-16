@@ -1598,6 +1598,7 @@ document.dispatchEvent(new MouseEvent("click", {{ bubbles: true, cancelable: tru
                         && !requests.contains("/youtube-ad-resource")
                 }),
         );
+        drop(youtube_requests);
         page::close(&youtube_tab);
         run.check(
             "a popup without a gesture is blocked",
