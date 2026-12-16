@@ -1,3 +1,6 @@
+mod choices;
+use choices::listed;
+
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -200,14 +203,6 @@ pub const EXCLUDED: &[&str] = &[
 pub struct ConfigSettings {
     pub values: Vec<(String, Value)>,
     pub problems: Vec<String>,
-}
-
-fn listed(words: &[String]) -> String {
-    match words.split_last() {
-        None => String::new(),
-        Some((last, [])) => last.clone(),
-        Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
-    }
 }
 
 fn described(key: &str) -> &'static str {
