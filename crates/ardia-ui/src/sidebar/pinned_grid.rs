@@ -1,4 +1,7 @@
+mod cell_motion;
 pub(super) mod click;
+
+use cell_motion::{animate_cell, cell_identity, cell_motion};
 
 use std::sync::Arc;
 
@@ -1063,7 +1066,7 @@ fn joined_rows(
     columns: usize,
     width: f32,
     gap: f32,
-    mut element: impl FnMut(&GridSlot, Option<SplitSeat>) -> AnyElement,
+    mut element: impl FnMut(&GridSlot, Option<SplitSeat>, usize) -> AnyElement,
 ) -> Vec<AnyElement> {
     let splits: Vec<Option<ardia_state::SplitId>> = slots
         .iter()
@@ -1085,7 +1088,7 @@ fn joined_rows(
             .find(|run| run.start == at)
             .zip(splits[at].clone());
         let Some((run, split)) = joined_run else {
-            cells.push(element(&slots[at], None));
+            cells.push(element(&slots[at], None, at));
             at += 1;
             continue;
         };
@@ -1112,6 +1115,7 @@ fn joined_rows(
                     last: index + 1 == run.end,
                     open,
                 }),
+                index,
             ));
         }
         cells.push(pinned_split::split_frame(
@@ -1133,6 +1137,7 @@ fn joined_rows(
 
 fn gap_tile(width: f32) -> AnyElement {
     div()
+        .debug_selector(|| "pinned-gap".into())
         .flex_none()
         .w(px(width))
         .h(px(sidebar::pinned_tile_height()))
@@ -1498,6 +1503,7 @@ pub fn pinned_grid(
         can_folder,
         current: drops.current,
         place,
+        redraw: crate::window::panes::redraw_part(),
     };
     let drop_ctx = drops.clone();
     if cells.is_empty() && gap_at.is_none() {
@@ -1518,12 +1524,14 @@ pub fn pinned_grid(
             .child(drag::pin_slot_zone(c))
             .into_any_element();
     }
+    let tile_cells_moving = drag_motion::tile_cells_moving(c.window.id.as_str());
+    let animate = dragged_tile.is_some() || dragged_folder.is_some() || tile_cells_moving;
     let mut slots: Vec<GridSlot> = cells.iter().copied().map(GridSlot::Cell).collect();
     if let Some(at) = gap_at {
         slots.insert(at, GridSlot::Gap);
     }
     let window = c.window.id.as_str();
-    let rows = joined_rows(c, glass_group, &slots, columns, width, gap, |slot, seat| {
+    let rows = joined_rows(c, glass_group, &slots, columns, width, gap, |slot, seat, slot_index| {
         let GridSlot::Cell(cell) = slot else {
             return gap_tile(width);
         };
@@ -1580,6 +1588,9 @@ pub fn pinned_grid(
             ^ scale.bits().rotate_left(23)
             ^ seat_bits.rotate_left(31);
         let (cell_owned, drops_owned) = ((*cell).clone(), drops.clone());
+        let motion = animate
+            .then(|| cell_motion(&all, cell, slot_index, columns, width))
+            .flatten();
         let tile_key = match cell {
             TileCell::Tab(t) => row_key("tile", t.id.as_str()),
             TileCell::Folder { folder, .. } => row_key("tile:folder", &folder.id),
@@ -1596,7 +1607,7 @@ pub fn pinned_grid(
                 move |c| cell_element(c, glass_group, &cell_owned, width, &drops_owned, seat),
             ))
             .into_any_element();
-        match ring {
+        let element = match ring {
             Some((head, shown)) => div()
                 .relative()
                 .flex_none()
@@ -1604,7 +1615,8 @@ pub fn pinned_grid(
                 .child(element)
                 .into_any_element(),
             None => element,
-        }
+        };
+        animate_cell(div().relative().flex_none().child(element), &cell_identity(cell), motion)
     });
     let resting = target.clone().aim_resting();
     div()
@@ -1629,7 +1641,7 @@ pub fn pinned_grid(
         })
         .on_drop(drag::tile_link_drop(c))
         .children(rows)
-        .when(rings_moving, |this| {
+        .when(rings_moving || tile_cells_moving, |this| {
             this.child(crate::sidebar::tab_row::frame_pump())
         })
         .into_any_element()
