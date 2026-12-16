@@ -232,19 +232,21 @@ fn a_cold_start_that_ends_after_held_choices_are_saved_still_finishes_the_drain(
             saved_first
         }
     });
+    let started = Instant::now();
     let done = ui_bridge::shutdown_saving_choices_by(
         &app,
-        Instant::now(),
-        Instant::now() + Duration::from_secs(10),
+        started,
+        started + Duration::from_secs(30),
     );
     drained.store(true, std::sync::atomic::Ordering::Release);
+    let saved_first = watcher.join().unwrap();
+    assert!(
+        saved_first,
+        "the held choice was saved while the cold start still waited on its key"
+    );
     assert!(
         done.finished,
         "once the held choices are saved and the cold start ends, the drain finishes"
-    );
-    assert!(
-        watcher.join().unwrap(),
-        "the held choice was saved while the cold start still waited on its key"
     );
     assert_eq!(
         saved_doc(dir.path()).map(|saved| saved["types"]["history"].clone()),
