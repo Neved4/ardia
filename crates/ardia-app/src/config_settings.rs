@@ -542,9 +542,7 @@ pub fn config_shortcuts(
 
 fn keyword_ok(value: &str) -> bool {
     (1..=32).contains(&value.chars().count())
-        && !value
-            .chars()
-            .any(|c| c.is_whitespace() || "/?#:@.!".contains(c))
+        && !value.chars().any(|c| c.is_whitespace() || "/?#:@.!".contains(c))
 }
 
 fn template_ok(template: &str) -> bool {
