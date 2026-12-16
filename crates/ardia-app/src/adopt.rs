@@ -662,11 +662,9 @@ fn read_manifest(backup: &Path) -> Option<(Vec<Listed>, String)> {
 }
 
 fn kept_document(name: &str) -> bool {
-    name != ADOPTED_FILE
-        && !(name == "sync-journal.nns"
-            || (name.starts_with("sync-journal-") && name.ends_with(".nns")))
+    !matches!(name, ADOPTED_FILE | "sync-journal.nns")
         && !name.starts_with('.')
-        && (name.ends_with(".json") || name.ends_with(".nns"))
+        && (name.ends_with(".json") || name.ends_with(".nns") && !name.starts_with("sync-journal-"))
 }
 
 fn engine_profiles(engine: &Path) -> std::io::Result<Vec<String>> {
@@ -697,11 +695,10 @@ fn kept_sources(data_dir: &Path) -> std::io::Result<Vec<String>> {
         let entry = entry.map_err(|problem| read_problem(problem, data_dir))?;
         let file = entry.file_name();
         let Some(file) = file.to_str() else {
-            if kept_document(&file.to_string_lossy()) {
-                return Err(std::io::Error::other(format!(
-                    "a document's name isn't UTF-8: {}",
-                    file.to_string_lossy()
-                )));
+            let shown = file.to_string_lossy();
+            if kept_document(&shown) {
+                let message = format!("a document's name isn't UTF-8: {shown}");
+                return Err(std::io::Error::other(message));
             }
             continue;
         };
