@@ -110,21 +110,15 @@ struct DeckMoreMenu: View {
 
   @Environment(AppModel.self) private var app
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var showing = false
+  @State private var pending: ShellEvent?
+  @State private var pendingEditor: DeckGroupEditor?
+  @Environment(\.dynamicTypeSize) private var typeSize
+  @ScaledMetric(relativeTo: .body) private var maxMenuWidth: CGFloat = 240
 
   var body: some View {
-    Menu {
-      Picker("View", selection: layoutBinding) {
-        Label("Stack", systemImage: "square.stack").tag(DeckLayoutMode.stack)
-        Label("Grid", systemImage: "square.grid.2x2").tag(DeckLayoutMode.grid)
-      }
-      .pickerStyle(.inline)
-      if syncOn {
-        Button("Spaces", systemImage: "laptopcomputer.and.iphone") { app.send(.present(.spaces)) }
-      }
-      Button("History", systemImage: "clock.arrow.circlepath") { app.send(.present(.library(.history))) }
-      Button("Bookmarks", systemImage: "star") { app.send(.present(.library(.bookmarks))) }
-      Button("Downloads", systemImage: "arrow.down.circle") { app.send(.present(.library(.downloads))) }
-      Button("Settings", systemImage: "gearshape") { app.send(.present(.settings(page: nil))) }
+    Button {
+      showing = true
     } label: {
       DeckGlassCircle(size: HitTarget.minimum, incognito: incognito, tint: nil) {
         Image(systemName: "ellipsis")
@@ -132,19 +126,124 @@ struct DeckMoreMenu: View {
           .foregroundStyle(.primary)
       }
     }
-    .menuOrder(.fixed)
-    .tint(.primary)
-    .roundMenuPreview()
+    .buttonStyle(.ardiaGlyphOnGlass)
     .accessibilityLabel("More")
+    .popover(isPresented: $showing) {
+      ViewThatFits(in: .vertical) {
+        menuContent.fixedSize(horizontal: false, vertical: true)
+        ScrollView { menuContent }
+          .scrollBounceBehavior(.basedOnSize)
+      }
+      .frame(maxHeight: 480)
+      .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
+      .tint(.primary)
+      .presentationCompactAdaptation(.popover)
+      .onDisappear(perform: flushPending)
+    }
   }
 
-  private var layoutBinding: Binding<DeckLayoutMode> {
-    Binding(
-      get: { deck.layout },
-      set: { mode in
-        withAnimation(Motion.layout.animation(reduceMotion: reduceMotion)) { deck.layout = mode }
+  private var menuContent: some View {
+    VStack(spacing: 0) {
+      DeckMenuRow(title: "Stack", systemImage: "square.stack", checked: deck.layout == .stack) { choose(.stack) }
+      DeckMenuRow(title: "Grid", systemImage: "square.grid.2x2", checked: deck.layout == .grid) { choose(.grid) }
+      Divider()
+      if deck.sideTabCount > 1 {
+        DeckMenuRow(title: LocalizedStringKey(TabGroupCopy.tidyTabs), systemImage: "sparkles") { tidy() }
+          .accessibilityHint(TabGroupCopy.tidyHint)
       }
-    )
+      ForEach(deck.groups) { group in
+        DeckGroupMenuRow(
+          group: group,
+          onToggle: { toggle(group) },
+          onRename: { rename(group) },
+          onUngroup: { ungroup(group) }
+        )
+      }
+      if deck.sideTabCount > 1 || !deck.groups.isEmpty {
+        Divider()
+      }
+      if syncOn {
+        DeckMenuRow(title: "Spaces", systemImage: "laptopcomputer.and.iphone") { open(.present(.spaces)) }
+      }
+      DeckMenuRow(title: "History", systemImage: "clock.arrow.circlepath") { open(.present(.library(.history))) }
+      DeckMenuRow(title: "Bookmarks", systemImage: "star") { open(.present(.library(.bookmarks))) }
+      DeckMenuRow(title: "Downloads", systemImage: "arrow.down.circle") { open(.present(.library(.downloads))) }
+      DeckMenuRow(title: "Settings", systemImage: "gearshape") { open(.present(.settings(page: nil))) }
+    }
+    .padding(.vertical, Spacing.hairline)
+    .frame(maxWidth: maxMenuWidth)
+  }
+
+  private func choose(_ mode: DeckLayoutMode) {
+    showing = false
+    withAnimation(Motion.layout.animation(reduceMotion: reduceMotion)) { deck.layout = mode }
+  }
+
+  private func open(_ intent: ShellEvent) {
+    pending = intent
+    showing = false
+  }
+
+  private func tidy() {
+    showing = false
+    withAnimation(Motion.layout.animation(reduceMotion: reduceMotion)) { deck.tidy() }
+  }
+
+  private func toggle(_ group: TabGroupEntry) {
+    withAnimation(Motion.layout.animation(reduceMotion: reduceMotion)) { deck.toggleCollapsed(group) }
+  }
+
+  private func ungroup(_ group: TabGroupEntry) {
+    withAnimation(Motion.layout.animation(reduceMotion: reduceMotion)) { deck.ungroupTabGroup(id: group.id) }
+  }
+
+  private func rename(_ group: TabGroupEntry) {
+    pendingEditor = .rename(id: group.id, current: group.name)
+    showing = false
+  }
+
+  private func flushPending() {
+    if let editor = pendingEditor {
+      pendingEditor = nil
+      deck.groupEditor = editor
+    }
+    guard let intent = pending else { return }
+    pending = nil
+    app.send(intent)
+  }
+}
+
+struct DeckMenuRow: View {
+  let title: LocalizedStringKey
+  let systemImage: String
+  var checked: Bool?
+  let action: () -> Void
+
+  @ScaledMetric(relativeTo: .body) private var glyph: CGFloat = 24
+
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: Spacing.small) {
+        Image(systemName: systemImage)
+          .frame(width: glyph)
+          .accessibilityHidden(true)
+        Text(title)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        if checked != nil {
+          Image(systemName: "checkmark")
+            .fontWeight(.semibold)
+            .frame(width: glyph)
+            .opacity(checked == true ? 1 : 0)
+            .accessibilityHidden(true)
+        }
+      }
+      .font(.body)
+      .foregroundStyle(.primary)
+      .padding(.horizontal, Spacing.page)
+      .frame(minHeight: HitTarget.minimum)
+    }
+    .buttonStyle(.ardiaRow)
+    .accessibilityAddTraits(checked == true ? .isSelected : [])
   }
 }
 
@@ -157,7 +256,7 @@ struct DeckIncognitoSwitch: View {
   var body: some View {
     let on = deck.side.isIncognito
     Button(action: action) {
-      IncognitoEyes(isOpen: true, size: 20)
+      IncognitoEyes(isOpen: !on, size: 20)
         .foregroundStyle(.primary)
         .frame(width: size, height: size)
         .contentShape(.circle)

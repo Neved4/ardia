@@ -118,6 +118,7 @@ pub enum HostCall {
     },
     StopFinding(TabId),
     DevTools(TabId),
+    DevToolsTool(TabId, crate::host::DevToolsTool),
     DevToolsPanel(TabId, crate::host::DevToolsPanel),
     JumpToSelection(TabId),
     AppCommand {
@@ -1917,6 +1918,7 @@ impl UiHost for MockUiHost {
                 all,
             }),
             HostCommand::StopFinding(tab) => self.record(HostCall::StopFinding(tab)),
+            HostCommand::DevToolsTool(tab, tool) => self.record(HostCall::DevToolsTool(tab, tool)),
             HostCommand::ToggleDevTools(tab) => self.record(HostCall::DevTools(tab)),
             HostCommand::ShowDevToolsPanel(tab, panel) => {
                 self.record(HostCall::DevToolsPanel(tab, panel))
@@ -2754,10 +2756,11 @@ impl UiHost for MockUiHost {
 
     fn prompt_in_window(
         &self,
-        window: WindowId,
+        _: WindowId,
         prompt: crate::host::TextPrompt,
+        _: &mut gpui::Window,
+        _: &mut gpui::App,
     ) -> Option<futures::channel::oneshot::Receiver<Option<String>>> {
-        let _ = window;
         let answer = self.recorded.lock().prompt_answer.clone()?;
         self.record(HostCall::Prompt(prompt));
         let (tx, reply) = futures::channel::oneshot::channel();

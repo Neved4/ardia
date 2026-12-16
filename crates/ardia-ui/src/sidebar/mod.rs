@@ -19,6 +19,7 @@ pub mod hover_card;
 pub mod icon_picker;
 pub mod list_motion;
 pub mod live_folders;
+pub mod member_icon;
 pub mod model;
 pub mod motion_clock;
 pub mod mouse_buttons;
@@ -57,6 +58,7 @@ use std::time::Instant;
 
 use crate::content::toolbar::{sidebar_field_accessories, sidebar_field_extensions_shown};
 use crate::scale::px;
+use crate::window::place_at::PlaceAt;
 use ardia_state::ProfileId;
 use ardia_state::windows::WindowKind;
 use ardia_theme::layout::sidebar;
@@ -810,41 +812,15 @@ fn field_page(c: &Chrome, show_incognito: bool) -> Vec<AnyElement> {
     );
     let mut trailing = Vec::new();
     if shown.page {
-        let bookmarks = c.state.settings.show_bookmarks;
-        let bookmarked = bookmarks && crate::bookmarks_bar::tab_is_bookmarked(c.state, tab);
-        trailing.push(if bookmarks {
-            field_control(
-                c,
-                "field-bookmark",
-                if bookmarked {
-                    Icon::BookmarkFill
-                } else {
-                    Icon::Bookmark
-                },
-                false,
-                crate::content::find_bar::with_shortcut(
-                    if bookmarked {
-                        "Edit Bookmark"
-                    } else {
-                        "Bookmark This Page"
-                    },
-                    crate::keybindings::hint(c.state, "bookmarkPage"),
-                ),
-                Msg::command("bookmarkPage"),
-            )
-        } else {
-            field_control(
-                c,
-                "field-copy",
-                Icon::Link,
-                false,
-                crate::content::find_bar::with_shortcut(
-                    "Copy URL",
-                    crate::keybindings::hint(c.state, "copyUrl"),
-                ),
-                Msg::command("copyUrl"),
-            )
-        });
+        let action = crate::content::toolbar::page_action(c, tab);
+        trailing.push(field_control(
+            c,
+            action.field_id,
+            action.glyph,
+            false,
+            action.tip,
+            Msg::command(action.command),
+        ));
     }
     if shown.site_controls {
         trailing.push(
@@ -1364,7 +1340,8 @@ fn vertical_active_indicator(c: &Chrome, profile: &ProfileId) -> Option<AnyEleme
     } else {
         active_tab.id.clone()
     };
-    let allow_paint = !drag::active(c)
+    let allow_paint = c.state.settings.sliding_tab_highlight
+        && !drag::active(c)
         && !drag_motion::busy(window)
         && !pager::paging(window)
         && list_motion::offset(window, &active_key).is_none()
@@ -1373,7 +1350,7 @@ fn vertical_active_indicator(c: &Chrome, profile: &ProfileId) -> Option<AnyEleme
     let allow_start = allow_paint && !list_motion::in_motion(window);
     let active_group = c
         .state
-        .group_of(active_tab.id.as_str())
+        .sidebar_group_of(active_tab.id.as_str())
         .map(|g| g.id.clone());
     let rect = list_motion::row_rect(window, &active_key);
     let glide = active_indicator::update_vertical(
@@ -2067,9 +2044,10 @@ pub(crate) fn swipe_handler(
     }
 }
 
-type SwipeHandler = std::rc::Rc<dyn Fn(&gpui::ScrollEvent, &mut Window, &mut App)>;
+pub(crate) type SwipeHandler = std::rc::Rc<dyn Fn(&gpui::ScrollEvent, &mut Window, &mut App)>;
 
-fn stray_gestures(window_key: String, swipe: SwipeHandler) -> AnyElement {
+pub(crate) fn stray_gestures(window_key: String, swipe: SwipeHandler) -> AnyElement {
+    let redraw = crate::window::panes::redraw_here();
     div()
         .absolute()
         .inset_0()
@@ -2077,6 +2055,13 @@ fn stray_gestures(window_key: String, swipe: SwipeHandler) -> AnyElement {
             gpui::canvas(
                 |_, _, _| (),
                 move |bounds, _, window, _| {
+                    let press_key = window_key.clone();
+                    window.on_mouse_event(move |_: &gpui::MouseDownEvent, phase, window, cx| {
+                        let now = crate::sidebar::motion_clock::now();
+                        if phase.capture() && with_pager(&press_key, |pager| pager.release(now)) {
+                            redraw.run(window, cx);
+                        }
+                    });
                     let window_key = window_key.clone();
                     let swipe = swipe.clone();
                     window.on_mouse_event(move |event: &gpui::ScrollEvent, phase, window, cx| {
@@ -2122,11 +2107,7 @@ pub fn docked_sidebar(c: &Chrome, window: &Window, rect: Rect) -> AnyElement {
     div()
         .id("sidebar")
         .debug_selector(|| "sidebar".into())
-        .absolute()
-        .left(px(rect.x))
-        .top(px(rect.y))
-        .w(px(rect.w))
-        .h(px(rect.h))
+        .place_at(rect)
         .on_drop(drag::sidebar_link_drop(c))
         .child(sidebar_body(c, window))
         .into_any_element()

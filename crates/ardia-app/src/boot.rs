@@ -657,7 +657,7 @@ pub fn hosted_coordinator(
     );
     engine.set_policy(Arc::new(AppPolicy::new(coordinator.weak(), reserved)));
     ardia_telemetry::counts::add("launch_command_line_links", config.open_urls.len() as u64);
-    coordinator.queue_urls(config.open_urls.clone());
+    coordinator.take_launch(&config.switches, config.open_urls.clone());
     let once_owned: Owned = {
         let coordinator = coordinator.clone();
         let config = config.clone();
@@ -1006,7 +1006,7 @@ mod chromium {
         }
         gpui_platform::prewarm_metal();
         crate::launch_journey::mark_chromium();
-        let exit = engine.launch(&config.launch_options());
+        let exit = engine.launch(&crate::middle_click_autoscroll::launch_options(&config));
         let outcome = std::mem::replace(&mut *acquired.borrow_mut(), Acquired::Waiting);
         let (coordinator, booted) = match outcome {
             Acquired::Owned(coordinator, booted) => (coordinator, booted),

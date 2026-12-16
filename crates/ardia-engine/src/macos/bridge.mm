@@ -2418,8 +2418,15 @@ NSDictionary<NSString *, EngineOp> *EngineOps() {
         return nil;
       },
       @"setPagesPickDisplayMedia" : ENGINE_VOID([E setPagesPickDisplayMedia:Flag(a, @"enabled")]),
-      @"setAutoPictureInPicture" : ENGINE_VOID([E setAutoPictureInPicture:Flag(a, @"enabled")]),
+      @"setAutoPictureInPicture" : ENGINE_VOID(ardia_pip::NoteAutoPictureInPicture(Flag(a, @"enabled"));
+                                               [E setAutoPictureInPicture:Flag(a, @"enabled")]),
       @"setPictureInPictureClosePausesVideo" : ENGINE_VOID([E setPictureInPictureClosePausesVideo:Flag(a, @"pauses")]),
+      @"setPictureInPictureGlass" : ^id(ArdiaCoreEngine *, NSDictionary *a) {
+        if ([E respondsToSelector:@selector(setPictureInPictureGlass:)]) {
+          [E setPictureInPictureGlass:Flag(a, @"glass")];
+        }
+        return nil;
+      },
       @"setVideoUpscaling" : ENGINE_VOID([E setVideoUpscaling:Flag(a, @"enabled")]),
       @"setVideoUpscalingTestConditions" : ^id(ArdiaCoreEngine *, NSDictionary *a) {
         NSMutableDictionary<NSString *, NSNumber *> *conditions = [NSMutableDictionary dictionary];

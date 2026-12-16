@@ -338,6 +338,7 @@ pub fn main() {
             copy_url::film_the_copy_url_hint_arriving,
         ),
         ("tab-speakers", tab_status::shoot_tab_speakers),
+        ("nested-fold", tab_motion::film_nested_fold),
         (
             "share-native-picker",
             site_controls::shoot_the_share_sheet_with_and_without_the_native_picker,
@@ -345,6 +346,11 @@ pub fn main() {
         (
             "settings-auto-hide",
             settings::shoot_the_auto_hide_tabs_row_in_settings,
+        ),
+        #[cfg(target_os = "macos")]
+        (
+            "settings-open-links-in-apps",
+            settings::shoot_the_open_links_in_apps_row_in_settings,
         ),
         (
             "settings-save-passwords",
@@ -483,6 +489,14 @@ pub fn main() {
             site_controls::shoot_adaptive_dark_mode_in_appearance_settings,
         ),
         (
+            "address-bar-pencil-site-controls",
+            site_controls::shoot_the_address_bar_pencil_in_site_controls,
+        ),
+        (
+            "address-bar-action-settings",
+            site_controls::shoot_the_address_bar_action_row_in_appearance_settings,
+        ),
+        (
             "extension-popup",
             site_controls::shoot_an_extension_popup_before_its_page_paints,
         ),
@@ -505,6 +519,10 @@ pub fn main() {
         (
             "classic-strip-peek",
             edge_reveal::film_the_classic_strip_peeking_from_the_top_edge,
+        ),
+        (
+            "middle-click-autoscroll-settings",
+            settings::shoot_middle_click_autoscroll_in_settings,
         ),
     ];
     if let Ok(only) = std::env::var("ARDIA_SHOT_ONLY") {
