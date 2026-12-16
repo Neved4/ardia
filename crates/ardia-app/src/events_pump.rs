@@ -2056,6 +2056,12 @@ impl AppCoordinator {
             let mut bridge = self.bridge.lock();
             let previous = bridge.engine_active.insert(window.clone(), tab);
             let inserted = bridge.strip_follow.take_inserted(tab, now);
+            if bridge.strip_follow.take_adoption(&window, tab, now) {
+                drop(bridge);
+                self.touch(window);
+                self.mark_dirty();
+                return;
+            }
             if bridge.strip_follow.is_echo(&window, tab, now) || previous == Some(tab) {
                 return;
             }

@@ -827,7 +827,16 @@ impl AppCoordinator {
             };
             match engine.adopt_tab(engine_window, engine_tab) {
                 Ok(Adoption::Adopted) => {
-                    self.bridge.lock().set_tab_home(tab, target);
+                    let now = self.clock_now();
+                    let mut bridge = self.bridge.lock();
+                    if state
+                        .active_tab(target.as_str())
+                        .is_none_or(|active| active.id != tab)
+                    {
+                        bridge.strip_follow.adopted(target.clone(), engine_tab, now);
+                    }
+                    bridge.set_tab_home(tab, target);
+                    drop(bridge);
                     self.forget_page_views(engine_tab);
                 }
                 Ok(Adoption::Busy) => self.retry_busy_adoption(),
