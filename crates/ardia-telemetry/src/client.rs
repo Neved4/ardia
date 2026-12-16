@@ -1038,6 +1038,7 @@ impl Client {
             json!(install_id.unwrap_or_else(|| self.upcoming_install_id())),
         );
         patch.insert("crashCursor".into(), json!(now));
+        patch.insert("crashCursorNames".into(), Value::Null);
         patch.insert("lastVersion".into(), json!(info.app_version));
         patch.insert("lastBuild".into(), json!(info.app_build));
         patch.insert("settingsDay".into(), Value::Null);
@@ -1152,6 +1153,7 @@ impl Client {
         let crash_floor = now_ms() - LOCAL_KEEP_DAYS * 86_400_000;
         if !saved.sharing() && saved.number("crashCursor").unwrap_or(0) < crash_floor {
             patch.insert("crashCursor".into(), json!(crash_floor));
+            patch.insert("crashCursorNames".into(), Value::Null);
         }
         self.save(patch);
         let delay = if previous == PreviousSession::Unclean {

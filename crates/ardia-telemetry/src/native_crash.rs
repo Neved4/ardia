@@ -952,7 +952,10 @@ pub fn read_since(dir: &Path, cursor: &Cursor, owner: &Owner) -> Vec<Report> {
                 .duration_since(std::time::UNIX_EPOCH)
                 .ok()?
                 .as_millis() as f64;
-            if modified < cursor.time || (modified == cursor.time && cursor.names.contains(&name)) {
+            if modified < cursor.time
+                || (modified == cursor.time
+                    && (cursor.names.is_empty() || cursor.names.contains(&name)))
+            {
                 return None;
             }
             parse(&std::fs::read(entry.path()).ok()?, owner, modified).map(|report| Report {
@@ -1113,7 +1116,7 @@ pub fn report_new(
     consent: Option<&Consent>,
     context: &dyn Fn(&Report) -> Map<String, Value>,
 ) -> usize {
-let cursor = saved_cursor(client);
+    let cursor = saved_cursor(client);
     let mut reports = read_since(dir, &cursor, owner);
     layout::restore(client, &mut reports, consent);
     let now = now_ms();
