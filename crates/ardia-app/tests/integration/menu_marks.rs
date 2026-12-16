@@ -657,6 +657,7 @@ fn menu_reopens_a_window_beyond_the_recent_history_limit() {
 
 #[test]
 fn merge_all_windows_keeps_the_front_tab() {
+    let _scope = ardia_app::control_scope::ControlScope::isolated();
     let h = Harness::new("menu-marks");
     let source = h.window();
     let sleeping = h.open(&source, "https://sleep.example/");
