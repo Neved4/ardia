@@ -184,9 +184,10 @@ fn history_load_active(
     loading: &HashMap<ProfileId, HistoryLoadState>,
     engine_profile: &str,
 ) -> bool {
-    owners
-        .iter()
-        .any(|owner| state.engine_profile(owner) == engine_profile && matches!(loading.get(owner), Some(HistoryLoadState::Pending(_))))
+    owners.iter().any(|owner| {
+        state.engine_profile(owner) == engine_profile
+            && matches!(loading.get(owner), Some(HistoryLoadState::Pending(_)))
+    })
 }
 
 #[cfg(test)]
@@ -463,21 +464,20 @@ impl AppCoordinator {
             .filter_map(|change| change.get("rows").and_then(Value::as_array))
             .flatten()
             .filter_map(|row| {
-                let url = text(row, "u");
-                let title = text(row, "t");
-                (!url.is_empty() && !title.is_empty()).then_some((url, title))
+                let url = row.get("u")?.as_str()?;
+                let title = row.get("t")?.as_str()?;
+                (!url.is_empty() && !title.is_empty()).then(|| (url.to_owned(), title.to_owned()))
             })
             .collect();
         if !titles.is_empty() {
             for profile in &distinct_owners {
                 let engine_profile = state.engine_profile(profile);
-                let preserve_on_replace =
-                    history_load_active(
-                        &state,
-                        &owners,
-                        &self.bridge.lock().history_loaded,
-                        &engine_profile,
-                    );
+                let preserve_on_replace = history_load_active(
+                    &state,
+                    &owners,
+                    &self.bridge.lock().history_loaded,
+                    &engine_profile,
+                );
                 self.dispatch_quietly(Action::SetHistoryTitles {
                     profile: profile.clone(),
                     titles: titles.clone(),
