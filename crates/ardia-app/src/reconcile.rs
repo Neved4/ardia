@@ -3296,6 +3296,23 @@ mod little_frame_tests {
     }
 
     #[test]
+    fn merging_a_lone_window_does_not_require_a_native_destination() {
+        let _scope = crate::control_scope::ControlScope::isolated();
+        let (app, _) = coordinator_with_mock();
+        let target = app.store().snapshot().window_order[0].clone();
+        app.bridge.lock().windows.remove_left(&target);
+        let before = app.store().snapshot();
+        app.dispatch_action(Action::MergeAllWindows {
+            window: target.clone(),
+        })
+        .unwrap();
+        assert_eq!(
+            app.store().snapshot().windows[&target].tab_ids,
+            before.windows[&target].tab_ids
+        );
+    }
+
+    #[test]
     fn merge_refuses_a_destination_without_a_native_window() {
         let _scope = crate::control_scope::ControlScope::isolated();
         let (app, _) = coordinator_with_mock();
