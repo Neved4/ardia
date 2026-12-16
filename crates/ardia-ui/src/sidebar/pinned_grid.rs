@@ -910,7 +910,7 @@ fn tile(
             let msg = if modifiers.shift {
                 Msg::OpenCommandPanel { new_tab: false, text: None }
             } else {
-                Msg::PressCompactTopApp(pick_id.clone(), expanded)
+                Msg::PressCompactTopApp(pick_id.clone(), true)
             };
             pick_emit.send(msg, window, cx);
             return;
