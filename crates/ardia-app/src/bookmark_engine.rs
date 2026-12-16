@@ -2873,7 +2873,9 @@ impl AppCoordinator {
             return;
         }
         use crate::reconcile::chromium_profile_folder as canonical;
-        let folder = event.map(crate::history_sync::event_profile_folder).map(canonical);
+        let folder = event
+            .map(crate::history_sync::event_profile_folder)
+            .map(canonical);
         let engines: Vec<String> = {
             let mut bridge = self.bridge.lock();
             bridge
@@ -2882,7 +2884,9 @@ impl AppCoordinator {
                 .iter_mut()
                 .filter(|(key, entry)| {
                     (entry.shadow.is_some() || entry.started || entry.busy)
-                        && folder.as_ref().is_none_or(|folder| canonical(key) == *folder)
+                        && folder
+                            .as_ref()
+                            .is_none_or(|folder| canonical(key) == *folder)
                 })
                 .map(|(key, entry)| {
                     entry.clear_failures();
