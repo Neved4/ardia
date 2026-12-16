@@ -1141,10 +1141,14 @@ pub fn command_panel(c: &Chrome, panel: &CommandPanel) -> AnyElement {
             this.occlude()
                 .on_mouse_down(MouseButton::Left, move |event, window, cx| {
                     cx.stop_propagation();
-                    if event.click_count >= 3
-                        && event.position.y >= compact_rename_field_top
+                    if event.position.y >= compact_rename_field_top
                         && event.position.y < compact_rename_field_bottom
                         && let Some(tab) = &compact_rename_tab
+                        && crate::click_chain::down(
+                            &format!("compact-rename:{}", tab.as_str()),
+                            event,
+                            window,
+                        ) >= 3
                     {
                         rename_emit.send(Msg::CloseOverlays, window, cx);
                         rename_emit.send(
