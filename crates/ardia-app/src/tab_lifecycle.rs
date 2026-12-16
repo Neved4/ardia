@@ -2701,7 +2701,9 @@ pub(crate) mod tests {
             After::FifteenMinutes,
             After::ThirtyMinutes,
             After::OneHour,
+            After::TwoHours,
             After::FourHours,
+            After::EightHours,
             After::TwelveHours,
             After::OneDay,
         ]
@@ -2715,7 +2717,9 @@ pub(crate) mod tests {
                 Some(15 * MINUTE_MS),
                 Some(30 * MINUTE_MS),
                 Some(60 * MINUTE_MS),
+                Some(120 * MINUTE_MS),
                 Some(240 * MINUTE_MS),
+                Some(480 * MINUTE_MS),
                 Some(720 * MINUTE_MS),
                 Some(1440 * MINUTE_MS)
             ]

@@ -544,7 +544,9 @@ const SLEEP_UNUSED: Options = &[
     ("15m", "15 minutes"),
     ("30m", "30 minutes"),
     ("1h", "1 hour"),
+    ("2h", "2 hours"),
     ("4h", "4 hours"),
+    ("8h", "8 hours"),
     ("12h", "12 hours"),
     ("24h", "1 day"),
 ];
