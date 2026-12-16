@@ -804,7 +804,7 @@ impl BrowserState {
             .closed
             .groups
             .iter()
-            .filter(|group| self.lists_closed_group_in(w, group))
+            .filter(|group| group.tabs.first().is_some_and(|tab| tab.profile_id == w.profile_id))
             .collect();
         groups.sort_by_key(|group| std::cmp::Reverse(group.closed_at));
         groups
