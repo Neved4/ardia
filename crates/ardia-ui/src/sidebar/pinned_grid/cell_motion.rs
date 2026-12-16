@@ -1,6 +1,6 @@
-use super::{AnyElement, IntoElement, Styled, TileCell, px, sidebar};
+use super::{AnyElement, Chrome, IntoElement, Styled, TabId, TileCell, folder_drop_ring, px, sidebar};
 use ardia_theme::motion::Spring;
-use gpui::{AnimationExt, SpringAnimation, SpringConfig};
+use gpui::{AnimationExt, ParentElement, SpringAnimation, SpringConfig, div};
 
 #[derive(Clone, Copy)]
 pub(super) struct CellMotion {
@@ -10,7 +10,7 @@ pub(super) struct CellMotion {
     pub(super) to_y: f32,
 }
 
-pub(super) fn animate_cell<E>(element: E, identity: &str, motion: Option<CellMotion>) -> AnyElement
+fn animate_cell<E>(element: E, identity: &str, motion: Option<CellMotion>) -> AnyElement
 where
     E: AnimationExt + IntoElement + Styled + 'static,
 {
@@ -52,7 +52,7 @@ fn same_cell(a: &TileCell, b: &TileCell) -> bool {
     }
 }
 
-pub(super) fn cell_identity(cell: &TileCell) -> String {
+fn cell_identity(cell: &TileCell) -> String {
     match cell {
         TileCell::Tab(tab) => format!("tab:{}", tab.id.as_str()),
         TileCell::Folder { folder, .. } => format!("folder:{}", folder.id),
@@ -86,4 +86,27 @@ pub(super) fn cell_motion(
         to_x,
         to_y,
     })
+}
+
+pub(super) fn render(
+    c: &Chrome,
+    cell: &TileCell,
+    element: AnyElement,
+    ring: Option<(TabId, f32)>,
+    motion: Option<CellMotion>,
+) -> AnyElement {
+    let element = match ring {
+        Some((head, shown)) => div()
+            .relative()
+            .flex_none()
+            .child(folder_drop_ring(c, &head, shown))
+            .child(element)
+            .into_any_element(),
+        None => element,
+    };
+    animate_cell(
+        div().relative().flex_none().child(element),
+        &cell_identity(cell),
+        motion,
+    )
 }

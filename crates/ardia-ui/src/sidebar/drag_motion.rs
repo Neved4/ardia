@@ -665,7 +665,6 @@ pub fn busy(window: &str) -> bool {
         || SETTLES.with(|s| s.borrow().contains_key(window))
 }
 
-
 pub fn incoming_room(window: &str, tab: &TabId, above: f32, below: f32, now: Instant) -> RowRoom {
     INCOMING.with(|cell| {
         let mut rooms = cell.borrow_mut();

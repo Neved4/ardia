@@ -1856,7 +1856,6 @@ fn note_drop_aim(window: &str) {
     }
 }
 
-
 fn edge_may_hop(s: &ActiveDrag) -> bool {
     s.grip.lift.is_lifted() && !s.aim.over_tiles && s.profiles.dot.is_none() && !drags_split(s)
 }
@@ -3541,7 +3540,10 @@ pub fn settle_after(
     let tile_cells_until = (!cancel
         && state.kind == DragKind::Tile
         && state.aim.over_tiles
-        && matches!(state.aim.spot, Some(DropSpot::Tile(_) | DropSpot::Folder(..))))
+        && matches!(
+            state.aim.spot,
+            Some(DropSpot::Tile(_) | DropSpot::Folder(..))
+        ))
     .then(|| {
         now + Duration::from_secs_f64(ardia_theme::motion::Spring::REORDER.settling_time(0.001))
     });

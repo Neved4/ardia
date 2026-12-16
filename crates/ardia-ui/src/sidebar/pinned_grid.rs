@@ -1,7 +1,7 @@
 mod cell_motion;
 pub(super) mod click;
 
-use cell_motion::{animate_cell, cell_identity, cell_motion};
+use cell_motion::cell_motion;
 
 use std::sync::Arc;
 
@@ -1531,93 +1531,92 @@ pub fn pinned_grid(
         slots.insert(at, GridSlot::Gap);
     }
     let window = c.window.id.as_str();
-    let rows = joined_rows(c, glass_group, &slots, columns, width, gap, |slot, seat, slot_index| {
-        let GridSlot::Cell(cell) = slot else {
-            return gap_tile(width);
-        };
-        let ring = cell_head(cell).and_then(|head| {
-            rings
-                .iter()
-                .find(|(h, _)| h == head)
-                .map(|(h, v)| (h.clone(), *v))
-        });
-        let seat_bits = seat.map_or(0u64, |s| {
-            1 | (u64::from(s.first) << 1) | (u64::from(s.last) << 2) | (u64::from(s.open) << 3)
-        });
-        let tab_status = |tab: &Arc<Tab>| {
-            let cap = match c.host.tab_capture(&tab.id) {
-                None => 0u64,
-                Some(crate::host_data::CaptureBadge::Recording) => 1,
-                Some(crate::host_data::CaptureBadge::Screen) => 2,
+    let rows = joined_rows(
+        c,
+        glass_group,
+        &slots,
+        columns,
+        width,
+        gap,
+        |slot, seat, slot_index| {
+            let GridSlot::Cell(cell) = slot else {
+                return gap_tile(width);
             };
-            let peek_ptr = crate::content::peek_overlay::peek_opened_from(c.state, &tab.id)
-                .map_or(0u64, |peeked| peeked as *const Tab as usize as u64);
-            cap | (u64::from(c.host.media_pip_open(&tab.id)) << 2)
-                | (u64::from(
-                    crate::sidebar::tile_letters::open_tab(window).as_ref() == Some(&tab.id),
-                ) << 3)
-                    ^ peek_ptr.rotate_left(17)
-        };
-        let (tabs_hash, tile_live) = match cell {
-            TileCell::Tab(tab) => (
-                crate::window::parts::tab_deps([tab]) ^ tab_status(tab).rotate_left(41),
-                crate::sidebar::tab_row::list_in_motion(c)
-                    || ring.is_some()
-                    || crate::sidebar::tab_badge_motion::tab_in_motion(window, &tab.id),
-            ),
-            TileCell::Folder { folder, members } => {
-                let open_bit = u64::from(folders::folder_open(&c.window.id, &folder.id));
-                let status_bits = members.iter().enumerate().fold(0u64, |acc, (i, t)| {
-                    acc ^ tab_status(t).rotate_left((i * 5) as u32)
-                });
-                (
-                    crate::window::parts::tab_deps(members.iter())
-                        ^ open_bit.rotate_left(41)
-                        ^ status_bits.rotate_left(45),
+            let ring = cell_head(cell).and_then(|head| {
+                rings
+                    .iter()
+                    .find(|(h, _)| h == head)
+                    .map(|(h, v)| (h.clone(), *v))
+            });
+            let seat_bits = seat.map_or(0u64, |s| {
+                1 | (u64::from(s.first) << 1) | (u64::from(s.last) << 2) | (u64::from(s.open) << 3)
+            });
+            let tab_status = |tab: &Arc<Tab>| {
+                let cap = match c.host.tab_capture(&tab.id) {
+                    None => 0u64,
+                    Some(crate::host_data::CaptureBadge::Recording) => 1,
+                    Some(crate::host_data::CaptureBadge::Screen) => 2,
+                };
+                let peek_ptr = crate::content::peek_overlay::peek_opened_from(c.state, &tab.id)
+                    .map_or(0u64, |peeked| peeked as *const Tab as usize as u64);
+                cap | (u64::from(c.host.media_pip_open(&tab.id)) << 2)
+                    | (u64::from(
+                        crate::sidebar::tile_letters::open_tab(window).as_ref() == Some(&tab.id),
+                    ) << 3)
+                        ^ peek_ptr.rotate_left(17)
+            };
+            let (tabs_hash, tile_live) = match cell {
+                TileCell::Tab(tab) => (
+                    crate::window::parts::tab_deps([tab]) ^ tab_status(tab).rotate_left(41),
                     crate::sidebar::tab_row::list_in_motion(c)
                         || ring.is_some()
-                        || members.iter().any(|t| {
-                            crate::sidebar::tab_badge_motion::tab_in_motion(window, &t.id)
-                        }),
-                )
-            }
-        };
-        let tile_deps = tabs_hash
-            ^ u64::from(width.to_bits()).rotate_left(7)
-            ^ glass_group.rotate_left(13)
-            ^ scale.bits().rotate_left(23)
-            ^ seat_bits.rotate_left(31);
-        let (cell_owned, drops_owned) = ((*cell).clone(), drops.clone());
-        let motion = animate
-            .then(|| cell_motion(&all, cell, slot_index, columns, width))
-            .flatten();
-        let tile_key = match cell {
-            TileCell::Tab(t) => row_key("tile", t.id.as_str()),
-            TileCell::Folder { folder, .. } => row_key("tile:folder", &folder.id),
-        };
-        let element = div()
-            .flex_none()
-            .w(px(width))
-            .h(px(sidebar::pinned_tile_height()))
-            .child(crate::window::parts::sidebar_part(
-                c,
-                tile_key,
-                tile_deps,
-                tile_live,
-                move |c| cell_element(c, glass_group, &cell_owned, width, &drops_owned, seat),
-            ))
-            .into_any_element();
-        let element = match ring {
-            Some((head, shown)) => div()
-                .relative()
+                        || crate::sidebar::tab_badge_motion::tab_in_motion(window, &tab.id),
+                ),
+                TileCell::Folder { folder, members } => {
+                    let open_bit = u64::from(folders::folder_open(&c.window.id, &folder.id));
+                    let status_bits = members.iter().enumerate().fold(0u64, |acc, (i, t)| {
+                        acc ^ tab_status(t).rotate_left((i * 5) as u32)
+                    });
+                    (
+                        crate::window::parts::tab_deps(members.iter())
+                            ^ open_bit.rotate_left(41)
+                            ^ status_bits.rotate_left(45),
+                        crate::sidebar::tab_row::list_in_motion(c)
+                            || ring.is_some()
+                            || members.iter().any(|t| {
+                                crate::sidebar::tab_badge_motion::tab_in_motion(window, &t.id)
+                            }),
+                    )
+                }
+            };
+            let tile_deps = tabs_hash
+                ^ u64::from(width.to_bits()).rotate_left(7)
+                ^ glass_group.rotate_left(13)
+                ^ scale.bits().rotate_left(23)
+                ^ seat_bits.rotate_left(31);
+            let (cell_owned, drops_owned) = ((*cell).clone(), drops.clone());
+            let motion = animate
+                .then(|| cell_motion(&all, cell, slot_index, columns, width))
+                .flatten();
+            let tile_key = match cell {
+                TileCell::Tab(t) => row_key("tile", t.id.as_str()),
+                TileCell::Folder { folder, .. } => row_key("tile:folder", &folder.id),
+            };
+            let element = div()
                 .flex_none()
-                .child(folder_drop_ring(c, &head, shown))
-                .child(element)
-                .into_any_element(),
-            None => element,
-        };
-        animate_cell(div().relative().flex_none().child(element), &cell_identity(cell), motion)
-    });
+                .w(px(width))
+                .h(px(sidebar::pinned_tile_height()))
+                .child(crate::window::parts::sidebar_part(
+                    c,
+                    tile_key,
+                    tile_deps,
+                    tile_live,
+                    move |c| cell_element(c, glass_group, &cell_owned, width, &drops_owned, seat),
+                ))
+                .into_any_element();
+            cell_motion::render(c, cell, element, ring, motion)
+        },
+    );
     let resting = target.clone().aim_resting();
     div()
         .id("pinned-grid")
