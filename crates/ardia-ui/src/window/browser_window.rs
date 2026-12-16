@@ -6715,6 +6715,7 @@ impl BrowserWindowView {
                 let modifiers = event.keystroke.modifiers;
                 if event.keystroke.key == "c"
                     && (modifiers.platform || modifiers.control)
+                    && !view.rename_input.focus_handle(cx).is_focused(window)
                     && view.state.compact_address_in(view.window_id.as_str())
                     && view
                         .ui
