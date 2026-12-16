@@ -1675,6 +1675,7 @@ if (opt.quick) {
 }
 const only = new Set(opt.only.split(",").map((p) => p.trim()).filter(Boolean));
 for (const p of only) if (!PHASES.includes(p)) fail(`--only: no phase "${p}"; phases: ${PHASES.join(", ")}`);
+if (opt.quick && only.has("sleepwake")) fail("--only sleepwake needs a one-tab session. Run it without --quick");
 if (only.has("launch") && only.has("launch-five")) fail("run --only launch and --only launch-five separately so the launch sessions stay distinct");
 if (only.has("frames") || only.has("framecounts")) opt.seed ??= "big";
 if (opt.seed && opt.seed !== "big") fail(`--seed: only "big" exists, got "${opt.seed}"`);
