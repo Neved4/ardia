@@ -12,56 +12,13 @@ use ardia_state::{BrowserState, GroupId, ProfileId, TabId, WindowId};
 use serde_json::{Map, Value, json};
 
 use super::small::arrange_window;
+use super::{Look, PinValue, look_value, pin_value, text};
 use super::{
     GROUP_LOOK, PIN_GROUP, PIN_NEST_GROUP, PIN_NEST_TAB, PIN_ORDER, PIN_ROW, PIN_TAB, ROW,
     anchor_in, home_window, looked_color, marked_tile, new_group_id, new_tab_id, pin_sync,
     synced_home,
 };
 use crate::adapters::CycleContext;
-
-#[derive(Clone, Debug)]
-struct PinValue {
-    g: Option<String>,
-    u: String,
-    t: Option<String>,
-    i: Option<String>,
-    ti: String,
-    pos: String,
-}
-
-#[derive(Clone, Debug)]
-struct Look {
-    n: String,
-    i: Option<String>,
-    c: Option<Value>,
-    pos: Option<String>,
-    p: Option<String>,
-}
-
-fn text(v: &Value, key: &str) -> Option<String> {
-    v.get(key).and_then(Value::as_str).map(str::to_owned)
-}
-
-fn pin_value(v: &Value) -> PinValue {
-    PinValue {
-        g: text(v, "g"),
-        u: ardia_state::tabs::app_new_tab_address(text(v, "u").unwrap_or_default()),
-        t: text(v, "t"),
-        i: text(v, "i"),
-        ti: text(v, "ti").unwrap_or_default(),
-        pos: text(v, "pos").unwrap_or_default(),
-    }
-}
-
-fn look_value(v: &Value) -> Look {
-    Look {
-        n: text(v, "n").unwrap_or_default(),
-        i: text(v, "i"),
-        c: v.get("c").cloned(),
-        pos: text(v, "pos"),
-        p: text(v, "p"),
-    }
-}
 
 #[derive(Clone, Debug)]
 struct Slot {
