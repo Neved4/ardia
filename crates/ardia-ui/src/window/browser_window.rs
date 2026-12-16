@@ -1278,9 +1278,15 @@ impl BrowserWindowView {
 
     fn settle_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let find_open = self.find_target().is_some_and(|t| t.live.find.open);
+        let inline_address_focused = self
+            .ui
+            .compact_address
+            .as_ref()
+            .is_some_and(|address| address.phase == Phase::InlineEdit);
         let stranded = (self.find_input.focus_handle(cx).is_focused(window) && !find_open)
             || (self.replace_input.focus_handle(cx).is_focused(window) && !find_open)
-            || (self.panel.input.focus_handle(cx).is_focused(window) && !self.panel.is_open())
+            || (self.panel.input.focus_handle(cx).is_focused(window) && !self.panel.is_open()
+                && !inline_address_focused)
             || (self.rename_input.focus_handle(cx).is_focused(window) && self.ui.rename.is_none());
         if stranded {
             self.refocus_page(window, cx);
