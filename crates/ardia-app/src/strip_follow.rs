@@ -37,8 +37,6 @@ pub struct StripFollow {
     echoes: HashMap<WindowId, VecDeque<(EngineTabId, Instant)>>,
     switches: HashMap<WindowId, Switch>,
     clicks: HashMap<WindowId, (TabId, TabId, Instant)>,
-    last_adoption_sweep: Option<Instant>,
-    adopted: HashMap<EngineTabId, (WindowId, Instant)>,
     inserted: VecDeque<(EngineTabId, Instant)>,
     closing_shown: HashMap<WindowId, Instant>,
 }
@@ -74,24 +72,6 @@ impl StripFollow {
         }
     }
 
-    pub fn adopted(&mut self, window: WindowId, tab: EngineTabId, now: Instant) {
-        if self
-            .last_adoption_sweep
-            .is_none_or(|last| now.saturating_duration_since(last) >= ECHO_WINDOW)
-        {
-            self.adopted
-                .retain(|_, (_, at)| now.saturating_duration_since(*at) <= ECHO_WINDOW);
-            self.last_adoption_sweep = Some(now);
-        }
-        self.adopted.insert(tab, (window, now));
-    }
-
-    pub fn take_adoption(&mut self, window: &WindowId, tab: EngineTabId, now: Instant) -> bool {
-        self.adopted.remove(&tab).is_some_and(|(target, at)| {
-            target == *window && now.saturating_duration_since(at) <= ECHO_WINDOW
-        })
-    }
-
     pub fn inserted(&mut self, tab: EngineTabId, now: Instant) {
         self.inserted
             .retain(|(_, at)| now.saturating_duration_since(*at) <= ECHO_WINDOW);
@@ -112,7 +92,6 @@ impl StripFollow {
     }
 
     pub fn sent(&mut self, window: &WindowId, tab: EngineTabId, now: Instant) {
-        self.adopted.remove(&tab);
         let queue = self.echoes.entry(window.clone()).or_default();
         queue.retain(|(_, at)| now.saturating_duration_since(*at) <= ECHO_WINDOW);
         if queue.len() >= MAX_ECHOES {
@@ -213,7 +192,6 @@ impl StripFollow {
     }
 
     pub fn forget(&mut self, window: &WindowId) {
-        self.adopted.retain(|_, (target, _)| target != window);
         self.echoes.remove(window);
         self.switches.remove(window);
         self.clicks.remove(window);
@@ -262,34 +240,6 @@ mod tests {
 
     fn tab(n: u64) -> EngineTabId {
         EngineTabId::from_raw(n).expect("a nonzero id")
-    }
-
-    #[test]
-    fn selecting_an_adopted_tab_consumes_the_requested_activation() {
-        let w = WindowId::new("w");
-        let now = Instant::now();
-        let mut f = StripFollow::default();
-        f.adopted(w.clone(), tab(1), now);
-        f.sent(&w, tab(1), now);
-        assert!(!f.take_adoption(&w, tab(1), now));
-        assert!(f.is_echo(&w, tab(1), now));
-        assert!(!f.awaiting_echo(&w, now));
-    }
-
-    #[test]
-    fn background_adoptions_are_consumed_once_even_for_large_merges() {
-        let w = WindowId::new("w");
-        let now = Instant::now();
-        let mut f = StripFollow::default();
-        for n in 1..=500 {
-            f.adopted(w.clone(), tab(n), now);
-        }
-        for n in (1..=500).rev() {
-            assert!(f.take_adoption(&w, tab(n), now));
-            assert!(!f.take_adoption(&w, tab(n), now));
-        }
-        f.adopted(w.clone(), tab(1), now);
-        assert!(!f.take_adoption(&w, tab(1), now + ECHO_WINDOW + Duration::from_secs(1)));
     }
 
     #[test]
