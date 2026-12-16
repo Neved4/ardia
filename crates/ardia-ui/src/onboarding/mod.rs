@@ -11,8 +11,8 @@ mod screens;
 pub mod section_pager;
 pub mod setup_code;
 mod setup_screen;
-mod slots;
 mod skip_setup;
+mod slots;
 pub mod source;
 pub mod tour;
 

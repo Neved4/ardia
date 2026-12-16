@@ -12,7 +12,6 @@ use crate::primitives::theme_bridge::hsla;
 use crate::primitives::{controls::shadow, hover_fill::pressed_scale};
 use crate::scale::px;
 
-
 pub const COLUMN: f32 = 432.0;
 pub const COLUMN_PAD: f32 = 32.0;
 pub const TITLE_BAR: f32 = 46.0;
