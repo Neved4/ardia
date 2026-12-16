@@ -1190,6 +1190,7 @@ impl AppCoordinator {
         for (window, engine_window) in gone {
             let homed = self.bridge.lock().tabs_in_window(&window);
             if homed.iter().any(|tab| state.tabs.contains_key(tab)) {
+                self.bridge.lock().shown.remove(&window);
                 continue;
             }
             for tab in &homed {
@@ -3352,6 +3353,7 @@ mod little_frame_tests {
         let state = app.store().snapshot();
         let engine = app.engine().unwrap();
         app.close_vanished_windows(&state, &engine);
+        assert!(!app.bridge.lock().shown.contains_key(&source));
         assert_eq!(app.engine_window(&source), Some(native));
         assert_eq!(app.engine_tab(&moved), Some(page));
         app.adopt_moved_tabs(&state, &engine);
