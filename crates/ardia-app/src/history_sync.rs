@@ -87,16 +87,25 @@ fn decode_history_snapshot(raw: &str) -> EngineResult<(Vec<HistoryEntry>, bool)>
     match serde_json::from_str::<WireHistoryReply>(raw) {
         Ok(reply) => {
             let complete = reply.entries.len() < MAX_ENTRIES;
-            let entries = reply.entries.into_iter().take(MAX_ENTRIES)
-                .filter_map(WireHistoryRow::into_entry).collect();
+            let entries = reply
+                .entries
+                .into_iter()
+                .take(MAX_ENTRIES)
+                .filter_map(WireHistoryRow::into_entry)
+                .collect();
             Ok((entries, complete))
         }
-        Err(_) => ardia_engine::services::parse_service_reply("ac_history_query", Some(raw))
-            .map(|answer| {
-                let complete = answer.get("entries").and_then(Value::as_array)
-                    .is_some_and(|rows| rows.len() < MAX_ENTRIES);
-                (engine_entries(&answer), complete)
-            }),
+        Err(_) => {
+            ardia_engine::services::parse_service_reply("ac_history_query", Some(raw)).map(
+                |answer| {
+                    let complete = answer
+                        .get("entries")
+                        .and_then(Value::as_array)
+                        .is_some_and(|rows| rows.len() < MAX_ENTRIES);
+                    (engine_entries(&answer), complete)
+                },
+            )
+        }
     }
 }
 
@@ -225,6 +234,18 @@ fn merge_delta(
                 }
             }
             merged
+        } else if let Some(base) = expected.and_then(|history| history.get(&entry.url)) {
+            // The refresh removed this engine row. Keep only visits added after it started.
+            let mut visit = entry.clone();
+            visit
+                .visit_times
+                .retain(|time| !base.visit_times.contains(time));
+            visit.visits = visit.visits.saturating_sub(base.visits);
+            if visit.visits == 0 && visit.visit_times.is_empty() {
+                continue;
+            }
+            visit.visits = visit.visits.max(visit.visit_times.len() as u32);
+            visit
         } else {
             entry.clone()
         };
@@ -389,8 +410,13 @@ impl AppCoordinator {
                 continue;
             };
             let expected = state.history_of(profile).cloned();
-            let known_engine_urls = self.bridge.lock().engine_history_urls
-                .get(&load.engine).cloned().unwrap_or_default();
+            let known_engine_urls = self
+                .bridge
+                .lock()
+                .engine_history_urls
+                .get(&load.engine)
+                .cloned()
+                .unwrap_or_default();
             let watch = Services::new(engine.as_ref(), &profile_dir)
                 .history()
                 .watch();
@@ -410,23 +436,35 @@ impl AppCoordinator {
                 let observed_urls = Arc::new(parking_lot::Mutex::new(None));
                 let prepared_urls = Arc::clone(&observed_urls);
                 let result = match answer {
-                    Ok(raw) => load.apply(&me, move |base| {
-                        let raw = String::from_utf8_lossy(&raw);
-                        let (engine, complete) = decode_history_snapshot(&raw)?;
-                        let mut urls: std::collections::HashSet<_> = engine.iter()
-                            .map(|entry| ardia_state::omnibox::suggest::page_key(&entry.url))
-                            .collect();
-                        let kept = base.into_iter().flat_map(History::entries).filter(|entry| {
-                            let key = ardia_state::omnibox::suggest::page_key(&entry.url);
-                            !complete || !known_engine_urls.contains(&key) || urls.contains(&key)
-                        });
-                        let history = History::from_entries(merged_history(engine, kept));
-                        if !complete {
-                            urls.extend(known_engine_urls);
-                        }
-                        *prepared_urls.lock() = Some(urls);
-                        Ok(Arc::new(history))
-                    }, expected).await,
+                    Ok(raw) => {
+                        load.apply(
+                            &me,
+                            move |base| {
+                                let raw = String::from_utf8_lossy(&raw);
+                                let (engine, complete) = decode_history_snapshot(&raw)?;
+                                let mut urls: std::collections::HashSet<_> = engine
+                                    .iter()
+                                    .map(|entry| ardia_state::omnibox::suggest::page_key(&entry.url))
+                                    .collect();
+                                let kept =
+                                    base.into_iter().flat_map(History::entries).filter(|entry| {
+                                        let key =
+                                            ardia_state::omnibox::suggest::page_key(&entry.url);
+                                        !complete
+                                            || !known_engine_urls.contains(&key)
+                                            || urls.contains(&key)
+                                    });
+                                let history = History::from_entries(merged_history(engine, kept));
+                                if !complete {
+                                    urls.extend(known_engine_urls);
+                                }
+                                *prepared_urls.lock() = Some(urls);
+                                Ok(Arc::new(history))
+                            },
+                            expected,
+                        )
+                        .await
+                    }
                     Err(problem) => Err(problem),
                 };
                 if matches!(&result, Ok(ReplaceLibraryOutcome::Applied))
@@ -645,6 +683,20 @@ mod tests {
         assert_eq!(delta.removed, ["https://old.example/"]);
         assert_eq!(delta.changed.len(), 1);
         assert!(merge_delta(built, Some(&base), &current).is_none());
+    }
+
+    #[test]
+    fn only_a_new_visit_survives_when_the_engine_row_disappears_during_load() {
+        let url = "https://removed.example/";
+        let mut base = History::default();
+        base.record_visit(url, "Old", None, 10);
+        let mut current = base.clone();
+        current.record_visit(url, "New", None, 20);
+
+        let refreshed = merge_delta(Arc::default(), Some(&base), &current).unwrap();
+        let entry = refreshed.get(url).unwrap();
+        assert_eq!(entry.visit_times, [20]);
+        assert_eq!(entry.visits, 1);
     }
 
     #[test]
