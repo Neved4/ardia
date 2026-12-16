@@ -11,7 +11,6 @@
   const matchesPattern = function (text) {
     return apply(regExpExec, this, [text]) !== null;
   };
-  const getAttributeOf = Element.prototype.getAttribute;
   const clock = window.performance;
   const eventTime = typeof Event === "function" &&
     Object.getOwnPropertyDescriptor(Event.prototype, "timeStamp")?.get;
@@ -746,6 +745,7 @@
   const fieldProviderKit = (env) => {
     const { document, send, guard, later, onReady, revealed, addListener, apply, FrameMutationObserver, setTimeout, addEventListener, requestAnimationFrame, isTop } = env;
     const { charCodeAt, promiseThen, imul, Detector, detect, toRGBA } = env.intrinsics;
+    const getAttributeOf = Element.prototype.getAttribute;
     const USERNAME_TOKEN = /(^|\s)(username|email|webauthn)(\s|$)/i;
     const ONE_TIME_CODE = /(^|\s)one-time-code(\s|$)/i;
     const USERNAME_HINT = /user|e-?mail|login|account/i;
