@@ -117,7 +117,7 @@ async function prepare(ctl, session, requests, probe, pid) {
   return { sleeping, baseline };
 }
 
-export async function measureMerge(ctl, closed, now = () => performance.now()) {
+export async function measureMerge(ctl, closed, now = () => performance.now(), complete = null) {
   const start = now();
   const reply = ctl.call("windows.merge", { window: "w-bench" }, 600000);
   if (!closed) {
@@ -129,6 +129,10 @@ export async function measureMerge(ctl, closed, now = () => performance.now()) {
   try {
     const end = await closed.promise;
     assert(end >= start, "source closed before merge");
+    if (complete) {
+      await complete();
+      return { elapsedMs: now() - start, reply };
+    }
     return { elapsedMs: end - start, reply };
   } finally {
     clearTimeout(timer);
@@ -164,7 +168,13 @@ async function run(app, session, probe, requests, visible, untilClose) {
     const loadBefore = loadavg();
     const before = usage(probe, child.pid);
     const offset = requests.length;
-    const { elapsedMs, reply } = await measureMerge(ctl, untilClose && closed);
+    const expectedTabs = new Set(session.tabs.map(t => t.id));
+    const complete = untilClose ? async () => until(async () => {
+      const [windows, tabs] = await Promise.all([ctl.must("windows"), ctl.must("tabs.list")]);
+      return !windows.some(window => window.id === "source") && tabs.length === expectedTabs.size &&
+        tabs.every(tab => expectedTabs.has(tab.id) && tab.window === "w-bench");
+    }, 180000) : null;
+    const { elapsedMs, reply } = await measureMerge(ctl, untilClose && closed, () => performance.now(), complete);
     await sleep(2000);
     const after = usage(probe, child.pid);
     const loadAfter = loadavg();
