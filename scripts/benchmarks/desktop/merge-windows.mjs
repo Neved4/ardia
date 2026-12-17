@@ -210,7 +210,11 @@ async function run(app, session, probe, requests, visible, untilClose) {
       await done;
       clearTimeout(timer);
     }
-    execFileSync("/usr/bin/trash", [dir]);
+    if (existsSync("/usr/bin/trash")) {
+      execFileSync("/usr/bin/trash", [dir]);
+    } else {
+      console.error("Leaving benchmark scratch directory because /usr/bin/trash is unavailable:", dir);
+    }
   }
 }
 
