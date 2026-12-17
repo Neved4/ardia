@@ -27,7 +27,7 @@ pub(super) fn same_tabs(left: &[TabId], right: &[TabId]) -> bool {
 }
 
 impl AppCoordinator {
-    pub(super) fn validate_merge_destination(&self, action: &Action) -> Result<(), ActionError> {
+    pub(super) fn prepare_close_request(&self, action: &Action) -> Result<(), ActionError> {
         if let Action::MergeAllWindows { window } = action
             && !self.can_receive_merged_tabs(window)
         {
@@ -35,6 +35,7 @@ impl AppCoordinator {
                 "the destination window isn't ready to receive tabs",
             ));
         }
+        self.note_close_request(action);
         Ok(())
     }
 
