@@ -45,7 +45,7 @@ export function usageDelta(before, after) {
 function usage(probe, pid) {
   const ids = [pid, ...descendants(pid, processRows()).map(p => p.pid)];
   const lines = execFileSync(probe, ["rusage", ...ids.map(String)], { encoding: "utf8" });
-  const samples = lines.trim().split("\n").map(line => JSON.parse(line));
+  const samples = lines.trim().split("\n").filter(Boolean).map(line => JSON.parse(line));
   assert(samples.some(p => p.pid === pid), "missing browser CPU sample");
   return samples;
 }
@@ -117,7 +117,25 @@ async function prepare(ctl, session, requests, probe, pid) {
   return { sleeping, baseline };
 }
 
-async function run(app, session, probe, requests, visible) {
+export async function measureMerge(ctl, closed, now = () => performance.now()) {
+  const start = now();
+  const reply = ctl.call("windows.merge", { window: "w-bench" }, 600000);
+  if (!closed) {
+    const response = await reply;
+    if (response.error) throw new Error(response.error.message);
+    return { elapsedMs: now() - start, reply };
+  }
+  const timer = setTimeout(() => closed.reject(new Error("source did not close")), 180000);
+  try {
+    const end = await closed.promise;
+    assert(end >= start, "source closed before merge");
+    return { elapsedMs: end - start, reply };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function run(app, session, probe, requests, visible, untilClose) {
   const dir = mkdtempSync(join(homedir(), ".merge-"));
   writeFileSync(join(dir, "session.json"), JSON.stringify(session));
   readyForGpui(dir);
@@ -132,31 +150,36 @@ async function run(app, session, probe, requests, visible) {
     ctl = await GpuiControl.open(dir, { alive: () => child.exitCode === null });
     const { sleeping, baseline } = await prepare(ctl, session, requests, probe, child.pid);
     const activations = [], navigations = [];
+    const closed = Promise.withResolvers();
     const events = createInterface({ input: ctl.s });
     events.on("line", line => {
       const message = JSON.parse(line);
+      if (message.event === "window.closed" && message.data.windowId === "source") closed.resolve(performance.now());
       if (message.event === "tab.activated") activations.push(message.data.tabId);
       if (message.event === "tab.navigated") navigations.push(message.data.tabId);
     });
-    await ctl.must("subscribe", { events: ["tab.activated", "tab.navigated"] });
+    const subscriptions = ["tab.activated", "tab.navigated"];
+    if (untilClose) subscriptions.push("window.closed");
+    await ctl.must("subscribe", { events: subscriptions });
     const loadBefore = loadavg();
     const before = usage(probe, child.pid);
     const offset = requests.length;
-    const start = performance.now();
-    const merged = await ctl.must("windows.merge", { window: "w-bench" }, 600000);
-    const elapsedMs = performance.now() - start;
+    const { elapsedMs, reply } = await measureMerge(ctl, untilClose && closed);
     await sleep(2000);
     const after = usage(probe, child.pid);
     const loadAfter = loadavg();
+    const { result: merged, error } = await reply;
+    const timedOut = error?.message === "Ardia didn't answer in time; the request may still run.";
+    if (error && !(untilClose && timedOut)) throw new Error(error.message);
     const tabs = await ctl.must("tabs.list");
     assert.deepEqual(new Set(tabs.map(t => t.id)), new Set(session.tabs.map(t => t.id)));
     assert(tabs.every(t => t.window === "w-bench"));
     const woken = tabs.filter(t => sleeping.has(t.id) && t.page !== "asleep").map(t => t.id);
     const loads = requests.slice(offset);
-    const keptSelection = merged.activeTab === "t-seed" && tabs.some(t => t.id === "t-seed" && t.active);
+    const keptSelection = (timedOut || merged.activeTab === "t-seed") && tabs.some(t => t.id === "t-seed" && t.active);
     events.close();
     ctl.s.resume();
-    const result = { baseline, activations, navigations, elapsedMs, loadBefore, loadAfter, ...usageDelta(before, after), keptSelection, woken, loads };
+    const result = { untilClose, timedOut, baseline, activations, navigations, elapsedMs, loadBefore, loadAfter, ...usageDelta(before, after), keptSelection, woken, loads };
     if (sleeping.size && !woken.length) {
       const first = [...sleeping][0];
       const index = requests.length;
@@ -201,9 +224,9 @@ async function main() {
   const { values } = parseArgs({ options: {
     base: { type: "string" }, fix: { type: "string" }, out: { type: "string" },
     pairs: { type: "string", default: "10" }, tabs: { type: "string", default: "10,50,100,250,500" },
-    workload: { type: "string", default: "both" }, visible: { type: "boolean", default: false }, help: { type: "boolean" },
+    "until-close": { type: "boolean", default: false }, workload: { type: "string", default: "both" }, visible: { type: "boolean", default: false }, help: { type: "boolean" },
   } });
-  if (values.help) return console.log("node merge-windows.mjs --base Base.app --fix Fix.app --out DIR [--visible] [--workload mixed|awake|both] [--pairs 10] [--tabs 10,50,100,250,500]");
+  if (values.help) return console.log("node merge-windows.mjs --base Base.app --fix Fix.app --out DIR [--visible] [--until-close] [--workload mixed|awake|both] [--pairs 10] [--tabs 10,50,100,250,500]");
   assert(["mixed", "awake", "both"].includes(values.workload));
   const fractions = { mixed: [0.9], awake: [0], both: [0.9, 0] }[values.workload];
   const pairs = Number(values.pairs), sizes = values.tabs.split(",").map(Number);
@@ -230,7 +253,7 @@ async function main() {
       for (let pair = 0; pair < pairs; pair++) {
         for (const side of pair % 2 ? ["fix", "base"] : ["base", "fix"]) {
           requests.length = 0;
-          const row = { count, asleep, pair, side, visible: values.visible, ...await run(apps[side], session, probe, requests, values.visible) };
+          const row = { count, asleep, pair, side, visible: values.visible, ...await run(apps[side], session, probe, requests, values.visible, values["until-close"]) };
           appendFileSync(samples, JSON.stringify(row) + "\n");
           rows.push(row);
           console.error(count, asleep, pair, side, row.elapsedMs, row.woken.length, row.loads.length);

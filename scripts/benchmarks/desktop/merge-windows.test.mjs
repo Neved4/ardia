@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { seed, summary, usageDelta } from "./merge-windows.mjs";
+import { measureMerge, seed, summary, usageDelta } from "./merge-windows.mjs";
 
 test("both workloads start with the destination and an awake source page selected", () => {
   for (const n of [10, 50, 100, 250, 500]) for (const asleep of [0, 0.9 * n]) {
@@ -47,4 +47,21 @@ test("speedup compares medians and reports elapsed spread", () => {
   assert.equal(result.savedPercent, 75);
   assert.equal(result.base.wakes, 3);
   assert.equal(result.fix.requests, 0);
+});
+
+test("a control timeout alone never counts as a completed merge", async () => {
+  const ctl = { call: async () => ({ error: { message: "timeout" } }) };
+  await assert.rejects(measureMerge(ctl), /timeout/);
+  const closed = Promise.withResolvers();
+  const measurement = measureMerge(ctl, closed, () => 10);
+  closed.resolve(6010);
+  const { elapsedMs, reply } = await measurement;
+  assert.equal(elapsedMs, 6000);
+  assert.equal((await reply).error.message, "timeout");
+});
+
+test("a source closed before the request invalidates the sample", async () => {
+  const closed = Promise.withResolvers();
+  closed.resolve(9);
+  await assert.rejects(measureMerge({ call: async () => ({}) }, closed, () => 10), /before merge/);
 });
