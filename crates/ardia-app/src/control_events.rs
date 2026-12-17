@@ -3127,12 +3127,7 @@ mod tests {
             );
         }
         let prev = state.clone();
-        act(
-            &mut state,
-            Action::MergeAllWindows {
-                window: target,
-            },
-        );
+        act(&mut state, Action::MergeAllWindows { window: target });
         let all = diff(&prev, &state, &|_| true);
         let moved = prev
             .tabs
