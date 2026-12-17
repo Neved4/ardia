@@ -60,6 +60,28 @@ test("a control timeout alone never counts as a completed merge", async () => {
   assert.equal((await reply).error.message, "timeout");
 });
 
+test("until-close timing waits for adoption completion after the source closes", async () => {
+  const ctl = { call: async () => ({ error: { message: "timeout" } }) };
+  const closed = Promise.withResolvers();
+  const adopted = Promise.withResolvers();
+  let time = 10;
+  let completed = false;
+  const measurement = measureMerge(ctl, closed, () => time, async () => {
+    await adopted.promise;
+    completed = true;
+  });
+
+  closed.resolve(20);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(completed, false);
+
+  time = 35;
+  adopted.resolve();
+  const { elapsedMs } = await measurement;
+  assert.equal(completed, true);
+  assert.equal(elapsedMs, 25);
+});
+
 test("a source closed before the request invalidates the sample", async () => {
   const closed = Promise.withResolvers();
   closed.resolve(9);
