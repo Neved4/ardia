@@ -3096,7 +3096,7 @@ mod tests {
         use ardia_state::windows::WindowKind;
         let ids = IdGen::with_launch("diff");
         let mut state = BrowserState::from_session(SessionData::fresh(LoadOptions::default()), 1);
-        let mut act = |state: &mut BrowserState, action| {
+        let act = |state: &mut BrowserState, action| {
             let (next, out) = state.reduce(action, 2, &ids).unwrap();
             *state = next;
             out
@@ -3130,7 +3130,7 @@ mod tests {
         act(
             &mut state,
             Action::MergeAllWindows {
-                window: target.clone(),
+                window: target,
             },
         );
         let all = diff(&prev, &state, &|_| true);
