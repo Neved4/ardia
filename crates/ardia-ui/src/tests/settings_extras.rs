@@ -141,6 +141,11 @@ fn settings_lists_and_records_a_shortcut_for_each_profile(cx: &mut TestAppContex
     } else {
         "ctrl-alt-2"
     };
+    handle.with_view(cx, |view, _, cx| {
+        view.shortcut_query.clear();
+        cx.notify();
+    });
+    cx.run_until_parked();
     click(cx, handle.into(), "shortcuts-key-search");
     cx.simulate_keystrokes(handle.into(), new_tab_shortcut);
     cx.run_until_parked();
