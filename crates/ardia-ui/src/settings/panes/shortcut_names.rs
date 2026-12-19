@@ -57,6 +57,13 @@ pub(crate) fn shown_submenu(submenu: &str) -> String {
 
 pub(crate) const PROFILE_ROW_KEYWORDS: &str = "switch to profile";
 
+pub(crate) fn profile_row_keywords(id: &str) -> &'static str {
+    match id.split_once(':') {
+        Some((base, _)) if base == Command::NewTabInProfile.id() => "open new tab in profile",
+        _ => PROFILE_ROW_KEYWORDS,
+    }
+}
+
 pub(crate) fn fallback_path(id: &str) -> Vec<String> {
     if menu_path_id(id) == id {
         Vec::new()
