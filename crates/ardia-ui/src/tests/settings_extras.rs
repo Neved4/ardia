@@ -157,6 +157,11 @@ fn settings_lists_and_records_a_shortcut_for_each_profile(cx: &mut TestAppContex
     cx.run_until_parked();
 
     assert_eq!(default_keys(&new_tab), Shortcut::parse_glyphs("⇧⌘K"));
+    handle.with_view(cx, |view, _, cx| {
+        view.shortcut_query = "switch work".into();
+        cx.notify();
+    });
+    cx.run_until_parked();
     let selector: &'static str = format!("shortcut:{work}").leak();
     click(cx, handle.into(), selector);
     cx.simulate_keystrokes(handle.into(), &crate::tests::support::chord("cmd-shift-j"));
