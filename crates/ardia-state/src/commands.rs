@@ -2,6 +2,7 @@ use crate::macros::string_enum;
 
 string_enum!(Command {
     NewTab = "newTab",
+    NewTabInProfile = "newTabInProfile",
     NewWindow = "newWindow",
     NewIncognitoWindow = "newIncognitoWindow",
     NewLittleArdia = "newLittleArdia",
@@ -398,6 +399,7 @@ pub const COMMANDS: &[CommandSpec] = &[
     spec(Command::NewTab, "New Tab")
         .symbol("plus")
         .keys(&["⌘T"]),
+    spec(Command::NewTabInProfile, "New Tab in Profile").window(),
     spec(Command::NewWindow, "New Window")
         .symbol("macwindow")
         .keys(&["⌘N"]),

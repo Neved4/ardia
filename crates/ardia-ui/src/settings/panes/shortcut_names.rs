@@ -10,11 +10,21 @@ pub(crate) fn profile_shortcut_rows(
         .iter()
         .filter_map(|profile| {
             let name = &state.profiles.get(profile)?.name;
-            Some((
-                SharedString::from(format!("{}:{profile}", Command::SwitchProfile.id())),
-                SharedString::from(name.clone()),
-            ))
+            let rows = [Command::SwitchProfile, Command::NewTabInProfile]
+                .into_iter()
+                .map(|command| {
+                    (
+                        SharedString::from(format!("{}:{profile}", command.id())),
+                        SharedString::from(if command == Command::SwitchProfile {
+                            name.clone()
+                        } else {
+                            format!("New Tab in {name}")
+                        }),
+                    )
+                });
+            Some(rows)
         })
+        .flatten()
         .collect()
 }
 
@@ -55,6 +65,7 @@ pub(crate) fn fallback_path(id: &str) -> Vec<String> {
 pub(crate) fn menu_path_id(id: &str) -> &str {
     match id.split_once(':') {
         Some((base, _)) if base == Command::SwitchProfile.id() => Command::NextProfile.id(),
+        Some((base, _)) if base == Command::NewTabInProfile.id() => Command::NewTab.id(),
         _ => id,
     }
 }
