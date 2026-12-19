@@ -4,6 +4,9 @@ use indexmap::IndexMap;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
+#[path = "profile_shortcut.rs"]
+mod profile_shortcut;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Platform {
     Mac,
@@ -468,30 +471,7 @@ pub fn default_sources(platform: Platform, profiles: &[ProfileId]) -> Vec<Shortc
             keys,
             fixed: false,
         });
-        let new_tab_keys = if i < PROFILE_SHORTCUTS {
-            let digit = char::from_digit((i + 1) as u32, 10).unwrap_or('1');
-            let modifiers = if platform.is_mac() {
-                Modifiers {
-                    option: true,
-                    command: true,
-                    ..Modifiers::NONE
-                }
-            } else {
-                Modifiers {
-                    control: true,
-                    option: true,
-                    ..Modifiers::NONE
-                }
-            };
-            vec![Shortcut::new(Key::Char(digit), modifiers)]
-        } else {
-            Vec::new()
-        };
-        sources.push(ShortcutSource {
-            id: format!("{}:{profile}", Command::NewTabInProfile.id()),
-            keys: new_tab_keys,
-            fixed: false,
-        });
+        sources.push(profile_shortcut::new_tab_source(platform, profile, i));
         sources.push(ShortcutSource {
             id: format!("{}:{profile}", Command::NewLittleArdia.id()),
             keys: Vec::new(),
@@ -910,6 +890,8 @@ mod tests {
             defaults.command_for(&glyph("⌥⌘2")),
             Some("newTabInProfile:p-2")
         );
+        assert!(defaults.conflicts("newTabInProfile:p-2").is_empty());
+        assert_eq!(defaults.command_for(&glyph("⌥⌘9")), None);
         let windows = ShortcutMap::resolve(
             &default_sources(Platform::Windows, &profiles),
             &IndexMap::new(),
@@ -918,6 +900,8 @@ mod tests {
             windows.command_for(&glyph("⌃⌥2")),
             Some("newTabInProfile:p-2")
         );
+        assert!(windows.conflicts("newTabInProfile:p-2").is_empty());
+        assert_eq!(windows.command_for(&glyph("⌃⌥9")), None);
         let linux = ShortcutMap::resolve(
             &default_sources(Platform::Linux, &profiles),
             &IndexMap::new(),
@@ -926,6 +910,7 @@ mod tests {
             linux.command_for(&glyph("⌃⌥2")),
             Some("newTabInProfile:p-2")
         );
+        assert!(linux.conflicts("newTabInProfile:p-2").is_empty());
         assert_eq!(
             defaults.hint("reopenClosedTab", Platform::Mac).as_deref(),
             Some("⇧⌘T")

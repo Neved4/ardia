@@ -143,41 +143,6 @@ impl BrowserWindowView {
         self.open_panel(false, Some(String::new()), window, cx);
     }
 
-    fn open_new_tab_in_profile(
-        &mut self,
-        profile: ProfileId,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let home = self.host.new_tab_home(&self.window_id);
-        let before = self.active_tab().map(|tab| tab.id.clone());
-        self.dispatch(
-            Action::NewTab {
-                window: self.window_id.clone(),
-                tab: NewTab {
-                    url: home.url.clone(),
-                    profile: Some(profile.clone()),
-                    background: true,
-                    ..NewTab::default()
-                },
-            },
-            window,
-            cx,
-        );
-        let snapshot = self.host.store().snapshot();
-        let opened = snapshot.tabs.values().find(|tab| {
-            tab.window_id == self.window_id
-                && tab.profile_id == profile
-                && Some(&tab.id) != before.as_ref()
-        });
-        if let Some(tab) = opened
-            && home.waits
-        {
-            self.host.settle_new_tab_home(&self.window_id, &tab.id);
-        }
-        self.on_store(ardia_state::Topics::ALL, window, cx);
-    }
-
     fn open_window(&mut self, kind: WindowKind, window: &mut Window, cx: &mut Context<Self>) {
         let profile = self
             .state
@@ -1251,15 +1216,7 @@ impl BrowserWindowView {
                 }
             }
             Command::NewTabInProfile => {
-                if let Some(profile) = arg.map(ProfileId::new)
-                    && self.state.profile(profile.as_str()).is_some()
-                    && self
-                        .state
-                        .window(self.window_id.as_str())
-                        .is_some_and(|w| w.kind != WindowKind::Incognito)
-                {
-                    self.open_new_tab_in_profile(profile, window, cx);
-                }
+                self.open_new_tab_in_profile(arg, window, cx);
             }
             Command::NextProfile => {
                 if let Some(profile) = self.profile_step(1) {
