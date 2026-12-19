@@ -18,7 +18,10 @@ pub(crate) fn profile_shortcut_rows(
                         SharedString::from(if command == Command::SwitchProfile {
                             name.clone()
                         } else {
-                            format!("New Tab in {name}")
+                            crate::i18n::fill(
+                                crate::i18n::t("New Tab in {profile}"),
+                                &[("profile", name)],
+                            )
                         }),
                     )
                 });
