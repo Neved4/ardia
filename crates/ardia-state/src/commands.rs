@@ -1,8 +1,7 @@
 use crate::macros::string_enum;
 
 string_enum!(Command {
-    NewTab = "newTab",
-    NewTabInProfile = "newTabInProfile",
+    NewTab = "newTab", NewTabInProfile = "newTabInProfile",
     NewWindow = "newWindow",
     NewIncognitoWindow = "newIncognitoWindow",
     NewLittleArdia = "newLittleArdia",
