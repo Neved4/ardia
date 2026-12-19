@@ -12,7 +12,7 @@ pub(crate) fn profile_shortcut_rows(
             let name = &state.profiles.get(profile)?.name;
             let rows = [Command::SwitchProfile, Command::NewTabInProfile]
                 .into_iter()
-                .map(|command| {
+                .map(move |command| {
                     (
                         SharedString::from(format!("{}:{profile}", command.id())),
                         SharedString::from(if command == Command::SwitchProfile {

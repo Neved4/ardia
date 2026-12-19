@@ -37,8 +37,7 @@ pub(super) fn command_rows() -> impl Iterator<Item = ((usize, usize), SharedStri
     COMMANDS
         .iter()
         .filter(|spec| {
-            !listed_per_variant(spec.command.id())
-                && spec.command != Command::NewTabInProfile
+            !listed_per_variant(spec.command.id()) && spec.command != Command::NewTabInProfile
         })
         .map(|spec| {
             let id = spec.command.id();

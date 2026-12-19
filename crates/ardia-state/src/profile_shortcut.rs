@@ -1,7 +1,7 @@
 use crate::commands::Command;
 use crate::ids::ProfileId;
-use crate::shortcuts::{Modifiers, Platform, PROFILE_SHORTCUTS, Shortcut, ShortcutSource};
 use crate::shortcuts::Key;
+use crate::shortcuts::{Modifiers, PROFILE_SHORTCUTS, Platform, Shortcut, ShortcutSource};
 
 pub(super) fn new_tab_source(
     platform: Platform,
