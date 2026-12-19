@@ -119,13 +119,7 @@ fn settings_lists_and_records_a_shortcut_for_each_profile(cx: &mut TestAppContex
         rows.iter()
             .map(|row| (row.id.to_string(), row.title.to_string()))
             .collect::<Vec<_>>(),
-        vec![
-            (work.clone(), "Work".to_owned()),
-            (
-                format!("newTabInProfile:{}", state.profile_order[1]),
-                "New Tab in Work".to_owned(),
-            ),
-        ]
+        vec![(work.clone(), "Work".to_owned())]
     );
 
     handle.with_view(cx, |view, _, cx| {
@@ -140,6 +134,23 @@ fn settings_lists_and_records_a_shortcut_for_each_profile(cx: &mut TestAppContex
             .map(|row| row.id.to_string())
             .collect::<Vec<_>>(),
         vec![work.clone()]
+    );
+
+    let new_tab_shortcut = if Platform::current().is_mac() {
+        "cmd-opt-2"
+    } else {
+        "ctrl-alt-2"
+    };
+    click(cx, handle.into(), "shortcuts-key-search");
+    cx.simulate_keystrokes(handle.into(), new_tab_shortcut);
+    cx.run_until_parked();
+    let found = handle.read_view(cx, |view, _| crate::settings::panes::shortcut_entries(view));
+    assert_eq!(
+        found
+            .iter()
+            .map(|row| row.id.to_string())
+            .collect::<Vec<_>>(),
+        vec![format!("newTabInProfile:{}", state.profile_order[1])]
     );
 
     handle.with_view(cx, |view, _, cx| {
