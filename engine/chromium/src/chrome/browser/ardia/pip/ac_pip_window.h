@@ -61,6 +61,7 @@ class ArdiaVideoOverlayWindow : public VideoOverlayWindowViews {
   void SetUpViews() override;
 
   void OnCloseButtonPressed();
+  void ToggleFullscreen();
   void HideIdleControlsUnlessPointerOnControl();
   void MaybeSaveBounds();
   void SavePendingBounds();
@@ -71,6 +72,7 @@ class ArdiaVideoOverlayWindow : public VideoOverlayWindowViews {
   base::TimeDelta ac_hide_fade_;
   base::OneShotTimer ac_hide_timer_;
   std::optional<gfx::Rect> ac_pending_bounds_;
+  std::optional<gfx::Rect> ac_fullscreen_restore_bounds_;
   std::optional<gfx::Rect> ac_opening_work_area_;
   base::OneShotTimer ac_save_bounds_timer_;
 #if BUILDFLAG(IS_MAC)
