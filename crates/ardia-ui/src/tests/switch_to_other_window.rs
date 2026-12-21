@@ -114,6 +114,10 @@ fn command_bar_prefers_matching_tab_copy_in_its_window(cx: &mut TestAppContext) 
         })
         .map(|tab| tab.id.clone())
         .expect("the pinned tab is mirrored into the other window");
+    let other_active = state
+        .active_tab(other.as_str())
+        .map(|tab| tab.id.clone())
+        .expect("the other window has an active tab");
     let blank = bar_into_blank(&browser, cx);
     browser.act(
         cx,
@@ -134,7 +138,11 @@ fn command_bar_prefers_matching_tab_copy_in_its_window(cx: &mut TestAppContext) 
     );
     assert_eq!(
         state.active_tab(other.as_str()).map(|t| t.id.clone()),
-        Some(remote)
+        Some(other_active)
+    );
+    assert_eq!(
+        state.tab(remote.as_str()).map(|tab| tab.window_id.clone()),
+        Some(other)
     );
     assert_eq!(state.focus_order.first(), Some(&browser.window));
     assert_eq!(raised(&browser), vec![browser.window.clone()]);
