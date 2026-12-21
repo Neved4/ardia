@@ -21,9 +21,7 @@ pub fn tab_in_window(state: &BrowserState, tab: &TabId, window: &WindowId) -> Ta
         .tabs
         .values()
         .find(|candidate| {
-            candidate.window_id == *window
-                && candidate.profile_id == selected.profile_id
-                && candidate.pin_key() == selected.pin_key()
+            candidate.window_id == *window && candidate.pin_key() == selected.pin_key()
         })
         .map_or_else(|| tab.clone(), |candidate| candidate.id.clone())
 }
