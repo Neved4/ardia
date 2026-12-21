@@ -1144,7 +1144,8 @@ pub fn tab_row(c: &Chrome, tab: &Arc<Tab>, depth: usize) -> AnyElement {
     let active = c.is_active(&tab.id);
     let selected = !active && c.is_selected(&tab.id);
     let renaming = c.renaming_tab(&tab.id);
-    let compact_row = active && c.state.compact_address_in(c.window.id.as_str());
+    let compact_mode = c.state.compact_address_in(c.window.id.as_str());
+    let compact_row = active && compact_mode;
     let compact_url_editing = compact_row
         && compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id)
             == Some(Phase::InlineEdit);
@@ -1198,6 +1199,11 @@ pub fn tab_row(c: &Chrome, tab: &Arc<Tab>, depth: usize) -> AnyElement {
     let defer_pick =
         c.layout.peek.is_some() || holds_selection(c, &tab.id) || shows_another_split(c, &tab.id);
     let mut fill = row_look::row_fill(c, active, selected);
+    if compact_mode {
+        fill.rest = None;
+        fill.border = None;
+        fill.glow = false;
+    }
     if active
         && crate::sidebar::active_indicator::vertical_gliding_to(
             c.window.id.as_str(),
@@ -1219,6 +1225,12 @@ pub fn tab_row(c: &Chrome, tab: &Arc<Tab>, depth: usize) -> AnyElement {
         Vec::new()
     };
     let row = paint_row(row, fill, glow, !renaming, Some(hovered))
+        .when(compact_mode && c.look.glass && active, |this| {
+            this.child(crate::sidebar::address_field_glass(
+                c,
+                crate::primitives::glass_states::GlassStates::HOVER_ONLY,
+            ))
+        })
         .when_some(container, |this, mark| {
             this.child(
                 row_look::container_wash(mark, row_look::chrome_radius()).debug_selector({

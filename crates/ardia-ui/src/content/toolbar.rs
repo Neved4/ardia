@@ -34,11 +34,6 @@ mod trailing;
 use crate::chrome_slots::{self, SlotId};
 use trailing::{leading_width, slot_needed, trailing, trailing_row};
 
-pub use incognito::{
-    IncognitoCuePlacement, floating_incognito_overlay, incognito_cue_placement,
-    inline_incognito_pill, pane_owns_incognito, shows_incognito_badge,
-    shows_incognito_badge_for_active, toolbar_incognito_owner,
-};
 pub(crate) use little_extensions::LittleExtensions;
 use pane::pane_buttons;
 pub use pane::{
@@ -932,7 +927,7 @@ fn address(
             .as_ref()
             .is_some_and(|(expanded, open, _)| *open && expanded == &tab.id);
     if compact_top_app_expanded {
-        return div().into_any_element();
+        return (div().into_any_element(), PaneOverflow::default());
     }
     let ink = &bar.ink;
     let row = bar.row;

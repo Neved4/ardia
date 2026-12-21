@@ -3,6 +3,7 @@ pub use new_tab_command_bar::new_tab_command_bar;
 
 use crate::primitives::theme_bridge::hsla;
 use crate::primitives::tokens::radius;
+use crate::primitives::icons::{Icon, icon};
 use gpui::{AnyElement, Hsla, IntoElement, ParentElement, Styled, div, prelude::*, relative};
 
 use crate::look::Palette;
@@ -98,6 +99,13 @@ const SWITCHER_ROW: f32 = 9.;
 const RESULT_LINES: [f32; 2] = [0.9, 0.6];
 const PREVIEW_SCALE: f32 = 0.5;
 const GAP: f32 = ardia_theme::tokens::space::XS;
+const PAGE_LINES: [f32; 5] = [0.9, 0.75, 0.85, 0.6, 0.8];
+const PAGE_PAD: f32 = 6.0;
+const BELOW_TOOLBAR: f32 = 22.0;
+const SCROLL_MARK: f32 = 10.0;
+const STRIP: f32 = 3.0;
+const STRIP_TOP: f32 = 3.0;
+const STRIP_INSET: f32 = 3.0;
 const SWITCHER_CARD: f32 = 24.;
 const COMMAND_FIELD: f32 = 10.;
 const LINE: f32 = 4.;

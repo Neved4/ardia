@@ -4674,7 +4674,8 @@ impl BrowserWindowView {
                 },
                 address: crate::window::layout::AddressChrome::of(
                     self.state.minimalism_in(id),
-                    ardia_theme::theme_look::hides("addressField")
+                    self.state.compact_address_in(id)
+                        || ardia_theme::theme_look::hides("addressField")
                         || ardia_theme::theme_look::address_field_bottom(),
                 ),
                 window_radius: corner.windowed,

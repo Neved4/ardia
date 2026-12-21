@@ -1616,7 +1616,7 @@ pub fn pinned_grid(
             .position(|candidate| cell_head(candidate) == cell_head(cell));
         let expanded_row = expanded_index.and_then(|expanded| {
             let current = current_index?;
-            (current / columns == expanded / columns).then_some(())
+            (current / fit.columns == expanded / fit.columns).then_some(())
         });
         let target_expansion = top_app_expansion.as_ref().and_then(|(tab, open, epoch)| {
             (cell_head(cell) == Some(tab)).then_some(TopAppTileExpansion {
@@ -1624,7 +1624,7 @@ pub fn pinned_grid(
                 epoch: *epoch,
                 grid_width: inner_width,
                 tile_left: current_index
-                    .map(|index| (index % columns) as f32 * gap)
+                    .map(|index| (index % fit.columns) as f32 * fit.gap)
                     .unwrap_or(0.0),
             })
         });
@@ -1735,7 +1735,6 @@ pub fn pinned_grid(
         .on_drag_move(drag::link_left_rows(c))
         .on_drop(drag::tile_link_drop(c))
         .children(rows)
-        .when_some(expanded_bubble, |this, bubble| this.child(bubble))
         .when_some(glide.height, |this, height| this.h(px(height)))
         .when(
             rings_moving || reflow.moving() || glide.moving() || transition_moving,

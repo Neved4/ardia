@@ -72,6 +72,10 @@ impl ChromeUi {
             address_press,
             native_page: _,
             keep_on_top,
+            compact_address,
+            compact_top_app_click_armed,
+            top_app_expansion,
+            top_app_expansion_epoch,
         } = self;
         *live_feed == other.live_feed
             && *menu == other.menu
@@ -91,6 +95,10 @@ impl ChromeUi {
             && *middle_tab == other.middle_tab
             && *address_press == other.address_press
             && *keep_on_top == other.keep_on_top
+            && *compact_address == other.compact_address
+            && *compact_top_app_click_armed == other.compact_top_app_click_armed
+            && *top_app_expansion == other.top_app_expansion
+            && *top_app_expansion_epoch == other.top_app_expansion_epoch
     }
 
     pub fn note_window(&mut self, window: &Window) {

@@ -1483,7 +1483,8 @@ fn native_tab_chip(c: &Chrome, tab: &Tab, width: f32, tuck: Option<TabId>) -> An
     let surface_wash =
         container.filter(|_| active && !floating() && c.state.split_of(tab.id.as_str()).is_none());
     let lift = chip_favicon_lift(c, &favicon, active, band, surface_wash);
-    let compact_row = active && c.state.compact_address_in(c.window.id.as_str());
+    let compact_mode = c.state.compact_address_in(c.window.id.as_str());
+    let compact_row = active && compact_mode;
     let compact_url_editing = compact_row
         && compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id)
             == Some(Phase::InlineEdit);
@@ -1716,8 +1717,14 @@ fn native_tab_chip(c: &Chrome, tab: &Tab, width: f32, tuck: Option<TabId>) -> An
             let id = tab.id.clone();
             move || format!("strip-tab:{id}")
         })
-        .when(paint_active, |this| {
+        .when(paint_active && !compact_mode, |this| {
             this.child(selected_shape(c, width, band, surface_wash))
+        })
+        .when(compact_mode && c.look.glass && paint_active, |this| {
+            this.child(crate::sidebar::address_field_glass(
+                c,
+                crate::primitives::glass_states::GlassStates::HOVER_ONLY,
+            ))
         })
         .child(row)
         .when(compact_row, |this| {
