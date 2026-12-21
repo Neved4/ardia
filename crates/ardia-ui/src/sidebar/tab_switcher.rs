@@ -2901,6 +2901,40 @@ mod tests {
     }
 
     #[test]
+    fn ctrl_tab_preview_does_not_activate_until_commit() {
+        let mut session = Session::new();
+        let active = session.first_tab();
+        let next = session.open("next", None, false);
+        session.show(&active);
+        let window = session.window.as_str();
+        let state = session.store.snapshot();
+        assert!(matches!(
+            step(&state, window, false, Instant::now()),
+            Step::Opened
+        ));
+        assert_eq!(
+            session
+                .store
+                .read(|s| s.active_tab(window).map(|t| t.id.clone())),
+            Some(active.clone())
+        );
+        assert!(move_focus(window, 1));
+        assert_eq!(
+            session
+                .store
+                .read(|s| s.active_tab(window).map(|t| t.id.clone())),
+            Some(active)
+        );
+        assert_eq!(commit(&state, window, None), Some(next));
+        assert_eq!(
+            session
+                .store
+                .read(|s| s.active_tab(window).map(|t| t.id.clone())),
+            Some(session.first_tab())
+        );
+    }
+
+    #[test]
     fn in_order_and_the_command_bar_include_only_open_live_folder_tabs() {
         let mut session = Session::new();
         let x = session.first_tab();
