@@ -776,14 +776,16 @@ impl BrowserWindowView {
             cx.notify();
             return;
         }
-        if id == crate::sidebar::tab_switcher::COMMIT_ID {
+        if crate::sidebar::tab_switcher::is_commit(id) {
             if let Some(msg) = crate::sidebar::tab_switcher::commit_message(
                 &self.state,
                 self.window_id.as_str(),
                 None,
             ) {
                 self.handle(msg, window, cx);
-                reveal::active(self);
+                if crate::sidebar::tab_switcher::commit_reveals_sidebar(id) {
+                    reveal::active(self, window);
+                }
             }
             cx.notify();
             return;
@@ -1041,7 +1043,7 @@ impl BrowserWindowView {
                     window,
                     cx,
                 );
-                reveal::active(self);
+                reveal::active(self, window);
             }
             Command::PreviousTab => {
                 self.dispatch(
@@ -1052,7 +1054,7 @@ impl BrowserWindowView {
                     window,
                     cx,
                 );
-                reveal::active(self);
+                reveal::active(self, window);
             }
             Command::TabSwitcher => {
                 match crate::sidebar::tab_switcher::step(
@@ -1063,7 +1065,7 @@ impl BrowserWindowView {
                 ) {
                     crate::sidebar::tab_switcher::Step::Activate(tab) => {
                         self.dispatch(Action::ActivateTab { tab }, window, cx);
-                        reveal::active(self);
+                        reveal::active(self, window);
                     }
                     crate::sidebar::tab_switcher::Step::Opened => {
                         use ardia_state::ctrl_tab_keys::{SWITCHER_BACKWARD, SWITCHER_FORWARD};
@@ -1111,7 +1113,7 @@ impl BrowserWindowView {
                     window,
                     cx,
                 );
-                reveal::active(self);
+                reveal::active(self, window);
             }
             Command::SelectLastTab => {
                 self.dispatch(
@@ -1122,7 +1124,7 @@ impl BrowserWindowView {
                     window,
                     cx,
                 );
-                reveal::active(self);
+                reveal::active(self, window);
             }
             Command::TogglePin => {
                 if let Some(active) = &active {

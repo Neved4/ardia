@@ -31,6 +31,13 @@ use crate::primitives::tokens::typography::TextRole;
 use crate::window::chrome::Chrome;
 
 pub const COMMIT_ID: &str = "tabSwitcherCommit";
+pub const MOUSE_COMMIT_ID: &str = "tabSwitcherMouseCommit";
+pub fn is_commit(id: &str) -> bool {
+    id == COMMIT_ID || id == MOUSE_COMMIT_ID
+}
+pub fn commit_reveals_sidebar(id: &str) -> bool {
+    id == COMMIT_ID
+}
 pub const CLOSE_ROW_ID: &str = "tabSwitcherCloseRow";
 pub const KEY_ID: &str = "tabSwitcherKey";
 pub use ardia_theme::motion::TAB_SWITCHER_DELAY as SHOW_AFTER;
@@ -1402,7 +1409,7 @@ fn pick_entry(
         return;
     }
     note_pick(overflows);
-    emit.send(Msg::command(COMMIT_ID), window, cx);
+    emit.send(Msg::command(MOUSE_COMMIT_ID), window, cx);
 }
 
 pub(crate) fn pick_on_press(
@@ -2936,6 +2943,12 @@ mod tests {
                 .read(|s| s.active_tab(window).map(|t| t.id.clone())),
             Some(active)
         );
+    }
+
+    #[test]
+    fn only_keyboard_switcher_commits_reveal_the_sidebar() {
+        assert!(commit_reveals_sidebar(COMMIT_ID));
+        assert!(!commit_reveals_sidebar(MOUSE_COMMIT_ID));
     }
 
     #[test]
