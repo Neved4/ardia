@@ -37,10 +37,15 @@ pub fn after_page_press(current: Option<CompactAddress>) -> Option<CompactAddres
     current.filter(|state| state.phase == Phase::Edit)
 }
 
-pub fn after_press(_current: Option<&CompactAddress>, tab: &TabId) -> Option<CompactAddress> {
+pub fn after_press(current: Option<&CompactAddress>, tab: &TabId) -> Option<CompactAddress> {
+    let phase = if current.is_some_and(|state| &state.tab == tab) {
+        Phase::InlineEdit
+    } else {
+        Phase::Full
+    };
     Some(CompactAddress {
         tab: tab.clone(),
-        phase: Phase::InlineEdit,
+        phase,
     })
 }
 
@@ -64,8 +69,8 @@ pub fn should_expand_top_app(armed: Option<&TabId>, active: Option<&TabId>, tab:
 
 pub fn shown_text(phase: Option<Phase>, url: &str, title: SharedString) -> Option<SharedString> {
     match phase {
-        Some(Phase::Edit | Phase::Full) => Some(SharedString::from(url.to_owned())),
-        Some(Phase::InlineEdit) => None,
+        Some(Phase::Full) => Some(SharedString::from(url.to_owned())),
+        Some(Phase::Edit | Phase::InlineEdit) => None,
         None => match url_host(url) {
             host if host.is_empty() => Some(title),
             host => Some(SharedString::from(host)),
@@ -102,20 +107,22 @@ mod tests {
     }
 
     #[test]
-    fn a_press_shows_the_full_url_without_opening_the_command_panel() {
+    fn a_press_shows_the_full_url_and_the_next_press_enters_editing() {
         let full = after_press(None, &tab("a")).expect("press shows the full address");
-        assert_eq!(full.phase, Phase::InlineEdit);
+        assert_eq!(full.phase, Phase::Full);
+        let edit = after_press(Some(&full), &tab("a")).expect("second press enters inline editing");
+        assert_eq!(edit.phase, Phase::InlineEdit);
     }
 
     #[test]
-    fn a_press_on_another_row_enters_editing_for_that_tab() {
+    fn a_press_on_another_row_starts_with_the_full_url() {
         let edit = CompactAddress {
             tab: tab("a"),
             phase: Phase::Edit,
         };
         let other = after_press(Some(&edit), &tab("b")).expect("other row starts at full");
         assert_eq!(other.tab, tab("b"));
-        assert_eq!(other.phase, Phase::InlineEdit);
+        assert_eq!(other.phase, Phase::Full);
     }
 
     #[test]
@@ -134,7 +141,7 @@ mod tests {
     }
 
     #[test]
-    fn shown_text_is_the_host_then_the_full_url_then_nothing_while_editing() {
+    fn shown_text_is_the_host_or_full_url_and_hidden_while_editing() {
         let url = "https://www.example.com/docs/page";
         assert_eq!(
             shown_text(None, url, SharedString::from("Title")),
@@ -150,7 +157,7 @@ mod tests {
         );
         assert_eq!(
             shown_text(Some(Phase::Edit), url, SharedString::from("Title")),
-            Some(SharedString::from(url))
+            None
         );
     }
 

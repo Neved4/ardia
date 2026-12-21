@@ -2413,10 +2413,6 @@ impl BrowserWindowView {
                 input.set_report_mouse_down(true, cx);
             });
             crate::primitives::text_input::focus_input(&self.panel.input, window, cx);
-            self.ui.compact_address = Some(compact_address::CompactAddress {
-                tab,
-                phase: Phase::InlineEdit,
-            });
         }
         cx.notify();
     }

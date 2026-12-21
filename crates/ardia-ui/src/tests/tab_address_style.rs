@@ -57,7 +57,7 @@ fn a_page_press_returns_the_full_compact_row_to_host(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn compact_active_row_shows_the_url_then_renames_on_the_next_click(cx: &mut TestAppContext) {
+fn compact_active_row_shows_the_url_then_edits_inside_the_tab_pill(cx: &mut TestAppContext) {
     let browser = open_with_style(cx, "compact");
     let tab = browser.new_tab(cx, "https://www.example.com/docs/page");
     browser.redraw(cx);
@@ -65,12 +65,12 @@ fn compact_active_row_shows_the_url_then_renames_on_the_next_click(cx: &mut Test
     assert_eq!(phase(&browser, cx), None);
 
     browser.click(cx, tab_row_selector(&tab));
-    assert_eq!(phase(&browser, cx), Some(Phase::InlineEdit));
+    assert_eq!(phase(&browser, cx), Some(Phase::Full));
     assert!(!panel_open(&browser, cx));
 
     browser.click(cx, tab_row_selector(&tab));
-    assert_eq!(phase(&browser, cx), None);
-    assert!(rename_open(&browser, cx));
+    assert_eq!(phase(&browser, cx), Some(Phase::InlineEdit));
+    assert!(!rename_open(&browser, cx));
     assert!(!panel_open(&browser, cx));
 
     browser.keys(cx, "escape");
@@ -84,7 +84,7 @@ fn a_press_outside_the_full_compact_row_returns_it_to_host(cx: &mut TestAppConte
     let tab = browser.new_tab(cx, "https://www.example.com/docs/page");
     browser.redraw(cx);
     browser.click(cx, tab_row_selector(&tab));
-    assert_eq!(phase(&browser, cx), Some(Phase::InlineEdit));
+    assert_eq!(phase(&browser, cx), Some(Phase::Full));
 
     browser.click(cx, "toolbar-back");
     assert_eq!(phase(&browser, cx), None);
@@ -112,7 +112,7 @@ fn strip_title_selector(tab: &TabId) -> &'static str {
 }
 
 #[gpui::test]
-fn compact_top_strip_chip_shows_the_url_then_renames_on_the_next_click(cx: &mut TestAppContext) {
+fn compact_top_strip_chip_shows_the_url_then_edits_inside_the_tab_pill(cx: &mut TestAppContext) {
     let browser = open_top_strip_compact(cx);
     let tab = browser.new_tab(cx, "https://www.example.com/docs/page");
     browser.redraw(cx);
@@ -121,12 +121,12 @@ fn compact_top_strip_chip_shows_the_url_then_renames_on_the_next_click(cx: &mut 
     assert_eq!(phase(&browser, cx), None);
 
     browser.click(cx, strip_tab_selector(&tab));
-    assert_eq!(phase(&browser, cx), Some(Phase::InlineEdit));
+    assert_eq!(phase(&browser, cx), Some(Phase::Full));
     assert!(!panel_open(&browser, cx));
 
     browser.click(cx, strip_tab_selector(&tab));
-    assert_eq!(phase(&browser, cx), None);
-    assert!(rename_open(&browser, cx));
+    assert_eq!(phase(&browser, cx), Some(Phase::InlineEdit));
+    assert!(!rename_open(&browser, cx));
     assert!(!panel_open(&browser, cx));
 
     browser.keys(cx, "escape");
@@ -140,7 +140,7 @@ fn a_press_outside_the_full_compact_chip_returns_it_to_host(cx: &mut TestAppCont
     let tab = browser.new_tab(cx, "https://www.example.com/docs/page");
     browser.redraw(cx);
     browser.click(cx, strip_tab_selector(&tab));
-    assert_eq!(phase(&browser, cx), Some(Phase::InlineEdit));
+    assert_eq!(phase(&browser, cx), Some(Phase::Full));
 
     browser.click(cx, "toolbar-back");
     assert_eq!(phase(&browser, cx), None);
@@ -155,7 +155,7 @@ fn picking_another_tab_returns_the_compact_row_to_host(cx: &mut TestAppContext) 
     browser.redraw(cx);
     browser.click(cx, tab_row_selector(&first));
     browser.click(cx, tab_row_selector(&first));
-    assert_eq!(phase(&browser, cx), Some(Phase::InlineEdit));
+    assert_eq!(phase(&browser, cx), Some(Phase::Full));
 
     browser.click(cx, tab_row_selector(&second));
     assert_eq!(browser.active(), second);
