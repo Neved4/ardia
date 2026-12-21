@@ -619,14 +619,6 @@ impl PageCtx {
     }
 }
 
-fn bookmark_profile(profile: &ProfileId) -> ProfileId {
-    if profile.is_incognito() {
-        profile.incognito_original()
-    } else {
-        profile.clone()
-    }
-}
-
 fn paste_target(tree: &BookmarkTree, node: &BookmarkId) -> (BookmarkId, Option<usize>) {
     match tree.get(node.as_str()) {
         Some(BookmarkNode::Folder { id, .. }) => (id.clone(), None),
