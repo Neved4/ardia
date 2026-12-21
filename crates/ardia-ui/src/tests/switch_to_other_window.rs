@@ -112,6 +112,16 @@ fn command_bar_prefers_matching_tab_copy_in_its_window(cx: &mut TestAppContext) 
         .find(|tab| tab.window_id == browser.window && tab.pin_key() == remote_pin)
         .map(|tab| tab.id.clone())
         .expect("the pinned tab is mirrored into the command bar's window");
+    assert_eq!(
+        crate::switch_tab::tab_in_window(&state, &remote, &browser.window),
+        local,
+        "the selected shared tab resolves to its copy in the command bar window"
+    );
+    assert_eq!(
+        browser.view(cx, |view| view.window_id.clone()),
+        browser.window,
+        "the command bar belongs to the expected window"
+    );
     let other_active = state
         .active_tab(other.as_str())
         .map(|tab| tab.id.clone())
