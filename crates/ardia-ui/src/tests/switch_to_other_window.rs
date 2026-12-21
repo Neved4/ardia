@@ -3,7 +3,7 @@ use ardia_state::windows::{CommandBarPlacementState, CommandBarState, NewTabTarg
 use ardia_state::{Action, TabId, WindowId};
 use gpui::TestAppContext;
 
-use super::support::{Browser, active_profile};
+use super::support::{Browser, active_profile, leak};
 use crate::mock::HostCall;
 
 fn other_window_with(browser: &Browser, cx: &mut TestAppContext, url: &str) -> (WindowId, TabId) {
@@ -144,7 +144,7 @@ fn command_bar_prefers_matching_tab_copy_in_its_window(cx: &mut TestAppContext) 
     let mut visual = browser.visual(cx);
     visual.run_until_parked();
     let row = visual
-        .debug_bounds(&format!("suggestion-{remote_index}"))
+        .debug_bounds(leak(format!("suggestion-{remote_index}")))
         .expect("the remote copy's suggestion row");
     visual.simulate_click(row.center(), gpui::Modifiers::none());
     visual.run_until_parked();
