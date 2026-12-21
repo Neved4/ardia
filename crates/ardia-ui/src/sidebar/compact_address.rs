@@ -38,7 +38,9 @@ pub fn after_page_press(current: Option<CompactAddress>) -> Option<CompactAddres
 }
 
 pub fn after_press(current: Option<&CompactAddress>, tab: &TabId) -> Option<CompactAddress> {
-    let phase = if current.is_some_and(|state| &state.tab == tab) {
+    let phase = if current.is_some_and(|state| {
+        &state.tab == tab && state.phase == Phase::Full
+    }) {
         Phase::InlineEdit
     } else {
         Phase::Full
@@ -112,6 +114,17 @@ mod tests {
         assert_eq!(full.phase, Phase::Full);
         let edit = after_press(Some(&full), &tab("a")).expect("second press enters inline editing");
         assert_eq!(edit.phase, Phase::InlineEdit);
+    }
+
+    #[test]
+    fn a_press_from_the_command_bar_edit_phase_shows_the_full_pill_first() {
+        let command_bar = CompactAddress {
+            tab: tab("a"),
+            phase: Phase::Edit,
+        };
+        let full = after_press(Some(&command_bar), &tab("a"))
+            .expect("command bar editing is not the expanded pill");
+        assert_eq!(full.phase, Phase::Full);
     }
 
     #[test]
