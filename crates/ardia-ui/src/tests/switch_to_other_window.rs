@@ -100,6 +100,48 @@ fn switch_to_tab_in_the_same_window_raises_nothing(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn command_bar_prefers_matching_tab_copy_in_its_window(cx: &mut TestAppContext) {
+    let browser = Browser::open(cx);
+    let local = browser.new_tab(cx, "https://x.example/");
+    browser.set_pin(cx, &local, Some(TabPin::Row));
+    let (other, _) = other_window_with(&browser, cx, "https://other.example/");
+    let state = browser.state();
+    let remote = state
+        .tabs
+        .values()
+        .find(|tab| {
+            tab.window_id == other && tab.pin_key() == state.tab(local.as_str()).unwrap().pin_key()
+        })
+        .map(|tab| tab.id.clone())
+        .expect("the pinned tab is mirrored into the other window");
+    let blank = bar_into_blank(&browser, cx);
+    browser.act(
+        cx,
+        Action::FocusWindow {
+            window: other.clone(),
+        },
+    );
+
+    browser.typed(cx, "x.example");
+    browser.keys(cx, "enter");
+
+    let state = browser.state();
+    assert_eq!(
+        state
+            .active_tab(browser.window.as_str())
+            .map(|t| t.id.clone()),
+        Some(local)
+    );
+    assert_eq!(
+        state.active_tab(other.as_str()).map(|t| t.id.clone()),
+        Some(remote)
+    );
+    assert_eq!(state.focus_order.first(), Some(&browser.window));
+    assert_eq!(raised(&browser), vec![browser.window.clone()]);
+    assert_eq!(state.tab(blank.as_str()).map(|t| t.url.as_str()), Some(""));
+}
+
+#[gpui::test]
 fn return_switches_to_a_renamed_pinned_tab_instead_of_completing_its_site(cx: &mut TestAppContext) {
     let browser = Browser::open(cx);
     let profile = active_profile(&browser);
