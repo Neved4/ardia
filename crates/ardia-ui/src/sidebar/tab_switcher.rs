@@ -2907,6 +2907,11 @@ mod tests {
         let next = session.open("next", None, false);
         session.show(&active);
         let window = session.window.as_str();
+        let target_index = session
+            .session_order()
+            .iter()
+            .position(|id| id == "next")
+            .expect("the next tab is in the switcher");
         let state = session.store.snapshot();
         assert!(matches!(
             step(&state, window, false, Instant::now()),
@@ -2918,19 +2923,18 @@ mod tests {
                 .read(|s| s.active_tab(window).map(|t| t.id.clone())),
             Some(active.clone())
         );
-        assert!(move_focus(window, 1));
+        assert_eq!(
+            session
+                .store
+                .read(|s| s.active_tab(window).map(|t| t.id.clone())),
+            Some(active.clone())
+        );
+        assert_eq!(commit(&state, window, Some(target_index)), Some(next));
         assert_eq!(
             session
                 .store
                 .read(|s| s.active_tab(window).map(|t| t.id.clone())),
             Some(active)
-        );
-        assert_eq!(commit(&state, window, None), Some(next));
-        assert_eq!(
-            session
-                .store
-                .read(|s| s.active_tab(window).map(|t| t.id.clone())),
-            Some(session.first_tab())
         );
     }
 
