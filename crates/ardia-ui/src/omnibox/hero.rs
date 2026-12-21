@@ -435,9 +435,8 @@ impl BrowserWindowView {
             }
             Outcome::Switch { tab, .. } => {
                 self.dismiss_bar(window, cx);
-                let state = self.host.store().snapshot();
-                let tab = crate::switch_tab::tab_in_window(&state, &tab, &self.window_id);
-                let forward = crate::switch_tab::window_to_bring_forward(&state, &tab);
+                let forward =
+                    crate::switch_tab::window_to_bring_forward(&self.host.store().snapshot(), &tab);
                 self.dispatch(Action::ActivateTab { tab }, window, cx);
                 crate::switch_tab::bring_forward(self.host.as_ref(), forward);
             }
