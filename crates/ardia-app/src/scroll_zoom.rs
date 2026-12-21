@@ -816,7 +816,24 @@ pub fn install(coordinator_ref: Weak<AppCoordinator>) {
                 } else {
                     None
                 };
-                if scrolled(command, trackpad, phase, momentum, delta, pointer) {
+                let device = if trackpad {
+                    crate::scroll_zoom::ScrollDevice::Trackpad
+                } else if shown.hasPreciseScrollingDeltas() {
+                    crate::scroll_zoom::ScrollDevice::Precise
+                } else {
+                    crate::scroll_zoom::ScrollDevice::Notched
+                };
+                if scrolled(
+                    crate::scroll_zoom::Scroll {
+                        command,
+                        device,
+                        phase,
+                        momentum,
+                        at: std::time::Duration::from_secs_f64(shown.timestamp()),
+                    },
+                    delta,
+                    pointer,
+                ) {
                     crate::scroll_phase::cancel_for_event_window(shown);
                     std::ptr::null_mut()
                 } else {

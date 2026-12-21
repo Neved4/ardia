@@ -237,10 +237,6 @@ pub fn decide(
 
 static WATCHING_MOUSE: std::sync::Once = std::sync::Once::new();
 
-pub fn watch_mouse() {
-    WATCHING_MOUSE.call_once(crate::platform::peek_links::install);
-}
-
 pub fn watching_mouse() -> bool {
     WATCHING_MOUSE.is_completed()
 }

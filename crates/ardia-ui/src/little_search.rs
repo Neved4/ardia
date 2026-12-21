@@ -217,6 +217,7 @@ impl LittleSearchView {
                 text: "",
                 new_tab: None,
                 placement: CommandBarPlacementState::Centred,
+                selection_left_extension: px(0.),
                 style,
             },
             window,
@@ -319,6 +320,7 @@ impl LittleSearchView {
             InputEvent::Up => self.handle_key(PanelKey::Previous, window, cx),
             InputEvent::Down => self.handle_key(PanelKey::Next, window, cx),
             InputEvent::Tab => self.handle_key(PanelKey::Tab, window, cx),
+            InputEvent::MouseDown { .. } => {}
         }
     }
 
