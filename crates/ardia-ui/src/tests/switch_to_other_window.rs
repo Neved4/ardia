@@ -141,10 +141,13 @@ fn command_bar_prefers_matching_tab_copy_in_its_window(cx: &mut TestAppContext) 
             })
             .expect("the remote copy appears in the suggestions")
     });
-    for _ in 0..remote_index {
-        browser.keys(cx, "down");
-    }
-    browser.keys(cx, "enter");
+    let mut visual = browser.visual(cx);
+    visual.run_until_parked();
+    let row = visual
+        .debug_bounds(&format!("suggestion-{remote_index}"))
+        .expect("the remote copy's suggestion row");
+    visual.simulate_click(row.center(), gpui::Modifiers::none());
+    visual.run_until_parked();
 
     let state = browser.state();
     assert_eq!(
