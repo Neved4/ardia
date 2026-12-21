@@ -1539,9 +1539,6 @@ impl BrowserWindowView {
             self.on_store(Topics::ALL, window, cx);
             return;
         };
-        if !matches!(&msg, Msg::PressCompactTopApp(..)) {
-            self.ui.compact_top_app_click_armed = None;
-        }
         match msg {
             Msg::Command(id) if crate::onboarding::tour::handle(&id, cx) => cx.notify(),
             Msg::Command(id) => self.run_command(&id, window, cx),
@@ -1653,6 +1650,7 @@ impl BrowserWindowView {
             Msg::EditPaneAddress => self.edit_pane_address(window, cx),
             Msg::OpenCommandPanel { new_tab, text } => {
                 self.ui.compact_top_app_click_armed = None;
+                self.ui.compact_top_app_click_armed_at = None;
                 self.open_panel(new_tab, text, window, cx);
             }
             Msg::PickSuggestion(index) => {
@@ -1853,6 +1851,7 @@ impl BrowserWindowView {
         cx: &mut Context<Self>,
     ) {
         self.ui.compact_top_app_click_armed = None;
+        self.ui.compact_top_app_click_armed_at = None;
         let Some(browser) = self.state.window(self.window_id.as_str()).cloned() else {
             return;
         };
@@ -2433,12 +2432,19 @@ impl BrowserWindowView {
             .state
             .active_tab(self.window_id.as_str())
             .map(|tab| &tab.id);
-        if compact_address::should_expand_top_app(
-            self.ui.compact_top_app_click_armed.as_ref(),
-            active,
-            &tab,
-        ) {
+        let armed_recently = self
+            .ui
+            .compact_top_app_click_armed_at
+            .is_some_and(|armed_at| armed_at.elapsed() <= std::time::Duration::from_secs(2));
+        if armed_recently
+            && compact_address::should_expand_top_app(
+                self.ui.compact_top_app_click_armed.as_ref(),
+                active,
+                &tab,
+            )
+        {
             self.ui.compact_top_app_click_armed = None;
+            self.ui.compact_top_app_click_armed_at = None;
             if expand_in_place {
                 self.top_app_expansion(Some(tab.clone()), true, cx);
             }
@@ -2449,6 +2455,7 @@ impl BrowserWindowView {
         self.top_app_expansion(None, false, cx);
         self.pick_tab(tab.clone(), false, false, window, cx);
         self.ui.compact_top_app_click_armed = Some(tab);
+        self.ui.compact_top_app_click_armed_at = Some(std::time::Instant::now());
         cx.notify();
     }
 
@@ -2560,6 +2567,7 @@ impl BrowserWindowView {
     fn reconcile_page_press(&mut self, cx: &mut Context<Self>) {
         if compact_address::take_page_press(self.window_id.as_str()) {
             self.ui.compact_top_app_click_armed = None;
+            self.ui.compact_top_app_click_armed_at = None;
             self.ui.compact_address =
                 compact_address::after_page_press(self.ui.compact_address.take());
             cx.notify();

@@ -25,6 +25,7 @@ pub struct ChromeUi {
     pub rename: Option<RenameTarget>,
     pub compact_address: Option<crate::sidebar::compact_address::CompactAddress>,
     pub compact_top_app_click_armed: Option<TabId>,
+    pub compact_top_app_click_armed_at: Option<std::time::Instant>,
     pub top_app_expansion: Option<(TabId, bool, u64)>,
     pub top_app_expansion_epoch: u64,
     pub url_hover: bool,
@@ -74,6 +75,7 @@ impl ChromeUi {
             keep_on_top,
             compact_address,
             compact_top_app_click_armed,
+            compact_top_app_click_armed_at,
             top_app_expansion,
             top_app_expansion_epoch,
         } = self;
@@ -97,6 +99,7 @@ impl ChromeUi {
             && *keep_on_top == other.keep_on_top
             && *compact_address == other.compact_address
             && *compact_top_app_click_armed == other.compact_top_app_click_armed
+            && *compact_top_app_click_armed_at == other.compact_top_app_click_armed_at
             && *top_app_expansion == other.top_app_expansion
             && *top_app_expansion_epoch == other.top_app_expansion_epoch
     }
