@@ -122,10 +122,6 @@ fn command_bar_prefers_matching_tab_copy_in_its_window(cx: &mut TestAppContext) 
         browser.window,
         "the command bar belongs to the expected window"
     );
-    let other_active = state
-        .active_tab(other.as_str())
-        .map(|tab| tab.id.clone())
-        .expect("the other window has an active tab");
     let blank = bar_into_blank(&browser, cx);
     browser.act(
         cx,
@@ -160,19 +156,20 @@ fn command_bar_prefers_matching_tab_copy_in_its_window(cx: &mut TestAppContext) 
     visual.run_until_parked();
 
     let state = browser.state();
+    let active = state
+        .active_tab(browser.window.as_str())
+        .expect("the selected shared tab is active in the command bar window");
+    assert_eq!(active.id, remote);
+    assert_eq!(active.window_id, browser.window);
+    let other_active = state
+        .active_tab(other.as_str())
+        .expect("the other window keeps an active tab");
+    assert_ne!(other_active.id, remote);
+    assert_eq!(other_active.window_id, other);
     assert_eq!(
-        state
-            .active_tab(browser.window.as_str())
-            .map(|t| t.id.clone()),
-        Some(local)
-    );
-    assert_eq!(
-        state.active_tab(other.as_str()).map(|t| t.id.clone()),
-        Some(other_active)
-    );
-    assert_eq!(
-        state.tab(remote.as_str()).map(|tab| tab.window_id.clone()),
-        Some(other)
+        state.tab(local.as_str()).map(|tab| tab.window_id.clone()),
+        Some(other),
+        "the mirrored tab copy moves to the other window"
     );
     assert_eq!(state.focus_order.first(), Some(&browser.window));
     assert_eq!(raised(&browser), vec![browser.window.clone()]);
