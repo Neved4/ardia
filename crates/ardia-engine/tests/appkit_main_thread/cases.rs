@@ -2064,7 +2064,7 @@ mod appkit {
                 }
             };
         }
-        let checks: [(&str, Check); 24] = [
+        let checks: [(&str, Check); 25] = [
             (
                 "a reveal reaches Finder only after the caller's stack unwinds",
                 a_reveal_reaches_finder_only_after_the_callers_stack_unwinds,
