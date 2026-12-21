@@ -127,6 +127,25 @@ fn command_bar_prefers_matching_tab_copy_in_its_window(cx: &mut TestAppContext) 
     );
 
     browser.typed(cx, "x.example");
+    let remote_index = browser.view(cx, |view| {
+        view.panel()
+            .result
+            .items
+            .iter()
+            .position(|row| {
+                matches!(
+                    row,
+                    ardia_state::omnibox::suggest::Suggestion::Page {
+                        tab_id: Some(id),
+                        ..
+                    } if id == &remote
+                )
+            })
+            .expect("the remote copy appears in the suggestions")
+    });
+    for _ in 0..remote_index {
+        browser.keys(cx, "down");
+    }
     browser.keys(cx, "enter");
 
     let state = browser.state();
