@@ -2523,6 +2523,11 @@ impl BrowserWindowView {
             cx.notify();
             return;
         }
+        if compact_address::phase_of(self.ui.compact_address.as_ref(), &tab)
+            == Some(Phase::InlineEdit)
+        {
+            return;
+        }
         let view = cx.entity().downgrade();
         cx.spawn(async move |_, cx| {
             cx.background_executor()
