@@ -102,18 +102,16 @@ fn switch_to_tab_in_the_same_window_raises_nothing(cx: &mut TestAppContext) {
 #[gpui::test]
 fn command_bar_prefers_matching_tab_copy_in_its_window(cx: &mut TestAppContext) {
     let browser = Browser::open(cx);
-    let local = browser.new_tab(cx, "https://x.example/");
-    browser.set_pin(cx, &local, Some(TabPin::Row));
-    let (other, _) = other_window_with(&browser, cx, "https://other.example/");
+    let (other, remote) = other_window_with(&browser, cx, "https://x.example/");
+    browser.set_pin(cx, &remote, Some(TabPin::Row));
     let state = browser.state();
-    let remote = state
+    let remote_pin = state.tab(remote.as_str()).unwrap().pin_key();
+    let local = state
         .tabs
         .values()
-        .find(|tab| {
-            tab.window_id == other && tab.pin_key() == state.tab(local.as_str()).unwrap().pin_key()
-        })
+        .find(|tab| tab.window_id == browser.window && tab.pin_key() == remote_pin)
         .map(|tab| tab.id.clone())
-        .expect("the pinned tab is mirrored into the other window");
+        .expect("the pinned tab is mirrored into the command bar's window");
     let other_active = state
         .active_tab(other.as_str())
         .map(|tab| tab.id.clone())
