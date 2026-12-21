@@ -2,7 +2,7 @@ mod common;
 
 use ardia_state::BrowserStore;
 use ardia_state::actions::Action;
-use ardia_state::bookmarks::{BookmarkNode, BookmarkTree};
+use ardia_state::bookmarks::{BookmarkClipboardCommand, BookmarkNode, BookmarkTree};
 use ardia_state::groups::{FolderLook, GroupColor};
 use ardia_state::ids::{BookmarkId, IdGen, ProfileId};
 use common::{T0, World, check_invariants};
@@ -68,15 +68,15 @@ fn copying_a_nested_folder_makes_new_ids_and_keeps_every_field() {
     let home = w.default_profile();
     let work = work_profile(&mut w);
     seed(&mut w);
-    w.act(Action::CopyBookmarks {
+    w.act(Action::BookmarkClipboard(BookmarkClipboardCommand::Copy {
         profile: home.clone(),
         ids: vec![BookmarkId::new(FOLDER)],
-    });
-    w.act(Action::PasteBookmarks {
+    }));
+    w.act(Action::BookmarkClipboard(BookmarkClipboardCommand::Paste {
         profile: work.clone(),
         parent: None,
         index: None,
-    });
+    }));
 
     let tree = w.state.bookmarks_of(&work).unwrap();
     let copies = tree.children(tree.bar().as_str()).to_vec();
@@ -134,11 +134,11 @@ fn copying_a_nested_folder_makes_new_ids_and_keeps_every_field() {
         vec![LINK.to_owned(), INNER.to_owned()]
     );
 
-    w.act(Action::PasteBookmarks {
+    w.act(Action::BookmarkClipboard(BookmarkClipboardCommand::Paste {
         profile: work.clone(),
         parent: None,
         index: None,
-    });
+    }));
     let again = w.state.bookmarks_of(&work).unwrap();
     let bar = again.bar();
     let twice = again.children(bar.as_str()).to_vec();
@@ -161,15 +161,15 @@ fn copying_a_folder_copies_its_custom_look_to_the_new_folder_id() {
     w.act(Action::RememberFolderLooks {
         looks: vec![(BookmarkId::new(FOLDER), look.clone())],
     });
-    w.act(Action::CopyBookmarks {
+    w.act(Action::BookmarkClipboard(BookmarkClipboardCommand::Copy {
         profile: home,
         ids: vec![BookmarkId::new(FOLDER)],
-    });
-    w.act(Action::PasteBookmarks {
+    }));
+    w.act(Action::BookmarkClipboard(BookmarkClipboardCommand::Paste {
         profile: work.clone(),
         parent: None,
         index: None,
-    });
+    }));
     let copied = w.state.bookmarks_of(&work).unwrap();
     let id = copied.children(copied.bar().as_str())[0].clone();
     assert_ne!(id.as_str(), FOLDER);
@@ -183,10 +183,10 @@ fn copying_publishes_the_transient_clipboard_state() {
     let bookmark = add(&mut w, &profile, "clipboard");
     let store = BrowserStore::in_memory(w.state, IdGen::with_launch("clipboard-store"));
     store
-        .dispatch(Action::CopyBookmarks {
+        .dispatch(Action::BookmarkClipboard(BookmarkClipboardCommand::Copy {
             profile,
             ids: vec![bookmark],
-        })
+        }))
         .unwrap();
     assert!(store.snapshot().bookmark_clipboard.is_some());
 }
@@ -197,19 +197,19 @@ fn cutting_moves_the_original_ids_into_another_profile_once() {
     let home = w.default_profile();
     let work = work_profile(&mut w);
     seed(&mut w);
-    w.act(Action::CutBookmarks {
+    w.act(Action::BookmarkClipboard(BookmarkClipboardCommand::Cut {
         profile: home.clone(),
         ids: vec![BookmarkId::new(FOLDER)],
-    });
+    }));
     assert!(
         w.state.bookmarks_of(&home).unwrap().get(FOLDER).is_some(),
         "a cut leaves the bookmark where it is until it is pasted"
     );
-    w.act(Action::PasteBookmarks {
+    w.act(Action::BookmarkClipboard(BookmarkClipboardCommand::Paste {
         profile: work.clone(),
         parent: None,
         index: None,
-    });
+    }));
 
     let moved = w.state.bookmarks_of(&work).unwrap();
     assert_eq!(
@@ -227,11 +227,11 @@ fn cutting_moves_the_original_ids_into_another_profile_once() {
     assert!(source.get(FOLDER).is_none());
     assert!(source.get(LINK).is_none() && source.get(DEEP).is_none());
     assert!(
-        w.try_act(Action::PasteBookmarks {
+        w.try_act(Action::BookmarkClipboard(BookmarkClipboardCommand::Paste {
             profile: work.clone(),
             parent: None,
             index: None,
-        })
+        }))
         .is_err(),
         "a pasted cut empties the clipboard"
     );
@@ -249,15 +249,15 @@ fn cutting_a_folder_carries_its_custom_look_to_the_target_profile() {
     w.act(Action::RememberFolderLooks {
         looks: vec![(folder.clone(), look.clone())],
     });
-    w.act(Action::CutBookmarks {
+    w.act(Action::BookmarkClipboard(BookmarkClipboardCommand::Cut {
         profile: home.clone(),
         ids: vec![folder.clone()],
-    });
-    w.act(Action::PasteBookmarks {
+    }));
+    w.act(Action::BookmarkClipboard(BookmarkClipboardCommand::Paste {
         profile: work.clone(),
         parent: None,
         index: None,
-    });
+    }));
 
     let target_engine = w.state.engine_profile(&work);
     let source_engine = w.state.engine_profile(&home);
@@ -273,19 +273,19 @@ fn a_second_cut_replaces_the_first_and_the_first_stays_put() {
     let work = work_profile(&mut w);
     let first = add(&mut w, &home, "first");
     let second = add(&mut w, &home, "second");
-    w.act(Action::CutBookmarks {
+    w.act(Action::BookmarkClipboard(BookmarkClipboardCommand::Cut {
         profile: home.clone(),
         ids: vec![first.clone()],
-    });
-    w.act(Action::CutBookmarks {
+    }));
+    w.act(Action::BookmarkClipboard(BookmarkClipboardCommand::Cut {
         profile: home.clone(),
         ids: vec![second.clone()],
-    });
-    w.act(Action::PasteBookmarks {
+    }));
+    w.act(Action::BookmarkClipboard(BookmarkClipboardCommand::Paste {
         profile: work.clone(),
         parent: None,
         index: None,
-    });
+    }));
     let source = w.state.bookmarks_of(&home).unwrap();
     assert!(source.get(first.as_str()).is_some());
     assert!(source.get(second.as_str()).is_none());
@@ -306,15 +306,15 @@ fn a_cut_in_one_folder_inserts_at_the_shown_index() {
     let b = add(&mut w, &home, "b");
     let c = add(&mut w, &home, "c");
     let bar = w.state.bookmarks_of(&home).unwrap().bar();
-    w.act(Action::CutBookmarks {
+    w.act(Action::BookmarkClipboard(BookmarkClipboardCommand::Cut {
         profile: home.clone(),
         ids: vec![a.clone()],
-    });
-    w.act(Action::PasteBookmarks {
+    }));
+    w.act(Action::BookmarkClipboard(BookmarkClipboardCommand::Paste {
         profile: home.clone(),
         parent: Some(bar.clone()),
         index: Some(2),
-    });
+    }));
     assert_eq!(
         w.state.bookmarks_of(&home).unwrap().children(bar.as_str()),
         [b, a, c]
@@ -330,24 +330,24 @@ fn a_folder_cannot_be_pasted_into_itself_and_a_root_cannot_be_copied() {
     let bar = w.state.bookmarks_of(&home).unwrap().bar();
     let other = w.state.bookmarks_of(&home).unwrap().other();
     assert!(
-        w.try_act(Action::CopyBookmarks {
+        w.try_act(Action::BookmarkClipboard(BookmarkClipboardCommand::Copy {
             profile: home.clone(),
             ids: vec![bar.clone(), other],
-        })
+        }))
         .is_err()
     );
     assert!(w.state.bookmark_clipboard.is_none());
 
-    w.act(Action::CutBookmarks {
+    w.act(Action::BookmarkClipboard(BookmarkClipboardCommand::Cut {
         profile: home.clone(),
         ids: vec![BookmarkId::new(FOLDER)],
-    });
+    }));
     assert!(
-        w.try_act(Action::PasteBookmarks {
+        w.try_act(Action::BookmarkClipboard(BookmarkClipboardCommand::Paste {
             profile: home.clone(),
             parent: Some(BookmarkId::new(INNER)),
             index: None,
-        })
+        }))
         .is_err()
     );
     assert!(w.state.bookmark_clipboard.is_some());
