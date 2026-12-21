@@ -1,4 +1,13 @@
 use crate::host::NativeMenuItem;
+use ardia_state::shortcuts::Platform;
+
+fn primary_modifier() -> &'static str {
+    if Platform::current().is_mac() {
+        "command"
+    } else {
+        "control"
+    }
+}
 
 fn sections(groups: Vec<Vec<NativeMenuItem>>) -> Vec<NativeMenuItem> {
     let mut out: Vec<NativeMenuItem> = Vec::new();
@@ -72,18 +81,19 @@ pub fn copy_link_items(count: usize) -> Vec<NativeMenuItem> {
 }
 
 fn bookmark_clipboard_items(can_paste: bool) -> Vec<NativeMenuItem> {
+    let primary = primary_modifier();
     vec![
-        NativeMenuItem::new("bookmarkCut", "Cut", "scissors").key_equivalent("x", &["command"]),
-        NativeMenuItem::new("bookmarkCopy", "Copy", "doc.on.doc").key_equivalent("c", &["command"]),
+        NativeMenuItem::new("bookmarkCut", "Cut", "scissors").key_equivalent("x", &[primary]),
+        NativeMenuItem::new("bookmarkCopy", "Copy", "doc.on.doc").key_equivalent("c", &[primary]),
         NativeMenuItem::new("bookmarkPaste", "Paste", "doc.on.clipboard")
-            .key_equivalent("v", &["command"])
+            .key_equivalent("v", &[primary])
             .enabled(can_paste),
     ]
 }
 
 fn bookmark_paste_item(can_paste: bool) -> NativeMenuItem {
     NativeMenuItem::new("bookmarkPaste", "Paste", "doc.on.clipboard")
-        .key_equivalent("v", &["command"])
+        .key_equivalent("v", &[primary_modifier()])
         .enabled(can_paste)
 }
 
@@ -307,7 +317,7 @@ mod tests {
                 .iter()
                 .map(String::as_str)
                 .collect::<Vec<_>>(),
-            ["command"]
+            [primary_modifier()]
         );
         assert_eq!(item("bookmarkCopy").key, "c");
         assert_eq!(item("bookmarkPaste").key, "v");
