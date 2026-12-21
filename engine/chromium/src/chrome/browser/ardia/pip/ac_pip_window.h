@@ -61,7 +61,21 @@ class ArdiaVideoOverlayWindow : public VideoOverlayWindowViews {
   void SetUpViews() override;
 
   void OnCloseButtonPressed();
-  void ToggleFullscreen();
+  void ToggleFullscreen() {
+    if (IsFullscreen()) {
+      const std::optional<gfx::Rect> restore_bounds =
+          ac_fullscreen_restore_bounds_;
+      ac_fullscreen_restore_bounds_.reset();
+      SetFullscreen(false);
+      if (restore_bounds) {
+        SetBounds(*restore_bounds);
+      }
+      return;
+    }
+    SavePendingBounds();
+    ac_fullscreen_restore_bounds_ = GetBounds();
+    SetFullscreen(true);
+  }
   void HideIdleControlsUnlessPointerOnControl();
   void MaybeSaveBounds();
   void SavePendingBounds();

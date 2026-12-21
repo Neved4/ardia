@@ -12,10 +12,12 @@ enum class EventType { kMousePressed };
 struct MouseEvent {
   Phase phase;
   bool IsOnlyLeftMouseButton() const { return true; }
+  bool handled() const { return handled_; }
   EventType type() const { return EventType::kMousePressed; }
   int GetClickCount() const { return 1; }
   int x() const { return 50; }
-  void SetHandled() {}
+  void SetHandled() { handled_ = true; }
+  bool handled_ = false;
 };
 using KeyEvent = MouseEvent;
 using GestureEvent = MouseEvent;
@@ -167,6 +169,7 @@ struct ArdiaVideoOverlayWindow : VideoOverlayWindowViews {
   base::TimeDelta ac_hide_fade_ = kHideFade;
   std::optional<gfx::Rect> ac_fullscreen_restore_bounds_;
   void SavePendingBounds() {}
+  void ToggleFullscreen() {}
   void RemoveOverlayViewIfExists() {}
   void MaybeUnregisterFrameSinkHierarchy() {}
   void Send(ui::Phase phase) {
