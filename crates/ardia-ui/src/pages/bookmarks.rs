@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::scale::px;
-use ardia_state::bookmarks::{BookmarkNode, BookmarkTree};
+use ardia_state::bookmarks::{BookmarkClipboardCommand, BookmarkNode, BookmarkTree};
 use ardia_state::omnibox::url::resolve_input;
 use ardia_state::{Action, BookmarkId, ProfileId, TabId, WindowId};
 use ardia_theme::tokens::{radius, space};
@@ -465,15 +465,19 @@ impl PageCtx {
             return;
         }
         match choice {
-            "bookmarkCopy" => self.host.dispatch(Action::CopyBookmarks {
-                profile: self.profile.clone(),
-                ids: ids.to_vec(),
-            }),
+            "bookmarkCopy" => {
+                self.host
+                    .dispatch(Action::BookmarkClipboard(BookmarkClipboardCommand::Copy {
+                        profile: self.profile.clone(),
+                        ids: ids.to_vec(),
+                    }))
+            }
             "bookmarkCut" => {
-                self.host.dispatch(Action::CutBookmarks {
-                    profile: self.profile.clone(),
-                    ids: ids.to_vec(),
-                });
+                self.host
+                    .dispatch(Action::BookmarkClipboard(BookmarkClipboardCommand::Cut {
+                        profile: self.profile.clone(),
+                        ids: ids.to_vec(),
+                    }));
                 self.ui.update(cx, |ui, cx| {
                     ui.selection.clear();
                     cx.notify();
@@ -492,11 +496,12 @@ impl PageCtx {
                 } else {
                     paste_target(&tree, node)
                 };
-                self.host.dispatch(Action::PasteBookmarks {
-                    profile: self.profile.clone(),
-                    parent: Some(parent),
-                    index,
-                });
+                self.host
+                    .dispatch(Action::BookmarkClipboard(BookmarkClipboardCommand::Paste {
+                        profile: self.profile.clone(),
+                        parent: Some(parent),
+                        index,
+                    }));
             }
             "edit" => self.open_editor(Some(node.clone()), is_folder, None, window, cx),
             "addGroup" => crate::bookmarks_bar::add_folder_to_sidebar(
@@ -1327,15 +1332,15 @@ fn rows_view(ctx: &PageCtx, tree: &BookmarkTree, view: &ListView) -> AnyElement 
                     return;
                 }
                 let action = if key == "x" {
-                    Action::CutBookmarks {
+                    Action::BookmarkClipboard(BookmarkClipboardCommand::Cut {
                         profile: keys.profile.clone(),
                         ids: selected,
-                    }
+                    })
                 } else {
-                    Action::CopyBookmarks {
+                    Action::BookmarkClipboard(BookmarkClipboardCommand::Copy {
                         profile: keys.profile.clone(),
                         ids: selected,
-                    }
+                    })
                 };
                 keys.host.dispatch(action);
                 if key == "x" {
@@ -1354,11 +1359,12 @@ fn rows_view(ctx: &PageCtx, tree: &BookmarkTree, view: &ListView) -> AnyElement 
                     .folder
                     .clone()
                     .unwrap_or_else(|| tree.bar());
-                keys.host.dispatch(Action::PasteBookmarks {
-                    profile: keys.profile.clone(),
-                    parent: Some(parent),
-                    index: None,
-                });
+                keys.host
+                    .dispatch(Action::BookmarkClipboard(BookmarkClipboardCommand::Paste {
+                        profile: keys.profile.clone(),
+                        parent: Some(parent),
+                        index: None,
+                    }));
             }
         })
         .child(

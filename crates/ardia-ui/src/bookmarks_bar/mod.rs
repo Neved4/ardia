@@ -7,6 +7,7 @@ pub mod menus;
 pub mod native;
 pub mod popup;
 
+mod bookmark_clipboard;
 mod context_menu;
 
 use std::collections::HashMap;
@@ -712,35 +713,17 @@ fn run_bar_choice(
         .as_ref()
         .and_then(|id| tree.children(parent.as_str()).iter().position(|c| c == id))
         .map(|at| at + 1);
+    if bookmark_clipboard::run_choice(
+        ctx,
+        choice,
+        found.as_ref(),
+        node_id.as_ref(),
+        &parent,
+        index,
+    ) {
+        return;
+    }
     match choice {
-        "bookmarkCopy" => {
-            if let Some(id) = node_id {
-                ctx.host.dispatch(Action::CopyBookmarks {
-                    profile: ctx.profile.clone(),
-                    ids: vec![id],
-                });
-            }
-        }
-        "bookmarkCut" => {
-            if let Some(id) = node_id {
-                ctx.host.dispatch(Action::CutBookmarks {
-                    profile: ctx.profile.clone(),
-                    ids: vec![id],
-                });
-            }
-        }
-        "bookmarkPaste" => {
-            let (parent, index) = match found.as_ref() {
-                Some(BookmarkNode::Folder { id, .. }) => (id.clone(), None),
-                Some(BookmarkNode::Url { .. }) => (parent, index),
-                None => (tree.bar(), None),
-            };
-            ctx.host.dispatch(Action::PasteBookmarks {
-                profile: ctx.profile.clone(),
-                parent: Some(parent),
-                index,
-            });
-        }
         "edit" | "rename" => {
             if let Some(id) = node_id {
                 dialog::open_editor(ctx, Some(id), false, None, None, window, cx);

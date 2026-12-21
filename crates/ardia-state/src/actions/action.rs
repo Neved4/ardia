@@ -685,19 +685,7 @@ pub enum Action {
         profile: ProfileId,
         removed: crate::bookmarks::RemovedBookmarks,
     },
-    CopyBookmarks {
-        profile: ProfileId,
-        ids: Vec<BookmarkId>,
-    },
-    CutBookmarks {
-        profile: ProfileId,
-        ids: Vec<BookmarkId>,
-    },
-    PasteBookmarks {
-        profile: ProfileId,
-        parent: Option<BookmarkId>,
-        index: Option<usize>,
-    },
+    BookmarkClipboard(crate::bookmarks::BookmarkClipboardCommand),
 }
 
 #[cfg(test)]

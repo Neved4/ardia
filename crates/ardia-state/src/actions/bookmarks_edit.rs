@@ -1,5 +1,7 @@
 use super::*;
-use crate::bookmarks::{BookmarkClipboard, BookmarkNode, MAX_BOOKMARK_DEPTH, RemovedBookmarks};
+use crate::bookmarks::{
+    BookmarkClipboard, BookmarkClipboardCommand, BookmarkNode, MAX_BOOKMARK_DEPTH, RemovedBookmarks,
+};
 
 impl Tx<'_> {
     fn bookmark_tree(&self, profile: &ProfileId) -> Option<&BookmarkTree> {
@@ -169,6 +171,21 @@ impl Tx<'_> {
             .s
             .folder_looks_of(removed.nodes.iter().map(|node| node.id()));
         Some(removed)
+    }
+
+    pub(super) fn bookmark_clipboard(
+        &mut self,
+        command: BookmarkClipboardCommand,
+    ) -> Result<(), ActionError> {
+        match command {
+            BookmarkClipboardCommand::Copy { profile, ids } => self.copy_bookmarks(profile, ids),
+            BookmarkClipboardCommand::Cut { profile, ids } => self.cut_bookmarks(profile, ids),
+            BookmarkClipboardCommand::Paste {
+                profile,
+                parent,
+                index,
+            } => self.paste_bookmarks(profile, parent, index),
+        }
     }
 
     pub(super) fn copy_bookmarks(
