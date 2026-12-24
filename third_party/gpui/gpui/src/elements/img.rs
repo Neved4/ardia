@@ -757,6 +757,7 @@ fn new_img_interactivity(
         tooltip_show_delay: None,
         window_control: None,
         hitbox_behavior: Default::default(),
+        hit_outset: Default::default(),
         tab_index: None,
         tab_group: false,
         tab_stop: false,
@@ -968,6 +969,7 @@ impl DerefMut for Stateful<Img> {
     }
 }
 
+#[derive(Default)]
 struct ImgState {
     frame_index: usize,
     last_frame_time: Option<Instant>,
@@ -1106,15 +1108,7 @@ impl Element for Img {
             return (layout_id, layout_state);
         }
 
-        window.with_optional_element_state(global_id, |state, window| {
-            let mut state = state.map(|state| {
-                state.unwrap_or(ImgState {
-                    frame_index: 0,
-                    last_frame_time: None,
-                    started_loading: None,
-                })
-            });
-
+        window.with_optional_state_mut::<ImgState, _>(global_id, |mut state, window| {
             let mut frame_index = state.as_ref().map(|state| state.frame_index).unwrap_or(0);
 
             let layout_id = interactivity.request_layout(
@@ -1215,7 +1209,7 @@ impl Element for Img {
 
             layout_state.frame_index = frame_index;
 
-            ((layout_id, layout_state), state)
+            (layout_id, layout_state)
         })
     }
 
@@ -1789,6 +1783,102 @@ mod tests {
                 });
             },
         )
+    }
+
+    #[gpui::test]
+    fn a_dropped_image_leaves_an_idle_window_s_atlas_when_another_window_draws(
+        cx: &mut TestAppContext,
+    ) {
+        use crate::AppContext as _;
+        struct Shown(Option<Arc<RenderImage>>);
+        impl crate::Render for Shown {
+            fn render(&mut self, _: &mut Window, _: &mut crate::Context<Self>) -> impl IntoElement {
+                div().children(
+                    self.0
+                        .clone()
+                        .map(|image| img(ImageSource::Render(image)).size(px(20.))),
+                )
+            }
+        }
+        let image = test_image_with_size(4, 4);
+        let mut probe = test_image(1);
+        Arc::get_mut(&mut probe).unwrap().id = image.id;
+        let drawing = cx.add_window(|_, _| Shown(None));
+        let idle = cx.add_window({
+            let image = image.clone();
+            move |_, _| Shown(Some(image))
+        });
+        let draw = |handle: crate::WindowHandle<Shown>, cx: &mut TestAppContext| {
+            cx.update_window(handle.into(), |_, window, cx| window.draw(cx).clear(cx))
+                .unwrap();
+        };
+        let uploaded = |handle: crate::WindowHandle<Shown>, cx: &mut TestAppContext| {
+            cx.update_window(handle.into(), |_, window, _| {
+                window.has_image_atlas_entry(&probe)
+            })
+            .unwrap()
+        };
+        draw(idle, cx);
+        assert!(uploaded(idle, cx));
+        idle.update(cx, |shown, _, cx| {
+            shown.0 = None;
+            cx.notify();
+        })
+        .unwrap();
+        draw(idle, cx);
+        assert!(uploaded(idle, cx), "kept while the image is alive");
+        drop(image);
+        draw(drawing, cx);
+        assert!(
+            !uploaded(idle, cx),
+            "another window's frame frees the tiles of an image the idle window no longer shows"
+        );
+    }
+
+    #[gpui::test]
+    fn a_window_still_showing_a_dropped_image_frees_it_on_its_next_own_draw(
+        cx: &mut TestAppContext,
+    ) {
+        use crate::AppContext as _;
+        struct Shown(Option<Arc<RenderImage>>);
+        impl crate::Render for Shown {
+            fn render(&mut self, _: &mut Window, _: &mut crate::Context<Self>) -> impl IntoElement {
+                div().children(
+                    self.0
+                        .clone()
+                        .map(|image| img(ImageSource::Render(image)).size(px(20.))),
+                )
+            }
+        }
+        let image = test_image_with_size(4, 4);
+        let mut probe = test_image(1);
+        Arc::get_mut(&mut probe).unwrap().id = image.id;
+        let drawing = cx.add_window(|_, _| Shown(None));
+        let showing = cx.add_window({
+            let image = image.clone();
+            move |_, _| Shown(Some(image))
+        });
+        let draw = |handle: crate::WindowHandle<Shown>, cx: &mut TestAppContext| {
+            cx.update_window(handle.into(), |_, window, cx| window.draw(cx).clear(cx))
+                .unwrap();
+        };
+        let uploaded = |handle: crate::WindowHandle<Shown>, cx: &mut TestAppContext| {
+            cx.update_window(handle.into(), |_, window, _| {
+                window.has_image_atlas_entry(&probe)
+            })
+            .unwrap()
+        };
+        draw(showing, cx);
+        showing.update(cx, |shown, _, _| shown.0 = None).unwrap();
+        drop(image);
+        draw(drawing, cx);
+        assert!(uploaded(showing, cx), "kept while its scene still shows it");
+        showing.update(cx, |_, _, cx| cx.notify()).unwrap();
+        draw(showing, cx);
+        assert!(
+            !uploaded(showing, cx),
+            "freed on the first own draw that no longer shows it"
+        );
     }
 
     #[gpui::test]

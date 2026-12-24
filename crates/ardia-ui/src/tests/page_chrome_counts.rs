@@ -1,9 +1,10 @@
 use std::time::Duration;
 
 use ardia_state::Action;
+use ardia_state::platform::Platform;
 use gpui::{Modifiers, TestAppContext, point, px};
 
-use super::support::{Browser, Telemetry, start_telemetry};
+use super::support::{Browser, Telemetry, split_enter, start_telemetry};
 
 pub(crate) struct Sharing {
     dir: std::path::PathBuf,
@@ -158,7 +159,7 @@ fn a_bar_split_into_a_full_split_opens_a_background_tab_and_counts_it(cx: &mut T
     let _ = taken(&sharing);
     browser.keys(cx, "cmd-l");
     browser.typed(cx, "split-full.test");
-    browser.keys(cx, "alt-enter");
+    browser.keys(cx, split_enter(Platform::current()));
     let state = browser.state();
     assert_eq!(browser.tab_count(), before + 1, "the page opens as a tab");
     assert_eq!(browser.active(), active, "behind the split");
@@ -185,7 +186,7 @@ fn a_bar_split_with_room_counts_an_open_and_no_full_tab(cx: &mut TestAppContext)
     let _ = taken(&sharing);
     browser.keys(cx, "cmd-l");
     browser.typed(cx, "split-room.test");
-    browser.keys(cx, "alt-enter");
+    browser.keys(cx, split_enter(Platform::current()));
     assert!(browser.state().split_of(first.as_str()).is_some());
     let field = taken(&sharing);
     assert_eq!(field("bar_split_opens"), 1);
@@ -234,4 +235,49 @@ fn a_lasting_load_counts_one_loading_field_show(cx: &mut TestAppContext) {
     );
     browser.redraw(cx);
     assert_eq!(taken(&sharing)("loading_field_shows"), 0);
+}
+
+#[gpui::test]
+fn a_lasting_load_glows_over_the_page_when_minimalism_hides_the_sidebar_field(
+    cx: &mut TestAppContext,
+) {
+    let browser = Browser::open(cx);
+    use_address_bar(&browser, cx, "sidebar");
+    browser.act(
+        cx,
+        Action::UpdateSettings {
+            patch: ardia_state::settings::SettingsPatch::new().set("minimalismMode", true),
+            from_sync: false,
+        },
+    );
+    browser.redraw(cx);
+    let tab = browser.new_tab(cx, "https://slow-minimal.test/");
+    browser.redraw(cx);
+    crate::sidebar::motion_clock::step_by_hand();
+    browser.act(
+        cx,
+        Action::UpdatePage {
+            tab,
+            update: ardia_state::actions::PageUpdate {
+                loading: Some(true),
+                progress: Some(0.4),
+                ..Default::default()
+            },
+        },
+    );
+    browser.redraw(cx);
+    assert!(
+        browser.bounds(cx, "sidebar-field-load").is_none(),
+        "minimalism drops the sidebar field"
+    );
+    crate::sidebar::motion_clock::advance(
+        crate::content::load_fill::LASTING_AFTER + Duration::from_millis(20),
+    );
+    browser.redraw(cx);
+    browser.redraw(cx);
+    assert!(
+        browser.bounds(cx, "loading-glow").is_some(),
+        "the page glow carries the load when no field can"
+    );
+    crate::sidebar::motion_clock::run_freely();
 }

@@ -6,9 +6,12 @@ use ardia_theme::ProfileColor;
 use ardia_theme::profile_theme::ProfileTheme;
 use serde_json::{Value, json};
 
-use super::kit::{act, bad, didnt, expect, failed, now, or_done, profile_arg, refused};
+use super::kit::{
+    act, ask_for_caller, bad, didnt, expect, failed, later, now, or_done, profile_arg, refused,
+};
 use super::schema;
 use super::table::{Done, SocketMethod, method};
+use super::targets::Serving;
 use crate::coordinator::AppCoordinator;
 use crate::ipc::ControlError;
 
@@ -49,7 +52,27 @@ fn list(c: &AppCoordinator, _: u64, _: &Value) -> Result<Value, ControlError> {
     Ok(Value::Array(rows(&now(c))))
 }
 
-fn is_name(value: Option<&Value>) -> bool {
+fn containers(c: &AppCoordinator, _: u64, p: &Value) -> Result<Value, ControlError> {
+    let s = now(c);
+    let profile = profile_arg(&s, p.get("profile"))?;
+    let listed = s.profiles.get(&profile).map_or_else(Vec::new, |owner| {
+        owner
+            .containers
+            .iter()
+            .map(|container| {
+                json!({
+                    "id": container.id.as_str(),
+                    "name": container.name,
+                    "color": serde_json::to_value(&container.color).unwrap_or(Value::Null),
+                    "icon": container.icon,
+                })
+            })
+            .collect()
+    });
+    Ok(json!({ "profile": profile.as_str(), "containers": listed }))
+}
+
+pub(super) fn is_name(value: Option<&Value>) -> bool {
     value
         .and_then(Value::as_str)
         .is_some_and(|n| !n.trim().is_empty() && n.encode_utf16().count() <= 200)
@@ -297,29 +320,27 @@ fn delete(c: &AppCoordinator, connection: u64, p: Value, done: Done) {
         .get(&id)
         .map(|p| p.name.clone())
         .unwrap_or_default();
-    let answer = c.ask_in_window_seen(&window, ardia_ui::settings::delete_profile_question(&name));
-    let weak = c.weak();
-    c.spawn(async move {
-        let answer = answer.await.ok().flatten();
-        let Some(c) = weak.upgrade() else {
-            return done(Err(failed(crate::ipc::LEFT_BEFORE_ANSWER)));
-        };
-        if !c.program_control_on() || !c.control_connection_live(connection) {
-            return done(Err(failed(super::kit::STOPPED)));
-        }
-        let Some(yes) = answer else {
-            return done(Err(super::kit::unseen(format!(
-                "Profile {id} wasn't deleted"
-            ))));
-        };
+    let deleted = c.data_deleted_with(&id);
+    let serving = Serving::new(c, connection, "profiles.delete");
+    later(c, done, async move {
+        let deleted = deleted
+            .await
+            .map_err(|_| failed(crate::ipc::LEFT_BEFORE_ANSWER))?;
+        let (c, yes) = ask_for_caller(
+            &serving,
+            &window,
+            ardia_ui::settings::delete_profile_question(&name, deleted),
+            format!("Profile {id} wasn't deleted"),
+        )
+        .await?;
         if yes && !has_bound_folders(&c, &id) {
-            let _write = or_done!(crate::request_ticket::admit_write(), done);
+            let _write = crate::request_ticket::admit_write()?;
             let _ = c.dispatch_action(Action::DeleteProfile {
                 profile: id.clone(),
             });
         }
         let deleted = !now(&c).profiles.contains_key(&id);
-        done(Ok(json!({ "deleted": deleted })));
+        Ok(json!({ "deleted": deleted }))
     });
 }
 
@@ -332,6 +353,11 @@ pub const METHODS: &[SocketMethod] = &[
         "profiles.list", false, Now(list), "[profile]",
         "Profiles (spaces) in sidebar order, with their look and what they share",
         schema::empty()
+    },
+    method! {
+        "profiles.containers", false, Now(containers), "{profile, containers: [{id, name, color, icon}]}",
+        "A profile's containers, the separate sign-ins its tabs can open in (windows.create and apply's open take one by id or name)",
+        schema::optional_profile()
     },
     method! {
         "profiles.create", true, Now(create), "profile",

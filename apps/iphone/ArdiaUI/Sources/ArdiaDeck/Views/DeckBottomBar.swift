@@ -6,6 +6,8 @@ import SwiftUI
 struct DeckBottomBar: View {
   let deck: DeckModel
   let gap: CGFloat
+  let strip: BarStrip?
+  let raisedHandedOff: Bool
   let onIncognito: () -> Void
   let onNewTab: (Bool) -> Void
 
@@ -15,15 +17,17 @@ struct DeckBottomBar: View {
   private var incognito: Bool { deck.side.isIncognito }
 
   var body: some View {
-    GlassEffectContainer(spacing: gap) {
-      HStack(spacing: gap) {
+    let layout = AnyLayout.bar(strip: strip, gap: gap)
+    GlassEffectContainer(spacing: GlassTokens.barMergeSpacing) {
+      layout {
         if deck.snapshot.syncOn {
           Button {
             app.present(.spaces, from: .spaces)
           } label: {
-            DeckGlassCircle(size: BarInsets.control, incognito: incognito, tint: nil) {
+            DeckGlassCircle(size: BarInsets.control, incognito: incognito, tint: nil, handedOff: raisedHandedOff) {
               Image(systemName: "laptopcomputer")
-                .font(.system(size: 18, weight: .medium))
+                .fixedFont(.init(size: 18, weight: .medium))
+                .dynamicTypeSize(.large)
                 .foregroundStyle(.primary)
                 .frame(width: BarInsets.control, height: BarInsets.control)
                 .presentationSource(.spaces)
@@ -32,10 +36,13 @@ struct DeckBottomBar: View {
           .buttonStyle(.ardiaGlyphOnGlass)
           .accessibilityLabel("Spaces")
           .accessibilityHint("Shows your Mac’s spaces.")
+          .raisedInBarStrip(strip)
         } else {
-          DeckIncognitoSwitch(deck: deck, size: BarInsets.control, action: onIncognito)
+          DeckIncognitoSwitch(deck: deck, size: BarInsets.control, handedOff: raisedHandedOff, action: onIncognito)
+            .raisedInBarStrip(strip)
         }
         DeckSearchField(deck: deck)
+          .besideBarStrip(strip)
         DeckPlusButton(deck: deck, onNewTab: onNewTab)
       }
     }
@@ -53,7 +60,8 @@ struct DeckSearchField: View {
   var body: some View {
     HStack(spacing: Spacing.tight) {
       Image(systemName: "magnifyingglass")
-        .font(.system(size: 14, weight: .medium))
+        .fixedFont(.init(size: 14, weight: .medium))
+        .dynamicTypeSize(.large)
         .foregroundStyle(.primary)
         .accessibilityHidden(true)
       TextField(DeckCopy.searchTabs, text: $text)
@@ -101,7 +109,8 @@ struct DeckPlusButton: View {
       onNewTab(incognito)
     } label: {
       Image(systemName: "plus")
-        .font(.system(size: 18, weight: .medium))
+        .fixedFont(.init(size: 18, weight: .medium))
+        .dynamicTypeSize(.large)
         .foregroundStyle(.primary)
         .handedOff(app.shell.search?.anchor == .deckPlus)
         .frame(width: BarInsets.control, height: BarInsets.control)
@@ -119,7 +128,7 @@ struct DeckPlusButton: View {
     .searchAnchor(.deckPlus, shape: .circle, glyph: .symbol("plus"), tint: SpaceInk.glassTint(for: app.spaceLook, incognito: incognito))
     .contextMenu { menu }
     .roundMenuPreview()
-    .accessibilityLabel("New Tab")
+    .accessibilityLabel(incognito ? "New Incognito Tab" : "New Tab")
     .confirmationDialog(
       deck.confirmation?.title ?? "",
       isPresented: confirmationShown,
@@ -144,6 +153,7 @@ struct DeckPlusButton: View {
 
   @ViewBuilder
   private var menu: some View {
+    let animation = Motion.layout.animation(reduceMotion: reduceMotion)
     if incognito {
       Button("New Tab", systemImage: "plus") { onNewTab(false) }
       Button("New Incognito Tab", systemImage: "eyes") { onNewTab(true) }
@@ -157,7 +167,7 @@ struct DeckPlusButton: View {
       Menu {
         ForEach(deck.recentlyClosed) { tab in
           Button {
-            withAnimation(Motion.layout.animation(reduceMotion: reduceMotion)) { deck.reopenClosed(tab) }
+            withAnimation(animation) { deck.reopenClosed(tab) }
           } label: {
             Text(tab.displayTitle)
             if !tab.host.isEmpty, tab.host != tab.displayTitle { Text(tab.host) }
@@ -169,9 +179,23 @@ struct DeckPlusButton: View {
       }
     }
     Divider()
+    if deck.sideTabCount > 1 {
+      Button(TabGroupCopy.tidyTabs, systemImage: "sparkles") {
+        withAnimation(animation) { deck.tidy() }
+      }
+      .accessibilityHint(TabGroupCopy.tidyHint)
+    }
+    ForEach(deck.groups) { group in
+      DeckGroupMenuRow(
+        group: group,
+        onToggle: { withAnimation(animation) { deck.toggleCollapsed(group) } },
+        onRename: { deck.requestRename(group) },
+        onUngroup: { withAnimation(animation) { deck.ungroupTabGroup(id: group.id) } }
+      )
+    }
     if !incognito, deck.duplicateCount > 0 {
       Button(TabCleanupCopy.closeDuplicates(deck.duplicateCount), systemImage: "square.on.square") {
-        withAnimation(Motion.layout.animation(reduceMotion: reduceMotion)) { deck.closeDuplicates() }
+        withAnimation(animation) { deck.closeDuplicates() }
       }
     }
     if incognito {
