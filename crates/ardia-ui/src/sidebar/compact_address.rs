@@ -1,8 +1,10 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use ardia_state::TabId;
+use ardia_state::model::EffectiveLayout;
+use ardia_state::omnibox::readable::readable_url;
 use ardia_state::tabs::url_host;
+use ardia_state::{BrowserState, TabId};
 use gpui::{AnyElement, Bounds, IntoElement, Pixels, SharedString, Styled, canvas};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -13,19 +15,47 @@ pub enum Phase {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CompactAddressMsg {
+    Press(TabId),
+    PressTopApp(TabId),
+    PressIcon,
+    HoverTopApp {
+        tab: TabId,
+        epoch: u64,
+        hovered: bool,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CompactAddress {
     pub tab: TabId,
     pub phase: Phase,
 }
 
 thread_local! {
-    static ROW_BOUNDS: RefCell<HashMap<String, Bounds<Pixels>>> = RefCell::new(HashMap::new());
+    static ROW_BOUNDS: RefCell<HashMap<String, (TabId, Bounds<Pixels>)>> =
+        RefCell::new(HashMap::new());
+}
+
+pub fn row_tab(state: &BrowserState, window: &str) -> Option<TabId> {
+    state
+        .compact_address_in(window)
+        .then(|| state.active_tab(window))
+        .flatten()
+        .filter(|tab| !crate::content::toolbar::is_new_tab_page(Some(tab)))
+        .map(|tab| tab.id.clone())
+}
+
+pub fn sidebar_holds_address(state: &BrowserState, window: &str) -> bool {
+    match state.effective_layout(window) {
+        EffectiveLayout::ArcSidebar => true,
+        EffectiveLayout::Sidebar => state.compact_address_in(window),
+        EffectiveLayout::TopStrip => false,
+    }
 }
 
 pub fn after_press(current: Option<&CompactAddress>, tab: &TabId) -> Option<CompactAddress> {
-    let phase = if current.is_some_and(|state| {
-        &state.tab == tab && state.phase == Phase::Full
-    }) {
+    let phase = if current.is_some_and(|state| &state.tab == tab && state.phase == Phase::Full) {
         Phase::InlineEdit
     } else {
         Phase::Full
@@ -50,13 +80,9 @@ pub fn phase_of(current: Option<&CompactAddress>, tab: &TabId) -> Option<Phase> 
         .map(|state| state.phase)
 }
 
-pub fn should_expand_top_app(armed: Option<&TabId>, active: Option<&TabId>, tab: &TabId) -> bool {
-    armed == Some(tab) && active == Some(tab)
-}
-
 pub fn shown_text(phase: Option<Phase>, url: &str, title: SharedString) -> Option<SharedString> {
     match phase {
-        Some(Phase::Full) => Some(SharedString::from(url.to_owned())),
+        Some(Phase::Full) => Some(SharedString::from(readable_url(url))),
         Some(Phase::Edit | Phase::InlineEdit) => None,
         None => match url_host(url) {
             host if host.is_empty() => Some(title),
@@ -65,19 +91,42 @@ pub fn shown_text(phase: Option<Phase>, url: &str, title: SharedString) -> Optio
     }
 }
 
-pub fn record_row(window: &str, bounds: Bounds<Pixels>) {
+pub fn record_row(window: &str, tab: &TabId, bounds: Bounds<Pixels>) {
     ROW_BOUNDS.with(|map| {
-        map.borrow_mut().insert(window.to_owned(), bounds);
+        map.borrow_mut()
+            .insert(window.to_owned(), (tab.clone(), bounds));
     });
 }
 
-pub fn row_bounds(window: &str) -> Option<Bounds<Pixels>> {
-    ROW_BOUNDS.with(|map| map.borrow().get(window).copied())
+pub fn row_bounds(window: &str, tab: &TabId) -> Option<Bounds<Pixels>> {
+    ROW_BOUNDS.with(|map| {
+        map.borrow()
+            .get(window)
+            .filter(|(painted, _)| painted == tab)
+            .map(|(_, bounds)| *bounds)
+    })
 }
 
-pub fn row_probe(window: String) -> AnyElement {
+fn forget_row(window: &str, tab: &TabId) {
+    if row_bounds(window, tab).is_some() {
+        forget_window(window);
+    }
+}
+
+pub fn forget_window(window: &str) {
+    ROW_BOUNDS.with(|map| map.borrow_mut().remove(window));
+}
+
+pub fn row_probe(window: String, tab: TabId) -> AnyElement {
     canvas(
-        move |bounds, _, _| record_row(&window, bounds),
+        move |bounds, window_shown, _| {
+            let shown = bounds.intersect(&window_shown.content_mask().bounds);
+            if shown.is_empty() {
+                forget_row(&window, &tab);
+            } else {
+                record_row(&window, &tab, shown);
+            }
+        },
         |_, _, _, _| {},
     )
     .absolute()
@@ -171,11 +220,15 @@ mod tests {
     }
 
     #[test]
-    fn a_top_app_expands_only_on_a_following_press_after_it_is_active() {
-        let id = tab("a");
-        assert!(!should_expand_top_app(None, None, &id));
-        assert!(!should_expand_top_app(Some(&id), None, &id));
-        assert!(should_expand_top_app(Some(&id), Some(&id), &id));
-        assert!(!should_expand_top_app(Some(&id), Some(&tab("b")), &id));
+    fn row_bounds_belong_to_the_tab_that_painted_them() {
+        let bounds = Bounds::new(
+            gpui::point(gpui::px(1.), gpui::px(2.)),
+            gpui::size(gpui::px(3.), gpui::px(4.)),
+        );
+        record_row("bounds-window", &tab("a"), bounds);
+        assert_eq!(row_bounds("bounds-window", &tab("a")), Some(bounds));
+        assert_eq!(row_bounds("bounds-window", &tab("b")), None);
+        forget_window("bounds-window");
+        assert_eq!(row_bounds("bounds-window", &tab("a")), None);
     }
 }

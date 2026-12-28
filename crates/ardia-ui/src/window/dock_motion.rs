@@ -134,7 +134,7 @@ impl BrowserWindowView {
         now: Instant,
     ) -> PeekReveal {
         if shown {
-            let held = self.peek_holders().downloads;
+            let held = self.peek_holders().downloads || self.editing_in_tab();
             hold_peek(&self.window_id, held, window.mouse_position(), layout, now);
         }
         peek_reveal(&self.window_id, shown, self.reduce_motion(cx), now)

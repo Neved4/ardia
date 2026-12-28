@@ -2168,6 +2168,8 @@
  "Tab Switcher": "标签页切换器",
  "Tab Switcher (backward)": "标签页切换器（向后）",
  "Tab Switcher (forward)": "标签页切换器（向前）",
+ "Tab address": "标签页地址",
+ "Compact shows the page's host in the active tab, with no address bar.": "紧凑模式在当前标签页中显示网页的主机名，不再显示地址栏。",
  "Tab above": "上方的标签页",
  "Tab below": "下方的标签页",
  "Tab corners": "标签页圆角",

@@ -117,7 +117,7 @@ impl BrowserWindowView {
             && !self.panel.is_hero()
             && self.panel.input.focus_handle(cx).is_focused(window);
         if !window.is_window_active() {
-            if self.ui.compact_address.take().is_some() {
+            if self.address_in_tab() {
                 self.close_panel(window, cx);
             }
             cx.default_global::<BarKeyLoss>()

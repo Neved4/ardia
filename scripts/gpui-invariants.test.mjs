@@ -6298,7 +6298,7 @@ test("every SwipeOverlay owner dismisses a stuck history list on Escape, page pr
     "crates/ardia-ui/src/window/browser_window.rs": {
       abandon: "abandon_swipe",
       escape: /pub\(crate\) fn dismiss\(&mut self, window: &mut Window, cx: &mut Context<Self>\) \{\s*if self\.abandon_swipe\(cx\) \{\s*return;/,
-      press: /take_page_press\(&self\.window_id\)\s*&& \(self\.overlay_state\.occludes_page \|\| self\.swipe\.engaged\(\)\)/,
+      press: /take_page_press\(&self\.window_id\)\s*&& \(self\.overlay_state\.occludes_page \|\| self\.swipe\.engaged\(\)(?: \|\| self\.\w+\(\))*\)/,
     },
     "crates/ardia-ui/src/little_ardia/mod.rs": {
       abandon: "abandon_history_swipe",

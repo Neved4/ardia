@@ -15,7 +15,7 @@ use gpui::{
     Pixels, SharedString, div, prelude::*,
 };
 
-use crate::msg::{MenuTarget, Msg, RenameTarget};
+use crate::msg::{MenuTarget, Msg};
 use crate::primitives::controls::{IconButton, spinner, tooltip};
 use crate::primitives::fade_label::fade_label;
 use crate::primitives::favicon::{Favicon, render_favicon};
@@ -26,13 +26,17 @@ use crate::primitives::outer_glow::outer_glow;
 use crate::primitives::tokens::{icon_size, space, type_size};
 use crate::primitives::unread::unread_count;
 use crate::sidebar::away_title;
-use crate::sidebar::compact_address::{self, Phase};
+use crate::sidebar::compact_row::{CompactRow, RowKind};
 use crate::sidebar::drag::{self, DragKind, DropContext, DropSpot, Ghost, RowTarget};
 use crate::sidebar::drag_motion;
 use crate::sidebar::hover_card;
 use crate::sidebar::list_motion;
 use crate::sidebar::row_look::{self, RowFill};
 use crate::window::chrome::{Chrome, TabDrag, tab_title};
+
+mod pick;
+use pick::pick;
+pub(crate) use pick::{pick_on_click, plain_press};
 
 pub const ROW_GROUP: &str = "tab-row";
 pub const TITLE_GAP: f32 = 7.0;
@@ -192,162 +196,6 @@ pub fn holds_selection(c: &Chrome, tab: &TabId) -> bool {
     selection.len() > 1 && selection.contains(tab)
 }
 
-pub(crate) fn plain_modifiers(m: gpui::Modifiers) -> bool {
-    !m.platform && !m.control && !m.shift && !m.alt
-}
-
-pub(crate) fn plain_press(event: &MouseDownEvent, clicks: usize) -> bool {
-    let m = event.modifiers;
-    clicks < 2 && !m.platform && !m.control && !m.shift && !m.alt
-}
-
-fn compact_row_active(c: &Chrome, tab: &TabId) -> bool {
-    c.is_active(tab) && c.state.compact_address_in(c.window.id.as_str())
-}
-
-pub(crate) fn pick_on_click(
-    c: &Chrome,
-    tab: &Tab,
-) -> impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static {
-    let emit = c.emit.clone();
-    let id = tab.id.clone();
-    let compact_active = compact_row_active(c, &tab.id);
-    let compact_editing = compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id)
-        == Some(Phase::InlineEdit);
-    let renaming = c.renaming_tab(&tab.id);
-    let target = crate::click_chain::tab_target(tab);
-    move |event, window, cx| {
-        if let gpui::ClickEvent::Mouse(click) = event
-            && compact_active
-            && click.down.modifiers.shift
-            && !click.down.modifiers.platform
-            && !click.down.modifiers.control
-            && !click.down.modifiers.alt
-        {
-            emit.send(
-                Msg::OpenCommandPanel {
-                    new_tab: false,
-                    text: None,
-                },
-                window,
-                cx,
-            );
-            return;
-        }
-        if let gpui::ClickEvent::Mouse(click) = event
-            && compact_active
-            && plain_modifiers(click.down.modifiers)
-        {
-            if renaming {
-                return;
-            }
-            if compact_editing && !renaming {
-                emit.send(Msg::Rename(Some(RenameTarget::Tab(id.clone()))), window, cx);
-            } else if !compact_editing && !renaming {
-                emit.send(Msg::PressCompactAddress(id.clone()), window, cx);
-            }
-            return;
-        }
-        if let gpui::ClickEvent::Mouse(click) = event
-            && !plain_press(
-                &click.down,
-                crate::click_chain::click(&target, event, window),
-            )
-        {
-            return;
-        }
-        emit.send(
-            Msg::PickTab {
-                tab: id.clone(),
-                toggle: false,
-                range: false,
-            },
-            window,
-            cx,
-        );
-    }
-}
-
-fn pick(
-    c: &Chrome,
-    tab: &Tab,
-    defer_pick: bool,
-) -> impl Fn(&MouseDownEvent, &mut gpui::Window, &mut gpui::App) + 'static {
-    let emit = c.emit.clone();
-    let id = tab.id.clone();
-    let key = c.window.id.as_str().to_owned();
-    let was_active = c.is_active(&tab.id);
-    let compact_active = compact_row_active(c, &tab.id);
-    let compact_editing = compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id)
-        == Some(Phase::InlineEdit);
-    let renaming = c.renaming_tab(&tab.id);
-    let target = crate::click_chain::tab_target(tab);
-    move |event, window, cx| {
-        hover_card::dismiss(&key, window, cx);
-        let clicks = crate::click_chain::down(&target, event, window);
-        let deferred = defer_pick && plain_press(event, clicks);
-        let toggle = event.modifiers.platform || event.modifiers.control;
-        crate::press_telemetry::note_press_started(
-            id.as_str(),
-            !deferred && clicks < 2 && !toggle && !event.modifiers.shift && !was_active,
-            window.is_window_active(),
-        );
-        if deferred {
-            return;
-        }
-        if compact_active
-            && !renaming
-            && event.modifiers.shift
-            && !event.modifiers.platform
-            && !event.modifiers.control
-            && !event.modifiers.alt
-        {
-            emit.send(
-                Msg::OpenCommandPanel {
-                    new_tab: false,
-                    text: None,
-                },
-                window,
-                cx,
-            );
-            return;
-        }
-        if compact_active && renaming && plain_modifiers(event.modifiers) {
-            return;
-        }
-        if compact_active && !renaming && plain_modifiers(event.modifiers) {
-            if !defer_pick {
-                if compact_editing {
-                    emit.send(Msg::Rename(Some(RenameTarget::Tab(id.clone()))), window, cx);
-                } else {
-                    emit.send(Msg::PressCompactAddress(id.clone()), window, cx);
-                }
-            }
-            return;
-        }
-        if clicks == 2 {
-            emit.send(Msg::Rename(Some(RenameTarget::Tab(id.clone()))), window, cx);
-            return;
-        }
-        if event.modifiers.alt
-            && event.modifiers.shift
-            && !crate::keybindings::primary_held(&event.modifiers)
-        {
-            emit.send(Msg::PickTabIntoGroup(id.clone()), window, cx);
-            return;
-        }
-        emit.send(
-            Msg::PickTab {
-                tab: id.clone(),
-                toggle,
-                range: event.modifiers.shift,
-            },
-            window,
-            cx,
-        );
-    }
-}
-
 fn menu(
     c: &Chrome,
     tab: &Tab,
@@ -457,15 +305,14 @@ fn title_element_with(
 ) -> AnyElement {
     if c.renaming_tab(&tab.id) {
         return div()
-            .relative()
             .flex_1()
             .min_w_0()
             .debug_selector(|| "rename-input".into())
             .child(c.rename_input.clone())
             .into_any_element();
     }
-    if active && c.state.compact_address_in(c.window.id.as_str()) {
-        return compact_title(c, tab, title);
+    if let Some(address) = CompactRow::of(c, &tab.id).title(c, tab, title.clone()) {
+        return address;
     }
     let color = row_look::title_color(c, active);
     let size = row_look::title_size(c);
@@ -494,36 +341,6 @@ fn title_element_with(
         );
     }
     row_title_label(title, marks.title_ink(color), c.look, row_look::quiet(c))
-}
-
-fn compact_title(c: &Chrome, tab: &Tab, title: SharedString) -> AnyElement {
-    let color = row_look::title_color(c, true);
-    let size = row_look::title_size(c);
-    let height = c.points(if row_look::quiet(c) { 17. } else { 18. });
-    let phase = compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id);
-    if phase == Some(Phase::InlineEdit) {
-        return div()
-            .flex_1()
-            .min_w_0()
-            .h(px(height))
-            .child(c.panel_input.clone())
-            .into_any_element();
-    }
-    let Some(text) = compact_address::shown_text(phase, &tab.url, title) else {
-        return div().flex_1().min_w_0().into_any_element();
-    };
-    let label = fade_label(text, color, size)
-        .weight(FontWeight::NORMAL)
-        .line_height(height);
-    div()
-        .flex_1()
-        .min_w_0()
-        .rounded(px(row_look::chrome_radius()))
-        .when(phase == Some(Phase::Full), |this| {
-            this.bg(c.p.text.opacity(0.18))
-        })
-        .child(label)
-        .into_any_element()
 }
 
 fn icon_slot(
@@ -1136,11 +953,7 @@ pub fn tab_row(c: &Chrome, tab: &Arc<Tab>, depth: usize) -> AnyElement {
     let active = c.is_active(&tab.id);
     let selected = !active && c.is_selected(&tab.id);
     let renaming = c.renaming_tab(&tab.id);
-    let compact_mode = c.state.compact_address_in(c.window.id.as_str());
-    let compact_row = active && compact_mode;
-    let compact_url_editing = compact_row
-        && compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id)
-            == Some(Phase::InlineEdit);
+    let compact = CompactRow::of(c, &tab.id);
     let indent = depth as f32 * sidebar::GROUP_INDENT;
     let title = SharedString::from(shown_title(c, tab));
     let favicon = c.favicon(tab);
@@ -1167,9 +980,7 @@ pub fn tab_row(c: &Chrome, tab: &Arc<Tab>, depth: usize) -> AnyElement {
                 crate::onboarding::tour::Anchor::Tabs,
             ))
         })
-        .when(compact_row, |row| {
-            row.child(compact_address::row_probe(c.window.id.as_str().to_owned()))
-        })
+        .children(compact.probe(c, &tab.id))
         .children(crate::sidebar::paint_log::probe(|| {
             crate::sidebar::paint_log::Probe {
                 mark: crate::sidebar::paint_log::Mark::Row,
@@ -1191,21 +1002,17 @@ pub fn tab_row(c: &Chrome, tab: &Arc<Tab>, depth: usize) -> AnyElement {
         || holds_selection(c, &tab.id)
         || crate::window::active_switch::picks_on_release(c, &tab.id);
     let mut fill = row_look::row_fill(c, active, selected);
-    if compact_mode {
-        fill.rest = None;
-        fill.border = None;
-        fill.glow = false;
-    }
-    if active
-        && crate::sidebar::active_indicator::vertical_gliding_to(
-            c.window.id.as_str(),
-            c.sections
-                .profile
-                .as_ref()
-                .unwrap_or(&c.window.profile_id)
-                .as_str(),
-            &tab.id,
-        )
+    if compact.glassy()
+        || active
+            && crate::sidebar::active_indicator::vertical_gliding_to(
+                c.window.id.as_str(),
+                c.sections
+                    .profile
+                    .as_ref()
+                    .unwrap_or(&c.window.profile_id)
+                    .as_str(),
+                &tab.id,
+            )
     {
         fill.rest = None;
         fill.border = None;
@@ -1217,12 +1024,7 @@ pub fn tab_row(c: &Chrome, tab: &Arc<Tab>, depth: usize) -> AnyElement {
         Vec::new()
     };
     let row = paint_row(row, fill, glow, !renaming, Some(hovered))
-        .when(compact_mode && c.look.glass && active, |this| {
-            this.child(crate::sidebar::address_field_glass(
-                c,
-                crate::primitives::glass_states::GlassStates::HOVER_ONLY,
-            ))
-        })
+        .children(compact.glass(c))
         .when_some(container, |this, mark| {
             this.child(
                 row_look::container_wash(mark, row_look::chrome_radius()).debug_selector({
@@ -1250,11 +1052,10 @@ pub fn tab_row(c: &Chrome, tab: &Arc<Tab>, depth: usize) -> AnyElement {
         row.child(group_drop_ring(c, shown))
             .when(moving, |d| d.child(frame_pump()))
     });
+    let icon = !compact.editing();
     let row = hover_card::attach(row, c, tab).map(|this| match split_half {
         None => this
-            .when(!compact_url_editing, |this| {
-                this.child(icon_slot(c, tab, active, &favicon, marks, lift))
-            })
+            .children(icon.then(|| icon_slot(c, tab, active, &favicon, marks, lift)))
             .children(pip_button(c, tab))
             .children(speaker(c, tab))
             .child(title_element_with(c, tab, active, title.clone(), marks))
@@ -1269,9 +1070,7 @@ pub fn tab_row(c: &Chrome, tab: &Arc<Tab>, depth: usize) -> AnyElement {
                     .items_center()
                     .gap(px(TITLE_GAP))
                     .opacity(1.0 - look.shown)
-                    .when(!compact_url_editing, |this| {
-                        this.child(icon_slot(c, tab, active, &favicon, marks, lift))
-                    })
+                    .children(icon.then(|| icon_slot(c, tab, active, &favicon, marks, lift)))
                     .children(pip_button(c, tab))
                     .children(speaker(c, tab))
                     .child(title_element_with(c, tab, active, title, marks))
@@ -1785,6 +1584,7 @@ fn split_pane(
     let marks = row_look::shown_marks(c.state, tab, current, hovered);
     let ink = marks.title_ink(ink);
     let name = SharedString::from(shown_title(c, tab));
+    let compact = CompactRow::of(c, &tab.id);
     let title = if c.renaming_tab(&tab.id) {
         div()
             .flex_1()
@@ -1792,6 +1592,8 @@ fn split_pane(
             .debug_selector(|| "rename-input".into())
             .child(c.rename_input.clone())
             .into_any_element()
+    } else if let Some(address) = compact.title(c, tab, name.clone()) {
+        address
     } else {
         div()
             .flex_1()
@@ -1806,7 +1608,7 @@ fn split_pane(
     let defer_pick =
         c.layout.peek.is_some() || crate::window::active_switch::picks_on_release(c, &tab.id);
     let button = TabControl::frame(row_id("pane", tab.id.as_str()), shape.height, shape.corner);
-    let chip = crate::sidebar::spoken_tab::spoken_tab(button, c, tab)
+    let chip = crate::sidebar::spoken_tab::spoken_tab(button, c, tab, RowKind::Titled)
         .debug_selector({
             let id = tab.id.clone();
             move || format!("split-pane:{}", id.as_str())
@@ -1832,7 +1634,8 @@ fn split_pane(
         .on_mouse_down(MouseButton::Middle, middle_press(c, tab))
         .on_mouse_up(MouseButton::Middle, middle_release(c, tab))
         .on_mouse_up_out(MouseButton::Middle, middle_cancel(c, tab))
-        .when(leads.favicon, |this| {
+        .children(compact.probe(c, &tab.id))
+        .when(leads.favicon && !compact.editing(), |this| {
             let favicon = c.favicon(tab);
             let lift = row_look::favicon_lift(c.look, &favicon);
             this.child(

@@ -10,8 +10,10 @@ use serde_json::{Map, Value};
 
 use crate::plugins::defaults::{CONFIG_FILE, CONFIG_SETTING_KEYS, same_value};
 use excluded::EXCLUDED;
+use wording::{described, listed};
 
 mod excluded;
+mod wording;
 
 const MAX_PROVIDERS: usize = 32;
 const MAX_PROVIDER_ROWS: usize = 200;
@@ -198,21 +200,6 @@ pub const DESCRIBED: &[(&str, &str)] = &[
 pub struct ConfigSettings {
     pub values: Vec<(String, Value)>,
     pub problems: Vec<String>,
-}
-
-fn listed(words: &[String]) -> String {
-    match words.split_last() {
-        None => String::new(),
-        Some((last, [])) => last.clone(),
-        Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
-    }
-}
-
-fn described(key: &str) -> &'static str {
-    DESCRIBED
-        .iter()
-        .find(|(k, _)| *k == key)
-        .map_or("has the wrong shape", |(_, d)| d)
 }
 
 pub fn read(

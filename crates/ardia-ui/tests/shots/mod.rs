@@ -1,4 +1,5 @@
 mod command_bar;
+mod compact_address;
 mod containers;
 mod copy_url;
 mod design_review;
@@ -596,6 +597,18 @@ pub fn main() {
         (
             "middle-click-autoscroll-settings",
             settings::shoot_middle_click_autoscroll_in_settings,
+        ),
+        (
+            "compact-address",
+            compact_address::shoot_the_address_in_the_tab,
+        ),
+        (
+            "compact-address-top-app",
+            compact_address::shoot_a_top_app_showing_its_address,
+        ),
+        (
+            "compact-address-split",
+            compact_address::shoot_a_split_showing_its_address,
         ),
     ];
     if let Ok(only) = std::env::var("ARDIA_SHOT_ONLY") {

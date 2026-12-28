@@ -9,6 +9,7 @@ pub const DROPDOWN_MIN_WIDTH: f32 = 350.0;
 pub const DROPDOWN_PAST_FIELD: f32 = 137.0;
 pub const CENTRED_TOP_SHARE: f32 = 0.22;
 pub const MIN_TOP: f32 = 0.5;
+pub const COMPACT_ROW_GAP: f32 = ardia_theme::tokens::space::S;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Variant {
@@ -103,22 +104,30 @@ pub fn centred_frame(card: Rect, window_width: f32) -> Frame {
     Frame { left, top, width }
 }
 
-pub fn compact_edit_frame(row: UrlAnchor) -> Frame {
-    Frame {
-        left: row.left,
-        top: row.top,
-        width: row.width,
-    }
-}
-
-pub fn compact_sidebar_dropdown_frame(row: UrlAnchor, window_width: f32) -> Frame {
-    let left = row.left + row.width + 8.0;
-    let available = (window_width - left - WINDOW_MARGIN).max(0.0);
+pub fn compact_sidebar_dropdown_frame(
+    row: UrlAnchor,
+    sidebar_right: bool,
+    window: (f32, f32),
+    full_height: f32,
+) -> Frame {
+    let (window_width, window_height) = window;
     let wanted = DROPDOWN_MIN_WIDTH.max(row.width + DROPDOWN_PAST_FIELD);
+    let (left, width) = if sidebar_right {
+        let right = row.left - COMPACT_ROW_GAP;
+        let width = wanted.min((right - WINDOW_MARGIN).max(0.0));
+        (right - width, width)
+    } else {
+        let left = row.left + row.width + COMPACT_ROW_GAP;
+        (
+            left,
+            wanted.min((window_width - left - WINDOW_MARGIN).max(0.0)),
+        )
+    };
+    let lowest = (window_height - WINDOW_MARGIN - full_height).max(WINDOW_MARGIN);
     Frame {
         left,
-        top: row.top,
-        width: wanted.min(available),
+        top: row.top.min(lowest),
+        width,
     }
 }
 
@@ -245,27 +254,44 @@ mod tests {
         assert_eq!(right.width, 357.0);
     }
 
+    const COMPACT_ROW: UrlAnchor = UrlAnchor {
+        left: 10.0,
+        top: 40.0,
+        width: 220.0,
+    };
+
     #[test]
-    fn the_compact_edit_field_is_exactly_its_tab_row_or_chip() {
+    fn the_compact_dropdown_opens_beside_a_left_sidebar() {
+        let frame = compact_sidebar_dropdown_frame(COMPACT_ROW, false, (1200.0, 800.0), 300.0);
+        assert_eq!(frame.left, 230.0 + COMPACT_ROW_GAP);
+        assert_eq!(frame.width, 357.0);
+        assert_eq!(frame.top, 40.0);
+    }
+
+    #[test]
+    fn the_compact_dropdown_opens_inside_the_window_beside_a_right_sidebar() {
         let row = UrlAnchor {
-            left: 1200.0,
-            top: 40.0,
-            width: 180.0,
+            left: 970.0,
+            ..COMPACT_ROW
         };
-        assert_eq!(
-            compact_edit_frame(row),
-            Frame {
-                left: 1200.0,
-                top: 40.0,
-                width: 180.0,
-            }
-        );
-        let chip = UrlAnchor {
-            left: 300.0,
-            top: 6.0,
-            width: 128.0,
+        let frame = compact_sidebar_dropdown_frame(row, true, (1200.0, 800.0), 300.0);
+        assert_eq!(frame.left + frame.width, 970.0 - COMPACT_ROW_GAP);
+        assert_eq!(frame.width, 357.0);
+    }
+
+    #[test]
+    fn the_compact_dropdown_of_a_low_row_moves_up_to_fit_the_window() {
+        let row = UrlAnchor {
+            top: 770.0,
+            ..COMPACT_ROW
         };
-        assert_eq!(compact_edit_frame(chip).width, 128.0);
-        assert_eq!(compact_edit_frame(chip).left, 300.0);
+        let frame = compact_sidebar_dropdown_frame(row, false, (1200.0, 800.0), 300.0);
+        assert_eq!(frame.top + 300.0, 800.0 - WINDOW_MARGIN);
+    }
+
+    #[test]
+    fn the_compact_dropdown_never_leaves_the_top_of_a_short_window() {
+        let frame = compact_sidebar_dropdown_frame(COMPACT_ROW, false, (1200.0, 200.0), 300.0);
+        assert_eq!(frame.top, WINDOW_MARGIN);
     }
 }

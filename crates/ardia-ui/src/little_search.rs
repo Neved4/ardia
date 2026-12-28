@@ -245,7 +245,6 @@ impl LittleSearchView {
                 text: "",
                 new_tab: None,
                 placement: CommandBarPlacementState::Centred,
-                selection_left_extension: px(0.),
                 style,
             },
             window,

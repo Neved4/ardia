@@ -29,6 +29,7 @@ use crate::window::layout::Rect;
 mod actions;
 mod band;
 mod edge_motion;
+mod field_floor;
 mod incognito;
 mod little_extensions;
 mod new_tab;
@@ -43,6 +44,7 @@ use trailing::{leading_width, slot_needed, trailing, trailing_row};
 
 pub use band::band_corners;
 pub(crate) use band::top_band;
+pub use field_floor::{ToolbarField, ToolbarFieldFloor};
 pub use incognito::{
     IncognitoCuePlacement, floating_incognito_overlay, incognito_cue_placement,
     inline_incognito_pill, pane_owns_incognito, shows_incognito_badge,
@@ -66,7 +68,6 @@ pub const LOCK_GAP: f32 = ardia_theme::tokens::space::XS;
 pub const EXTENSION_GLYPH: f32 = 14.0;
 pub const FIELD_MIN_WIDTH: f32 = 160.0;
 pub const DIVIDER: f32 = crate::primitives::tokens::border::DIVIDER;
-const INCOGNITO_BADGE_MIN_WIDTH: f32 = 110.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ToolbarAction {
@@ -704,14 +705,6 @@ fn address(
     blank: bool,
 ) -> (AnyElement, PaneOverflow) {
     let c = bar.c;
-    let compact_top_app_expanded = c.state.compact_address_in(c.window.id.as_str())
-        && c.ui
-            .top_app_expansion
-            .as_ref()
-            .is_some_and(|(expanded, open, _)| *open && expanded == &tab.id);
-    if compact_top_app_expanded {
-        return (div().into_any_element(), PaneOverflow::default());
-    }
     let ink = &bar.ink;
     let row = bar.row;
     let pane_popover_is = |popover| (!in_split || c.is_active(&tab.id)) && popover_is(c, &popover);
@@ -1308,49 +1301,6 @@ pub struct ToolbarPlan {
     pub field_width: f32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ToolbarFieldFloor {
-    Address,
-    IncognitoBadge,
-    None,
-}
-
-impl ToolbarFieldFloor {
-    pub(crate) fn of(c: &Chrome, owns_incognito: bool) -> ToolbarFieldFloor {
-        if !c.state.compact_address_in(c.window.id.as_str()) {
-            ToolbarFieldFloor::Address
-        } else if shows_incognito_badge(c, owns_incognito) {
-            ToolbarFieldFloor::IncognitoBadge
-        } else {
-            ToolbarFieldFloor::None
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ToolbarField {
-    pub floor: ToolbarFieldFloor,
-    pub trail: NewTabTrail,
-}
-
-impl From<NewTabTrail> for ToolbarField {
-    fn from(trail: NewTabTrail) -> ToolbarField {
-        ToolbarField {
-            floor: ToolbarFieldFloor::Address,
-            trail,
-        }
-    }
-}
-
-impl From<ToolbarFieldFloor> for ToolbarField {
-    fn from(floor: ToolbarFieldFloor) -> ToolbarField {
-        ToolbarField {
-            floor,
-            trail: NewTabTrail::default(),
-        }
-    }
-}
-
 pub fn plan(
     row: &toolbar::ToolbarRow,
     card_width: f32,
@@ -1366,12 +1316,8 @@ pub fn plan(
     } = field.into();
     let field_left = row.field_left(sidebar_toggle);
     let alone = trailing_layout(row, 0, card_radius);
-    let field_room = match field_floor {
-        ToolbarFieldFloor::Address => FIELD_MIN_WIDTH,
-        ToolbarFieldFloor::IncognitoBadge => INCOGNITO_BADGE_MIN_WIDTH,
-        ToolbarFieldFloor::None => 0.0,
-    };
-    let room = card_width - field_left - field_room - alone.items_right - alone.field_right;
+    let room =
+        card_width - field_left - field_floor.width() - alone.items_right - alone.field_right;
     let needed = minimum_slots(casting, actions);
     let end = card_width - trailing_layout(row, needed, card_radius).field_right;
     let minimum = PaneBadges::default().field_min(row);
@@ -1397,11 +1343,7 @@ pub fn plan(
         field_left,
         field_width: card_width - field_left - trailing.field_right,
     };
-    let (floor, controls) = match field_floor {
-        ToolbarFieldFloor::Address => trail.reserved_field(minimum),
-        ToolbarFieldFloor::IncognitoBadge => (INCOGNITO_BADGE_MIN_WIDTH, 1),
-        ToolbarFieldFloor::None => (0.0, 0),
-    };
+    let (floor, controls) = field_floor.reserved(trail, minimum);
     plan.reserve_field(row, floor, controls);
     plan.field_width = plan.field_width.max(0.0);
     plan
@@ -1782,6 +1724,10 @@ fn stock_pane_bar(
         .bottom_0()
         .w(px(width));
     let mut overflow = PaneOverflow::default();
+    let own_badge = show_field
+        && (field_floor == ToolbarFieldFloor::IncognitoBadge
+            || tab.is_none()
+            || is_new_tab_page(tab));
     show_field &= field_floor == ToolbarFieldFloor::Address;
     if let Some(shown) = tab.filter(|_| show_field && !is_new_tab_page(tab)) {
         let (field, field_overflow) = address(
@@ -1886,9 +1832,7 @@ fn stock_pane_bar(
         controls.children(reload)
     };
     controls = trailing::leading(c, tab, &plan, controls, navigation);
-    if (!show_field || tab.is_none() || is_new_tab_page(tab))
-        && shows_incognito_badge(c, pane.owns_incognito)
-    {
+    if own_badge && edge.incognito > 0.0 {
         controls = controls.child(
             div()
                 .id("url-incognito")
@@ -2316,7 +2260,6 @@ mod tests {
             plan.field_left,
             toolbar::ICON_CENTERS[3] + toolbar::REGULAR.button / 2.0 + 4.0
         );
-        assert_eq!(plan.field_left, 145.0);
         assert!((plan.field_left + plan.field_width - (1300.0 - 6.2)).abs() < 1e-3);
     }
 

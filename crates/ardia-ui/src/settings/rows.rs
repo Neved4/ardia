@@ -609,30 +609,7 @@ pub const FULL_SCREEN_FRAME: Options = &[
     ("remove", "Remove"),
     ("tabsHidden", "Remove when tabs are hidden"),
 ];
-const SCROLL_TOOLBAR: Cards = &[
-    (
-        "false",
-        "Keep the toolbar",
-        "Stays put while the page scrolls.",
-    ),
-    (
-        "true",
-        "Shrink while scrolling",
-        "Shrinks to a strip as you scroll down.",
-    ),
-];
-const TAB_ADDRESS_STYLES: Cards = &[
-    (
-        "separate",
-        "Separate",
-        "",
-    ),
-    (
-        "compact",
-        "Compact",
-        "",
-    ),
-];
+const TAB_ADDRESS_STYLES: Cards = &[("separate", "Separate", ""), ("compact", "Compact", "")];
 const PEEK_WITH: Options = &[("shift", "⇧-click"), ("alt", "⌥-click"), ("off", "Off")];
 const SPLIT_WITH: Options = &[("altShift", "⌥⇧-click"), ("alt", "⌥-click")];
 pub const MEMORY_SAVER: &[(&str, &str, &str)] = &[
@@ -861,12 +838,12 @@ pub const ROWS: &[Row] = &[
         .says("Simple gives every tab one width and a count that opens the list. Genius adds tabs beside their source, folded sleeping tabs and the playing tab at the edge.")
         .keys("simple genius classic tab width tab strip horizontal tabs top tabs too many tabs scroll tabs tab count fold playing same width overflow")
         .when(When::TopTabs, ""),
-    row("tabs.addressStyle", Tabs, "Layout", "Tab layout", CardChoice("tabAddressStyle", TAB_ADDRESS_STYLES))
+    row("tabs.addressStyle", Tabs, "Layout", "Tab address", CardChoice("tabAddressStyle", TAB_ADDRESS_STYLES))
         .says("Compact shows the page's host in the active tab, with no address bar.")
         .keys("tab address address in tab host in tab compact separate url bar location bar address field omnibox safari arc"),
-    row("tabs.badges", Tabs, "Tabs and Top Apps", "Badges", Control::Custom(C::Badges))
-        .explains("Unread counts on tabs, and playing or muted on Top Apps.")
-        .keys("unread badge badges bubble count notification notifications dot red gmail inbox messages arc show unread counts on tabs pinned tiles favorites indicators speaker audio muted playing tab status"),
+    row("tabs.badges", Tabs, "Tabs and Top Apps", "Unread badges", Control::Custom(C::Badges))
+        .says("Show unread counts on tabs and Top Apps.")
+        .keys("unread badge badges bubble count notification notifications dot red gmail inbox messages arc show unread counts on tabs pinned tiles favorites indicators"),
     row("tabs.sleepingTabs", Tabs, "Tabs and Top Apps", "Sleeping and unloaded tabs", Control::Custom(C::SleepingTabs))
         .says("How tabs whose page isn't loaded look.")
         .keys("unloaded asleep sleeping discarded dim grey gray inactive fade icons of unloaded tabs strikethrough strike line through crossed out memory saver strike through sleeping tabs fade faded title fade titles"),

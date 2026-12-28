@@ -20,7 +20,10 @@ fn field_focused(handle: WindowHandle<BrowserWindowView>, cx: &mut TestAppContex
     })
 }
 
-fn second_window(browser: &Browser, cx: &mut TestAppContext) -> WindowHandle<BrowserWindowView> {
+pub(super) fn second_window(
+    browser: &Browser,
+    cx: &mut TestAppContext,
+) -> WindowHandle<BrowserWindowView> {
     let id = browser
         .host
         .open_window(WindowKind::Main, Some("https://two.example/"))

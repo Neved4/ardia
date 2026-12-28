@@ -5,12 +5,14 @@ mod hit_area;
 mod insets;
 mod peek;
 mod slots;
+mod split_chip;
 mod widths;
 use drag_snapshot::DragGeometry;
 use hit_area::{chip_hit_outset, tile_hit_outset};
 use peek::disarm_peek_at_edge;
 pub use peek::*;
 use slots::{strip_body, tab_chip_tucked};
+use split_chip::split_chip;
 #[cfg(test)]
 pub(crate) use widths::STALE_STRIP_WIDTHS_KEPT;
 use widths::{StripWidths, WidthKey};
@@ -22,9 +24,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::scale::px;
+use crate::sidebar::compact_row::{CompactPress, CompactRow, RowKind};
 use crate::sidebar::motion_clock;
 use crate::window::place_at::PlaceAt;
-use crate::sidebar::compact_address::{self, Phase};
 use ardia_state::actions::{Action, GroupPatch};
 use ardia_state::settings::ContainerIndicator;
 use ardia_state::tabs::Tab;
@@ -34,7 +36,7 @@ use gpui::{
     SharedString, Styled, TextRun, canvas, div, linear_color_stop, linear_gradient, prelude::*,
 };
 
-use crate::msg::{MenuTarget, Msg, RenameTarget};
+use crate::msg::{MenuTarget, Msg};
 use crate::primitives::controls::{IconButton, tooltip};
 use crate::primitives::fade_label::fade_label;
 use crate::primitives::favicon::{Favicon, render_favicon};
@@ -49,7 +51,7 @@ use crate::primitives::tokens::{opacity, space, type_size};
 use crate::sidebar::pinned_grid::click;
 use crate::sidebar::row_look;
 use crate::sidebar::strip_layout::*;
-use crate::sidebar::tab_row::{drag_payload, plain_modifiers, plain_press, row_id};
+use crate::sidebar::tab_row::{drag_payload, plain_press, row_id};
 use crate::sidebar::tile_transition::{self, Surface};
 use crate::window::chrome::{Chrome, TabDrag, TabDragGhost, tab_title};
 use crate::window::layout::Rect;
@@ -611,13 +613,12 @@ fn press_handlers_in(
     let press_target = crate::click_chain::tab_target(tab);
     let press_switches = !c.is_active(&tab.id);
     let top_app = dock.is_some() && ardia_state::pin_share::is_top_app(tab);
-    let compact_active = c.is_active(&tab.id) && c.state.compact_address_in(c.window.id.as_str());
-    let compact_top_app = c.state.compact_address_in(c.window.id.as_str())
-        && dock.is_some()
-        && ardia_state::pin_share::is_top_app(tab);
-    let compact_editing = compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id)
-        == Some(Phase::InlineEdit);
-    let renaming = c.renaming_tab(&tab.id);
+    let kind = if dock.is_some() {
+        RowKind::IconOnly
+    } else {
+        RowKind::Titled
+    };
+    let compact = CompactPress::on(c, &tab.id, kind);
     let pick_window = c.window.id.clone();
     let card_other_profile = tab.profile_id != c.window.profile_id;
     let close_key = chip_hover_key(c.window.id.as_str());
@@ -661,7 +662,7 @@ fn press_handlers_in(
             );
         }
     };
-    let this = crate::sidebar::spoken_tab::spoken_tab(this, c, tab);
+    let this = crate::sidebar::spoken_tab::spoken_tab(this, c, tab, kind);
     this.child(crate::sidebar::strip_hover::anchor_probe(
         c.window.id.as_str(),
         &tab.id,
@@ -694,37 +695,8 @@ fn press_handlers_in(
             return;
         }
         let clicks = crate::click_chain::down(&press_target, event, window);
-        if compact_top_app && crate::sidebar::tab_row::plain_modifiers(event.modifiers) {
-            pick.send(Msg::PressCompactTopApp(id.clone(), false), window, cx);
-            return;
-        }
-        if compact_active
-            && !renaming
-            && event.modifiers.shift
-            && !event.modifiers.platform
-            && !event.modifiers.control
-            && !event.modifiers.alt
-        {
-            pick.send(
-                Msg::OpenCommandPanel {
-                    new_tab: false,
-                    text: None,
-                },
-                window,
-                cx,
-            );
-            return;
-        }
-        if compact_active && renaming && crate::sidebar::tab_row::plain_modifiers(event.modifiers) {
-            return;
-        }
-        if compact_active && !renaming && crate::sidebar::tab_row::plain_modifiers(event.modifiers)
-        {
-            if compact_editing {
-                pick.send(Msg::Rename(Some(RenameTarget::Tab(id.clone()))), window, cx);
-            } else {
-                pick.send(Msg::PressCompactAddress(id.clone()), window, cx);
-            }
+        if compact.takes(event.modifiers) {
+            compact.send(event.modifiers, &pick, window, cx);
             return;
         }
         if defer_pick && plain_press(event, clicks) {
@@ -1114,7 +1086,7 @@ fn strip_split_preview(
         .gap(px(space::XS))
         .child(render_favicon(&c.favicon(tab), 14.0, c.p))
         .when(!compact, |d| {
-            d.child(div().relative().flex_1().min_w_0().child(fade_label(
+            d.child(div().flex_1().min_w_0().child(fade_label(
                 tab_title(tab),
                 c.p.text_tab,
                 type_size::caption(),
@@ -1415,17 +1387,6 @@ fn favicon_speaker_badge(
     }
 }
 
-fn compact_chip_title(c: &Chrome, tab: &Tab, active: bool) -> Option<SharedString> {
-    let title = crate::sidebar::strip_modes::short_title(&c.window.id, &tab.id)
-        .map(SharedString::from)
-        .unwrap_or_else(|| tab_title(tab));
-    if active && c.state.compact_address_in(c.window.id.as_str()) {
-        let phase = compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id);
-        return compact_address::shown_text(phase, &tab.url, title);
-    }
-    Some(title)
-}
-
 const RENAME_MIN_WIDTH: f32 = 60.0;
 
 fn native_tab_chip(c: &Chrome, tab: &Tab, width: f32, tuck: Option<TabId>) -> AnyElement {
@@ -1478,11 +1439,7 @@ fn native_tab_chip(c: &Chrome, tab: &Tab, width: f32, tuck: Option<TabId>) -> An
     let surface_wash =
         container.filter(|_| active && !floating() && c.state.split_of(tab.id.as_str()).is_none());
     let lift = chip_favicon_lift(c, &favicon, active, band, surface_wash);
-    let compact_mode = c.state.compact_address_in(c.window.id.as_str());
-    let compact_row = active && compact_mode;
-    let compact_url_editing = compact_row
-        && compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id)
-            == Some(Phase::InlineEdit);
+    let address = CompactRow::of(c, &tab.id);
     let row = item_row(
         c,
         SharedString::from(format!("strip-row:{}", tab.id)),
@@ -1509,18 +1466,20 @@ fn native_tab_chip(c: &Chrome, tab: &Tab, width: f32, tuck: Option<TabId>) -> An
             })
             .when(!show_icon, |icon| icon.hidden())
             .flex_none()
-            .size(px(FAVICON))
             .relative()
+            .when(address.editing(), |icon| icon.size(px(FAVICON)))
             .when(marks.icon_dimmed(), |this| {
                 this.opacity(marks.icon_opacity(&lift))
             })
-            .when(!compact_url_editing, |this| {
-                this.children(row_look::favicon_chip(&lift, FAVICON)).child(crate::media::tab_badges::with_badges(
-                    c,
-                    tab,
-                    FAVICON,
-                    render_favicon(&favicon, FAVICON, c.p),
-                ))
+            .when(!address.editing(), |this| {
+                this.children(row_look::favicon_chip(&lift, FAVICON)).child(
+                    crate::media::tab_badges::with_badges(
+                        c,
+                        tab,
+                        FAVICON,
+                        render_favicon(&favicon, FAVICON, c.p),
+                    ),
+                )
             })
             .when(
                 compact && speaker_frame.visible() && c.host.tab_capture(&tab.id).is_none(),
@@ -1601,34 +1560,21 @@ fn native_tab_chip(c: &Chrome, tab: &Tab, width: f32, tuck: Option<TabId>) -> An
                 .child(c.rename_input.clone()),
         )
     })
-    .when(compact_url_editing && !renaming, |this| {
-        this.child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .ml(px(CHIP_LABEL_GAP))
-                .rounded(px(crate::sidebar::row_look::chrome_radius()))
-                .bg(p.text.opacity(0.18))
-                .child(c.panel_input.clone()),
-        )
+    .when(address.editing() && !renaming, |this| {
+        let field = div().flex_1().min_w_0().ml(px(CHIP_LABEL_GAP));
+        this.child(address.wash(c, field).child(c.panel_input.clone()))
     })
-    .when(!compact && !renaming && !compact_url_editing, |this| {
-        let full =
-            compact_address::phase_of(c.ui.compact_address.as_ref(), &tab.id) == Some(Phase::Full);
+    .when(!compact && !renaming && !address.editing(), |this| {
+        let title = crate::sidebar::strip_modes::short_title(&c.window.id, &tab.id)
+            .map(SharedString::from)
+            .unwrap_or_else(|| tab_title(tab));
         this.child(
-            chip_title(
-                compact_chip_title(c, tab, active).unwrap_or_default(),
-                ink,
-                width,
-            )
-            .when(full, |this| {
-                this.rounded(px(crate::sidebar::row_look::chrome_radius()))
-                    .bg(p.text.opacity(0.18))
-            })
-            .debug_selector({
-                let id = tab.id.clone();
-                move || format!("strip-title:{id}")
-            }),
+            address
+                .wash(c, chip_title(address.text(&tab.url, title), ink, width))
+                .debug_selector({
+                    let id = tab.id.clone();
+                    move || format!("strip-title:{id}")
+                }),
         )
     })
     .when(closing, |this| {
@@ -1713,202 +1659,13 @@ fn native_tab_chip(c: &Chrome, tab: &Tab, width: f32, tuck: Option<TabId>) -> An
             let id = tab.id.clone();
             move || format!("strip-tab:{id}")
         })
-        .when(paint_active && !compact_mode, |this| {
+        .when(paint_active && !address.glassy(), |this| {
             this.child(selected_shape(c, width, band, surface_wash))
         })
-        .when(compact_mode && c.look.glass && paint_active, |this| {
-            this.child(crate::sidebar::address_field_glass(
-                c,
-                crate::primitives::glass_states::GlassStates::HOVER_ONLY,
-            ))
-        })
+        .children(address.glass(c).filter(|_| paint_active))
         .child(row)
-        .when(compact_row, |this| {
-            this.child(compact_address::row_probe(c.window.id.as_str().to_owned()))
-        })
+        .children(address.probe(c, &tab.id))
         .when_some(split_look, |this, look| {
-            this.child(strip_split_preview(c, tab, look, active))
-        })
-        .when_some(group_hold, |this, (shown, _)| {
-            this.child(strip_group_drop_ring(c, shown))
-        })
-        .into_any_element()
-}
-
-fn split_chip(c: &Chrome, tabs: &[TabId], width: f32) -> AnyElement {
-    let focused = tabs.iter().find(|t| c.is_active(t)).cloned();
-    let active = focused.is_some();
-    let surface = c.surface();
-    let c = if active { &surface } else { c };
-    let p = *c.p;
-    let first = tabs.first().cloned().unwrap_or_else(|| TabId::new(""));
-    let band_tab = focused.as_ref().unwrap_or(&first);
-    let shown = c.state.tab(band_tab.as_str());
-    let band = if active && !floating() {
-        shown.and_then(|t| site_band(c, t))
-    } else {
-        None
-    };
-    let site = band.and(shown.map(|t| crate::content::toolbar::ink_for(c, Some(t))));
-    let vertical = c
-        .state
-        .split_of(first.as_str())
-        .is_some_and(|s| s.orientation == ardia_state::model::Orientation::Vertical);
-    let visible = match focused.as_ref() {
-        Some(active_id) => crate::sidebar::strip_layout::split_shown_tabs(tabs, active_id),
-        None => tabs.iter().take(2).cloned().collect(),
-    };
-    let count = visible.len();
-    let parts: Vec<AnyElement> = visible
-        .iter()
-        .enumerate()
-        .filter_map(|(i, id)| {
-            let tab = c.state.tab(id.as_str())?;
-            let is_focused = c.is_active(id);
-            let compact_active = is_focused && c.state.compact_address_in(c.window.id.as_str());
-            let compact_phase = compact_address::phase_of(c.ui.compact_address.as_ref(), id);
-            let compact_text = compact_active
-                .then(|| compact_address::shown_text(compact_phase, &tab.url, tab_title(tab)))
-                .flatten();
-            let compact_full = compact_phase == Some(Phase::Full);
-            let marks = crate::sidebar::row_look::shown_marks(
-                c.state,
-                tab,
-                is_focused,
-                crate::sidebar::row_look::is_hovered(
-                    &chip_hover_key(c.window.id.as_str()),
-                    id.as_str(),
-                ),
-            );
-            let color = marks.title_ink(match site {
-                Some(s) if is_focused => s.text,
-                Some(s) => s.secondary,
-                None if is_focused => p.tab_selected_text,
-                None => p.text_tab,
-            });
-            let part = div()
-                .id(row_id("strip-split-part", id.as_str()))
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .flex()
-                .items_center()
-                .when(i == 0, |this| this.pl(px(CHIP_PAD_LEFT)))
-                .when(i + 1 == count, |this| this.pr(px(CHIP_PAD_RIGHT)))
-                .hit_outset(chip_hit_outset(i == 0, i + 1 == count))
-                .when(i == 0, |this| {
-                    this.child(div().flex_none().w(px(14.)).mr(px(space::XS)).child(icon(
-                        if vertical {
-                            Icon::SplitVertical
-                        } else {
-                            Icon::Split
-                        },
-                        11.,
-                        site.map_or(p.text_secondary, |s| s.secondary),
-                    )))
-                })
-                .when(i > 0, |this| {
-                    this.child(
-                        div()
-                            .flex_none()
-                            .mx(px(space::S))
-                            .w(px(0.5))
-                            .h(px(16.))
-                            .bg(site.map_or(p.text_tertiary, |s| s.divider)),
-                    )
-                })
-                .child({
-                    let favicon = c.favicon(tab);
-                    let lift = chip_favicon_lift(c, &favicon, active, band, None);
-                    div()
-                        .flex_none()
-                        .size(px(FAVICON))
-                        .relative()
-                        .when(marks.icon_dimmed(), |this| {
-                            this.opacity(marks.icon_opacity(&lift))
-                        })
-                        .when(compact_phase != Some(Phase::InlineEdit), |this| {
-                            this.children(row_look::favicon_chip(&lift, FAVICON)).child(render_favicon(&favicon, FAVICON, c.p))
-                        })
-                })
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .h(px(18.))
-                        .ml(px(CHIP_LABEL_GAP))
-                        .relative()
-                        .when(compact_active, |this| {
-                            this.child(compact_address::row_probe(c.window.id.as_str().to_owned()))
-                        })
-                        .when(compact_full, |this| {
-                            this.rounded(px(crate::sidebar::row_look::chrome_radius()))
-                                .bg(p.text.opacity(0.18))
-                        })
-                        .debug_selector({
-                            let id = id.clone();
-                            move || format!("strip-split-title:{id}")
-                        })
-                        .when(c.renaming_tab(id), |this| {
-                            this.child(c.rename_input.clone())
-                        })
-                        .when(
-                            compact_active
-                                && compact_phase == Some(Phase::InlineEdit)
-                                && !c.renaming_tab(id),
-                            |this| {
-                                this.rounded(px(crate::sidebar::row_look::chrome_radius()))
-                                    .bg(p.text.opacity(0.18))
-                                    .child(c.panel_input.clone())
-                            },
-                        )
-                        .when(!c.renaming_tab(id), |this| {
-                            this.when(compact_phase != Some(Phase::InlineEdit), |this| this)
-                                .when_some(compact_text, |this, text| {
-                                    this.child(fade_label(text, color, type_size::small()))
-                                })
-                                .when(!compact_active, |this| {
-                                    this.child(fade_label(tab_title(tab), color, type_size::small()))
-                                })
-                        }),
-                );
-            Some(slots::split_part(
-                c,
-                id,
-                press_handlers_in(c, tab, part, None, drag_payload(c, tab)).into_any_element(),
-            ))
-        })
-        .collect();
-    let now = crate::sidebar::motion_clock::now();
-    let split_look = crate::sidebar::strip_drag::split_preview(&c.window.id, &first, width, now);
-    let group_hold = crate::sidebar::strip_drag::group_preview(&c.window.id, &first, now);
-    let paint_active = active
-        && !focused.as_ref().is_some_and(|id| {
-            crate::sidebar::active_indicator::strip_gliding_to(c.window.id.as_str(), id)
-        });
-    div()
-        .id(SharedString::from(format!("strip-split:{first}")))
-        .flex_none()
-        .relative()
-        .w(px(width))
-        .h(px(STRIP_HEIGHT))
-        .when(paint_active, |this| {
-            this.child(selected_shape(c, width, band, None))
-        })
-        .child(
-            item_row(
-                c,
-                SharedString::from(format!("strip-split-row:{first}")),
-                !active,
-                Some(0.0),
-            )
-            .hit_outset(chip_hit_outset(true, true))
-            .when_some(split_look.as_ref(), |this, look| {
-                this.opacity(1.0 - look.shown)
-            })
-            .children(parts),
-        )
-        .when_some(split_look.zip(shown), |this, (look, tab)| {
             this.child(strip_split_preview(c, tab, look, active))
         })
         .when_some(group_hold, |this, (shown, _)| {

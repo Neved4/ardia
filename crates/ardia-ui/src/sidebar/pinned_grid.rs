@@ -4,9 +4,13 @@ pub mod glide;
 pub mod reflow;
 mod rings;
 use rings::{folder_drop_ring, folder_rings};
+mod folder_tile;
 mod ghost_look;
 mod ink;
+mod top_app_expansion;
+use folder_tile::folder_tile;
 pub use ink::*;
+use top_app_expansion::{ExpandedRow, TopAppExpansion};
 
 use std::sync::Arc;
 
@@ -18,13 +22,11 @@ use crate::scale::px;
 use crate::sidebar::motion_clock;
 use ardia_state::tabs::Tab;
 use ardia_theme::layout::sidebar;
-use ardia_theme::motion::CubicBezier;
 use ardia_theme::{
     DockFill, DockGlyph, DockRing, DockSelection, IconTheme, SelectionStyle, dock_selection,
 };
 use gpui::{
-    Animation, AnimationExt, AnyElement, FontWeight, Hsla, IntoElement, MouseButton, ParentElement,
-    SharedString, Styled, div, prelude::*,
+    AnyElement, FontWeight, Hsla, IntoElement, MouseButton, ParentElement, Styled, div, prelude::*,
 };
 
 use ardia_state::settings::{MinimalismPinnedIcons, SelectedTopApp};
@@ -39,6 +41,7 @@ use crate::primitives::icons::{Icon, icon};
 use crate::primitives::theme_bridge::hsla;
 use crate::primitives::tokens::opacity;
 use crate::primitives::unread::tile_unread;
+use crate::sidebar::compact_row::{CompactPress, CompactRow, RowKind};
 use crate::sidebar::drag::{self, DragKind, DropContext, Ghost, GridPlace, GridTarget};
 use crate::sidebar::drag_motion;
 use crate::sidebar::folders::{self, TileCell};
@@ -631,14 +634,6 @@ pub(crate) fn tile_face(
         .app(id, width, state.app(look, style.mode, width))
 }
 
-#[derive(Clone, Copy)]
-struct TopAppTileExpansion {
-    open: bool,
-    epoch: u64,
-    grid_width: f32,
-    tile_left: f32,
-}
-
 #[allow(clippy::too_many_arguments)]
 fn tile(
     c: &Chrome,
@@ -649,7 +644,7 @@ fn tile(
     folder: Option<(&TileFolder, &folders::FolderMembers)>,
     folder_press: Option<folders::FolderPress>,
     seat: Option<SplitSeat>,
-    expansion: Option<TopAppTileExpansion>,
+    expansion: Option<TopAppExpansion>,
 ) -> AnyElement {
     let style = TileStyle::of(c);
     let tokens = style.tokens;
@@ -736,12 +731,11 @@ fn tile(
     let menu_id = tab.id.clone();
     let menu_key = c.window.id.as_str().to_owned();
     let pick_emit = c.emit.clone();
-    let compact_top_app =
-        c.state.compact_address_in(c.window.id.as_str()) && ardia_state::pin_share::is_top_app(tab);
-    let expansion = expansion.filter(|_| compact_top_app && active);
+    let compact = CompactPress::on(c, &tab.id, RowKind::TopApp);
+    let compact = ardia_state::pin_share::is_top_app(tab).then_some(compact);
+    let expansion = expansion.filter(|_| compact.is_some() && active);
     let expanded = expansion.is_some();
-    let expansion_emit = c.emit.clone();
-    let expansion_tab = tab.id.clone();
+    let compact_active = compact.is_some() && CompactRow::of(c, &tab.id).active();
     let pick_id = tab.id.clone();
     let pick_key = c.window.id.as_str().to_owned();
     let close_emit = c.emit.clone();
@@ -775,33 +769,13 @@ fn tile(
         let id = tab.id.clone();
         move || format!("tile:{}", id.as_str())
     })
-        .when(compact_top_app && active, |this| {
-            this.child(crate::sidebar::compact_address::row_probe(
-                c.window.id.as_str().to_owned(),
-            ))
-        })
-        .when_some(expansion, |this, state| {
-            this.when(c.look.glass, |tile| {
-                tile.group(crate::primitives::glass_states::GLASS_CONTROL_GROUP)
-                    .child(crate::sidebar::address_field_glass(
-                        c,
-                        crate::primitives::glass_states::GlassStates::HOVER_ONLY,
-                    ))
-            })
-            .pl(px(12.0))
-            .pr(px(12.0))
-            .justify_start()
-            .overflow_hidden()
-            .on_hover(move |hovered, window, cx| {
-                if state.open {
-                    expansion_emit.send(
-                        Msg::TopAppExpansionHover(expansion_tab.clone(), state.epoch, *hovered),
-                        window,
-                        cx,
-                    );
-                }
-            })
-        })
+    .when(compact.is_some(), |this| {
+        this.children(CompactRow::of(c, &tab.id).probe(c, &tab.id))
+    })
+    .map(|this| match expansion {
+        Some(expansion) => expansion.dress(c, tab, this),
+        None => this,
+    })
     .when(drag::is_dragged(c, &tab.id), |this| this.invisible())
     .on_mouse_down(MouseButton::Left, move |event, window, cx| {
         if let Some(press) = &folder_press {
@@ -813,14 +787,8 @@ fn tile(
             return;
         }
         let clicks = presses.count(event, window);
-        let modifiers = event.modifiers;
-        if compact_top_app && !modifiers.platform && !modifiers.control && !modifiers.alt {
-            let msg = if modifiers.shift {
-                Msg::OpenCommandPanel { new_tab: false, text: None }
-            } else {
-                Msg::PressCompactTopApp(pick_id.clone(), true)
-            };
-            pick_emit.send(msg, window, cx);
+        if let Some(compact) = compact.as_ref().filter(|it| it.takes(event.modifiers)) {
+            compact.send(event.modifiers, &pick_emit, window, cx);
             return;
         }
         let deferred = defer_pick && crate::sidebar::tab_row::plain_press(event, clicks);
@@ -851,7 +819,7 @@ fn tile(
     .when(single_tile, |tile| {
         tile.on_click(click::pop_out_on_click(c, tab))
     })
-    .when(defer_pick && !(compact_top_app && active), |tile| {
+    .when(defer_pick && !compact_active, |tile| {
         tile.on_click(crate::sidebar::tab_row::pick_on_click(c, tab))
     })
     .on_mouse_down(MouseButton::Right, move |event, window, cx| {
@@ -930,7 +898,11 @@ fn tile(
     )
     .on_drop(move |drag: &TabDrag, window, cx| drop_ctx.drop(drag, window, cx));
     let capture = crate::media::tab_badges::capture_frame(c, tab);
-    let row = if expanded { row } else { hover_card::attach(row, c, tab) };
+    let row = if expanded {
+        row
+    } else {
+        hover_card::attach(row, c, tab)
+    };
     let row = row
         .when(
             crate::sidebar::tile_letters::open_tab(c.window.id.as_str()).as_ref() == Some(&tab.id),
@@ -942,99 +914,37 @@ fn tile(
             },
         )
         .when(expanded, |this| {
-            let title = if crate::sidebar::compact_address::phase_of(
-                c.ui.compact_address.as_ref(),
-                &tab.id,
-            ) == Some(crate::sidebar::compact_address::Phase::InlineEdit)
-            {
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .h(px(c.points(if quiet { 17. } else { 18. })))
-                    .child(c.panel_input.clone())
-                    .into_any_element()
-            } else {
-                crate::sidebar::tab_row::title_element(c, tab, true)
-            };
-            this.child(title)
+            this.child(crate::sidebar::tab_row::title_element(c, tab, true))
         })
         .when(!expanded, |this| {
-            this
-        .child(crate::media::tab_badges::with_capture_frame(
-            c,
-            tab,
-            c.look.icon_points(16.),
-            div()
-                .relative()
-                .child(glyph)
-                .children(crate::content::peek_overlay::peek_mark(
+            this.child(crate::media::tab_badges::with_capture_frame(
+                c,
+                tab,
+                c.look.icon_points(16.),
+                div()
+                    .relative()
+                    .child(glyph)
+                    .children(crate::content::peek_overlay::peek_mark(
+                        c,
+                        &tab.id,
+                        PEEK_MARK_ICON,
+                    ))
+                    .into_any_element(),
+                capture,
+            ))
+            .children(crate::live::views::tile_badge(c, tab))
+            .children(status(c, tab, capture, folder.is_some()))
+            .when(c.host.agent_holds_in(c.state, &tab.id), |this| {
+                this.child(crate::sidebar::tab_row::agent_mark(
                     c,
                     &tab.id,
-                    PEEK_MARK_ICON,
+                    ardia_theme::tokens::radius::pinned(),
                 ))
-                .into_any_element(),
-            capture,
-        ))
-        .children(crate::live::views::tile_badge(c, tab))
-        .children(status(c, tab, capture, folder.is_some()))
-        .when(c.host.agent_holds_in(c.state, &tab.id), |this| {
-            this.child(crate::sidebar::tab_row::agent_mark(
-                c,
-                &tab.id,
-                ardia_theme::tokens::radius::pinned(),
-            ))
-        })
+            })
         });
-    if let Some(state) = expansion {
-        let tile_height = sidebar::pinned_tile_height();
-        let field_height = crate::window::layout::ARC_FIELD_ROW;
-        let tile_radius = sidebar::PINNED_TILE_RADIUS;
-        let field_radius = row_look::chrome_radius();
-        let (from_width, target_width) = if state.open {
-            (width, state.grid_width)
-        } else {
-            (state.grid_width, width)
-        };
-        let (from_left, target_left) = if state.open {
-            (0.0, -state.tile_left)
-        } else {
-            (-state.tile_left, 0.0)
-        };
-        let (from_height, target_height) = if state.open {
-            (tile_height, field_height)
-        } else {
-            (field_height, tile_height)
-        };
-        let (from_radius, target_radius) = if state.open {
-            (tile_radius, field_radius)
-        } else {
-            (field_radius, tile_radius)
-        };
-        let field_top = (tile_height - field_height) / 2.0;
-        let (from_top, target_top) = if state.open {
-            (0.0, field_top)
-        } else {
-            (field_top, 0.0)
-        };
-        row.with_animation(
-            SharedString::from(format!("top-app-tile-expand:{}", tab.id.as_str())),
-            Animation::new(std::time::Duration::from_millis(if state.open {
-                210
-            } else {
-                140
-            }))
-            .with_easing(|t: f32| CubicBezier::EMIL_EASE_OUT.ease(f64::from(t)) as f32),
-            move |tile, t| {
-                tile.left(px(from_left + (target_left - from_left) * t))
-                    .mt(px(from_top + (target_top - from_top) * t))
-                    .w(px(from_width + (target_width - from_width) * t))
-                    .h(px(from_height + (target_height - from_height) * t))
-                    .rounded(px(from_radius + (target_radius - from_radius) * t))
-            },
-        )
-        .into_any_element()
-    } else {
-        row.into_any_element()
+    match expansion {
+        Some(expansion) => expansion.resize(row, tab, width),
+        None => row.into_any_element(),
     }
 }
 
@@ -1185,98 +1095,6 @@ pub(crate) fn folder_face(
         .folder(id, width, open, hovered)
 }
 
-fn folder_tile(
-    c: &Chrome,
-    glass_group: u64,
-    folder: &TileFolder,
-    members: &folders::FolderMembers,
-    width: f32,
-) -> AnyElement {
-    let drag_source = members.first().map(|lead| {
-        (
-            drag_payload(c, lead),
-            c.drag_source(),
-            Arc::clone(lead),
-            folder.clone(),
-            std::rc::Rc::clone(members),
-            DropContext::new(c),
-        )
-    });
-    let key = c.window.id.as_str().to_owned();
-    let open = folders::folder_open(&c.window.id, &folder.id);
-    let hover_key = folders::folder_hover_key(&folder.id);
-    let hovered = row_look::is_hovered(&key, &hover_key);
-    let hover_redraw = crate::window::panes::redraw_part();
-    let hover_window = key.clone();
-    TileStyle::of(c)
-        .control(c.look, glass_group)
-        .folder(
-            row_id("folder-tile", &folder.id),
-            width,
-            open,
-            Some(hovered),
-        )
-        .a11y_button(folders::folder_label(folder))
-        .aria_expanded(open)
-        .debug_selector(|| "folder-tile".into())
-        .on_hover(crate::sidebar::scroll_hold::held_hover(
-            hover_window.clone(),
-            format!("folder-tile:{hover_key}"),
-            move |hovered, window, cx| {
-                row_look::set_hovered(
-                    &hover_window,
-                    &hover_key,
-                    *hovered,
-                    hover_redraw,
-                    window,
-                    cx,
-                )
-            },
-        ))
-        .on_mouse_down(MouseButton::Left, folders::folder_press(c, folder))
-        .on_mouse_down(MouseButton::Right, {
-            let emit = c.emit.clone();
-            let folder = folder.id.clone();
-            move |event, window, cx| {
-                cx.stop_propagation();
-                emit.send(
-                    Msg::Menu(Some((
-                        MenuTarget::TileFolderActions(folder.clone()),
-                        event.position,
-                    ))),
-                    window,
-                    cx,
-                );
-            }
-        })
-        .when_some(
-            drag_source,
-            move |this, (payload, source, tab, folder, members, drops)| {
-                let press_key = key.clone();
-                let lead = payload.tab.clone();
-                this.on_mouse_down(MouseButton::Left, move |event, _, _| {
-                    drag::note_press(&press_key, event.position)
-                })
-                .on_drag(payload, move |_, grab, window, cx| {
-                    let props = source.snapshot();
-                    let c = props.chrome().ink();
-                    let mut ghost =
-                        Ghost::new(&c, &tab, DragKind::Tile, drag::row_ghost_width(&c), width);
-                    ghost.favicon = Favicon::Glyph(Icon::Folder);
-                    let members = folders::folder_ghost(&c, &mut ghost, &folder, &members);
-                    drag::begin(&key, &lead, DragKind::Tile, &drops, grab, &ghost);
-                    drag::begin_folder(&key, &folder.id, members);
-                    hover_card::dismiss(&key, window, cx);
-                    window.refresh();
-                    ghost.card = ghost.card.snapped(window);
-                    cx.new(|_| ghost.view())
-                })
-            },
-        )
-        .child(folders::folder_mosaic(c, members))
-        .into_any_element()
-}
-
 fn cell_element(
     c: &Chrome,
     glass_group: u64,
@@ -1284,7 +1102,7 @@ fn cell_element(
     width: f32,
     drops: &DropContext,
     seat: Option<SplitSeat>,
-    expansion: Option<TopAppTileExpansion>,
+    expansion: Option<TopAppExpansion>,
 ) -> AnyElement {
     match cell {
         TileCell::Tab(tab) => tile(
@@ -1414,15 +1232,7 @@ pub fn pinned_grid(
             !aimed || (!cells.is_empty() && rows_of(cells.len() + 1) > rows_of(cells.len()))
         })
         .map(|_| drag::resting_tile_gap(home, cells.len(), aimed));
-    let top_app_expansion = c
-        .ui
-        .top_app_expansion
-        .as_ref()
-        .filter(|(tab, _, _)| c.state.compact_address_in(c.window.id.as_str()) && c.is_active(tab))
-        .cloned();
-    let expanded_index = top_app_expansion
-        .as_ref()
-        .and_then(|(tab, _, _)| cells.iter().position(|cell| cell_head(cell) == Some(tab)));
+    let expanded_row = ExpandedRow::of(c, &cells);
     let gap_at = drag::tile_gap_index(c)
         .or(resting_gap)
         .map(|i| i.min(cells.len()));
@@ -1549,46 +1359,12 @@ pub fn pinned_grid(
         let interaction_bits = cell_head(cell).map_or(0, |tab_id| {
             let active = c.is_active(tab_id);
             let selected = c.is_selected(tab_id);
-            let compact_top_app = c.state.compact_address_in(window)
-                && c.state
-                    .tab(tab_id.as_str())
-                    .is_some_and(|tab| ardia_state::pin_share::is_top_app(tab));
-            u64::from(active) | (u64::from(selected) << 1) | (u64::from(compact_top_app) << 2)
+            u64::from(active) | (u64::from(selected) << 1)
         });
-        let expansion_bits = top_app_expansion
+        let cell_index = at - usize::from(gap_at.is_some_and(|gap| gap < at));
+        let expansion = expanded_row
             .as_ref()
-            .filter(|(tab, _, _)| cell_head(cell) == Some(tab))
-            .map_or(0, |(_, open, epoch)| {
-                u64::from(*open) ^ epoch.rotate_left(11)
-            });
-        let compact_phase_bits: u64 = cell_head(cell)
-            .and_then(|tab_id| {
-                crate::sidebar::compact_address::phase_of(c.ui.compact_address.as_ref(), tab_id)
-            })
-            .map_or(0, |phase| match phase {
-                crate::sidebar::compact_address::Phase::Full => 1,
-                crate::sidebar::compact_address::Phase::Edit => 2,
-                crate::sidebar::compact_address::Phase::InlineEdit => 3,
-            });
-        let current_index = cells
-            .iter()
-            .position(|candidate| cell_head(candidate) == cell_head(cell));
-        let expanded_row = expanded_index.and_then(|expanded| {
-            let current = current_index?;
-            (current / fit.columns == expanded / fit.columns).then_some(())
-        });
-        let target_expansion = top_app_expansion.as_ref().and_then(|(tab, open, epoch)| {
-            (cell_head(cell) == Some(tab)).then_some(TopAppTileExpansion {
-                open: *open,
-                epoch: *epoch,
-                grid_width: inner_width,
-                tile_left: current_index
-                    .map(|index| (index % fit.columns) as f32 * fit.gap)
-                    .unwrap_or(0.0),
-            })
-        });
-        let expansion_open = top_app_expansion.as_ref().is_some_and(|(_, open, _)| *open);
-        let is_expanded_tile = target_expansion.is_some();
+            .and_then(|row| row.expansion_of(cell, cell_index, fit, inner_width));
         let tile_key = match cell {
             TileCell::Tab(t) => row_key("tile", t.id.as_str()),
             TileCell::Folder { folder, .. } => row_key("tile:folder", &folder.id),
@@ -1608,8 +1384,7 @@ pub fn pinned_grid(
             ^ scale.bits().rotate_left(23)
             ^ seat_bits.rotate_left(31)
             ^ interaction_bits.rotate_left(37)
-            ^ expansion_bits.rotate_left(43)
-            ^ compact_phase_bits.rotate_left(47);
+            ^ top_app_expansion::cell_bits(c, cell, expansion).rotate_left(43);
         let (cell_owned, drops_owned) = ((*cell).clone(), drops.clone());
         let element = div()
             .relative()
@@ -1633,41 +1408,16 @@ pub fn pinned_grid(
                         drawn,
                         &drops_owned,
                         seat,
-                        target_expansion,
+                        expansion,
                     )
                 },
             ));
-        let element = if expanded_row.is_some() {
-            let start_width = if expansion_open { width } else { 0.0 };
-            let end_width = if expansion_open { 0.0 } else { width };
-            let id = SharedString::from(format!("top-app-lane-cell:{current_index:?}"));
-            element
-                .when(!is_expanded_tile, |this| this.overflow_hidden())
-                .with_animation(
-                    id,
-                    Animation::new(std::time::Duration::from_millis(if expansion_open {
-                        210
-                    } else {
-                        140
-                    }))
-                    .with_easing(|t: f32| CubicBezier::EMIL_EASE_OUT.ease(f64::from(t)) as f32),
-                    move |cell, t| {
-                        if is_expanded_tile {
-                            let width = if expansion_open {
-                                width + (inner_width - width) * t
-                            } else {
-                                inner_width + (width - inner_width) * t
-                            };
-                            cell.w(px(width))
-                        } else {
-                            cell.w(px(start_width + (end_width - start_width) * t))
-                                .opacity(if expansion_open { 1.0 - t } else { t })
-                        }
-                    },
-                )
-                .into_any_element()
-        } else {
-            element.into_any_element()
+        let element = match expanded_row
+            .as_ref()
+            .filter(|row| row.holds(cell_index, fit))
+        {
+            Some(row) => row.resize_cell(element, cell_index, expansion, (width, inner_width)),
+            None => element.into_any_element(),
         };
         match ring {
             Some((head, shown)) => div()

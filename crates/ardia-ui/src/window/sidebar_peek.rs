@@ -199,6 +199,7 @@ impl BrowserWindowView {
                 self.window_id.as_str(),
                 window.mouse_position(),
             )
+            || self.editing_in_tab()
             || self.peek_holders().hold()
     }
 

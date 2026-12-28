@@ -233,6 +233,7 @@ mod switch_to_other_window;
 mod switcher_extras;
 mod switcher_release_order;
 mod sync_sheets;
+mod tab_address_routes;
 mod tab_address_style;
 mod tab_hold;
 mod tab_layout_toggle;

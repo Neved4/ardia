@@ -1,9 +1,45 @@
+use ardia_state::BrowserState;
 use ardia_state::omnibox::readable::readable_url;
-use gpui::App;
+use ardia_state::windows::CommandBarPlacementState;
+use gpui::{App, Window};
 
 use super::CommandPanel;
+use super::frame::Variant;
+use crate::primitives::text_input::InputStyle;
 
 impl CommandPanel {
+    pub fn edit_in_tab(
+        &mut self,
+        state: &BrowserState,
+        url: &str,
+        style: InputStyle,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let field = CommandBarPlacementState::Field;
+        self.start(
+            state,
+            Variant::Dropdown,
+            url,
+            None,
+            field,
+            style,
+            true,
+            window,
+            cx,
+        );
+        self.open = false;
+    }
+
+    pub fn typed_in_tab(&mut self, cx: &App) {
+        self.typed = self.input.read(cx).typed().to_owned();
+        self.edited = true;
+    }
+
+    pub fn draft_in_tab(&self, cx: &App) -> Option<String> {
+        self.edited.then(|| self.input.read(cx).text().to_owned())
+    }
+
     pub(super) fn asked_text(&self) -> &str {
         let untouched = !self.edited && self.scope.is_none() && !self.initial_text.is_empty();
         if untouched && self.typed == readable_url(&self.initial_text) {

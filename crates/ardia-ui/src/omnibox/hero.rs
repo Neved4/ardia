@@ -67,7 +67,7 @@ pub fn address_field_shown(state: &BrowserState, window: &str, sidebar_or_peek: 
         return false;
     }
     if state.compact_address_in(window) {
-        return compact_row_tab(state, window).is_some();
+        return crate::sidebar::compact_address::row_tab(state, window).is_some();
     }
     if state.effective_layout(window) == EffectiveLayout::ArcSidebar {
         return sidebar_or_peek;
@@ -78,15 +78,6 @@ pub fn address_field_shown(state: &BrowserState, window: &str, sidebar_or_peek: 
         && state.fullscreen_tab(window).is_none()
 }
 
-pub fn compact_row_tab(state: &BrowserState, window: &str) -> Option<TabId> {
-    state
-        .compact_address_in(window)
-        .then(|| state.active_tab(window))
-        .flatten()
-        .filter(|tab| !is_new_tab_page(Some(tab)))
-        .map(|tab| tab.id.clone())
-}
-
 pub fn panel_variant(
     state: &BrowserState,
     window: &str,
@@ -95,12 +86,10 @@ pub fn panel_variant(
 ) -> Variant {
     if new_tab || *placement == CommandBarPlacementState::Centred || state.minimalism_in(window) {
         Variant::Floating
-    } else if state.compact_address_in(window) {
-        Variant::Dropdown
     } else if state
         .window(window)
         .is_some_and(|w| w.kind == WindowKind::LittleArdia)
-        || state.effective_layout(window) == EffectiveLayout::ArcSidebar
+        || crate::sidebar::compact_address::sidebar_holds_address(state, window)
     {
         Variant::Dropdown
     } else {
@@ -174,7 +163,6 @@ impl BrowserWindowView {
         }
         let submitted = self.submit_began(matches!(event, InputEvent::Submit(_)), window, cx);
         let outcome = match event {
-            InputEvent::MouseDown { .. } => Outcome::Stay,
             InputEvent::Changed { edit } => {
                 self.note_chrome_edit_for_popup();
                 self.panel.extensions =
@@ -210,6 +198,7 @@ impl BrowserWindowView {
                 self.panel.enter(false, false, true, false, &engine, cx)
             }
             InputEvent::Cancel => self.panel.escape(&state, &self.window_id, Self::now(), cx),
+            InputEvent::MouseDown { .. } => Outcome::Stay,
             InputEvent::Up => {
                 self.panel.move_by(-1, cx);
                 Outcome::Stay
@@ -701,7 +690,7 @@ mod placement_tests {
         Arc::make_mut(&mut state.settings).tab_address_style = TabAddressStyle::Compact;
         assert_eq!(
             panel_variant(&state, "w", false, &CommandBarPlacementState::Centred),
-            Variant::Dropdown
+            Variant::Floating
         );
         assert_eq!(
             panel_variant(&state, "w", false, &CommandBarPlacementState::Field),
@@ -735,9 +724,9 @@ mod placement_tests {
             );
         }
         Arc::make_mut(&mut state.settings).tab_address_style = TabAddressStyle::Compact;
-        assert_eq!(compact_row_tab(&state, "w"), None);
+        assert_eq!(crate::sidebar::compact_address::row_tab(&state, "w"), None);
         assert!(!address_field_shown(&state, "w", true));
-        assert_eq!(compact_row_tab(&state, "l"), None);
+        assert_eq!(crate::sidebar::compact_address::row_tab(&state, "l"), None);
         assert!(!address_field_shown(&state, "l", true));
     }
 
