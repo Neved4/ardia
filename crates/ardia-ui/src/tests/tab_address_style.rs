@@ -3,7 +3,7 @@ use ardia_state::{Action, TabId};
 use gpui::TestAppContext;
 
 use super::support::{Browser, tab_row_selector};
-use crate::sidebar::compact_address::{self, Phase};
+use crate::sidebar::compact_address::Phase;
 
 fn open_with_style(cx: &mut TestAppContext, style: &str) -> Browser {
     let browser = Browser::open(cx);
@@ -32,14 +32,7 @@ fn rename_open(browser: &Browser, cx: &mut TestAppContext) -> bool {
 }
 
 fn page_press(browser: &Browser, cx: &mut TestAppContext) {
-    compact_address::note_page_press(browser.window.as_str());
-    browser
-        .handle
-        .update(cx, |view, window, cx| {
-            view.sync_store(window, cx);
-            window.refresh();
-        })
-        .expect("the window is open");
+    browser.host.press_page(&browser.window);
     cx.run_until_parked();
 }
 

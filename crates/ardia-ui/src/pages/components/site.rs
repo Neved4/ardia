@@ -174,6 +174,7 @@ impl Gallery {
             ui: &ChromeUi::default(),
             active: None,
             rename_input: &preview.input,
+            panel_input: &preview.input,
             sections: &Default::default(),
             toast_focus: None,
             drag_source: Default::default(),

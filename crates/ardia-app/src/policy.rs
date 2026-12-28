@@ -5,7 +5,9 @@ use ardia_engine::{
     FilePanelAsk, HostPolicy, KeyChord, NewBrowserKind, NewBrowserWindow,
 };
 use ardia_state::WindowId;
+use ardia_state::platform::PlatformProfile;
 use ardia_state::windows::WindowKind;
+use ardia_ui::keybindings::PageKeyReach;
 
 use crate::coordinator::AppCoordinator;
 use crate::maps::ProfileOwner;
@@ -104,7 +106,7 @@ impl HostPolicy for AppPolicy {
     fn pre_handle_key(&self, window: EngineWindowId, event: &ardia_engine::KeyEvent) -> bool {
         self.coordinator.upgrade().is_some_and(|coordinator| {
             coordinator.take_mac_safe_mode_key(window, event)
-                || coordinator.take_mac_page_key(window, event)
+                || coordinator.take_mac_page_key(window, event, PageKeyReach::Reserved)
                 || coordinator.take_linux_page_shortcut(window, event)
         })
     }
@@ -116,11 +118,7 @@ impl HostPolicy for AppPolicy {
         if is_unmodified_escape(coordinator.backend(), event) {
             return coordinator.handle_unclaimed_escape(window);
         }
-        coordinator.run_page_key(
-            window,
-            event,
-            ardia_ui::keybindings::PageKeyReach::Unhandled,
-        )
+        coordinator.run_or_keep_page_key(window, event, PageKeyReach::Unhandled)
     }
 
     fn window_should_close(&self, window: EngineWindowId) -> bool {
@@ -153,6 +151,10 @@ impl HostPolicy for AppPolicy {
             })
     }
 
+    fn dialog_parent(&self) -> Option<u64> {
+        self.coordinator.upgrade()?.front_windows.lock().front()
+    }
+
     fn holds_terminate(&self) -> bool {
         self.coordinator
             .upgrade()
@@ -168,6 +170,12 @@ impl HostPolicy for AppPolicy {
             .upgrade()
             .map(|coordinator| coordinator.context_menu_items_for(tab, target))
             .unwrap_or_default()
+    }
+
+    fn swipe_back(&self, tab: EngineTabId, go: bool) -> bool {
+        self.coordinator
+            .upgrade()
+            .is_some_and(|coordinator| coordinator.swipe_back(tab, go))
     }
 
     fn link_to_copy(&self, tab: EngineTabId, link: &str) -> Option<String> {
@@ -215,12 +223,10 @@ impl HostPolicy for AppPolicy {
 const MAC_ESCAPE_KEY_CODE: u16 = 53;
 const VIRTUAL_ESCAPE_KEY_CODE: u16 = 0x1b;
 
-fn escape_key_code(backend: ardia_engine::EngineBackend) -> u16 {
+fn escape_key_code(backend: ardia_engine::EngineBackend, mac_key_codes: bool) -> u16 {
     match backend {
         ardia_engine::EngineBackend::Mac => MAC_ESCAPE_KEY_CODE,
-        ardia_engine::EngineBackend::Mock if ardia_platform::OsKind::current().is_mac() => {
-            MAC_ESCAPE_KEY_CODE
-        }
+        ardia_engine::EngineBackend::Mock if mac_key_codes => MAC_ESCAPE_KEY_CODE,
         _ => VIRTUAL_ESCAPE_KEY_CODE,
     }
 }
@@ -244,8 +250,9 @@ fn is_unmodified_escape(
         | ardia_engine::Modifiers::OPTION
         | ardia_engine::Modifiers::CONTROL
         | ardia_engine::Modifiers::SHIFT;
+    let mac_key_codes = PlatformProfile::current().capabilities.mac_key_codes();
     crate::popup_host::plain_escape(
-        event.key_code == escape_key_code(backend)
+        event.key_code == escape_key_code(backend, mac_key_codes)
             || event.characters_ignoring_modifiers == "\u{1b}",
         event.is_repeat,
         || (event.modifiers.0 & blocked.0) != 0,
@@ -308,6 +315,7 @@ impl AppCoordinator {
         &self,
         engine_window: EngineWindowId,
         event: &ardia_engine::KeyEvent,
+        reach: PageKeyReach,
     ) -> bool {
         use ardia_engine::{EngineBackend, KeyEventKind};
 
@@ -325,13 +333,13 @@ impl AppCoordinator {
             return false;
         }
         let Some(command) =
-            crate::mac_switcher_keys::mac_page_command(self, &state, &window, event, || {
+            crate::mac_switcher_keys::mac_page_command(self, &state, &window, event, reach, || {
                 self.docked_devtools_focused(engine_window)
             })
         else {
             return false;
         };
-        if kind == WindowKind::LittleArdia && !ardia_ui::little_ardia::handles_command(command) {
+        if kind == WindowKind::LittleArdia && !ardia_ui::little_ardia::handles_command(&command) {
             return false;
         }
         if command.starts_with("tabSwitcher:") {
@@ -340,7 +348,7 @@ impl AppCoordinator {
         self.effect(crate::coordinator::ShellEffect::RunCommand {
             window,
             window_number: None,
-            command: command.to_owned(),
+            command,
             mouse_flags: None,
         });
         true
@@ -381,27 +389,26 @@ impl AppCoordinator {
             }
             return false;
         }
-        self.run_page_key(
-            engine_window,
-            event,
-            ardia_ui::keybindings::PageKeyReach::Reserved,
-        )
+        self.run_or_keep_page_key(engine_window, event, PageKeyReach::Reserved)
     }
 
-    fn run_page_key(
+    pub(crate) fn run_page_key(
         &self,
         engine_window: EngineWindowId,
         event: &ardia_engine::KeyEvent,
-        reach: ardia_ui::keybindings::PageKeyReach,
+        reach: PageKeyReach,
     ) -> bool {
         use ardia_engine::EngineBackend;
         use ardia_state::shortcuts::Platform;
-        use ardia_ui::keybindings::PageKeyReach;
 
         let platform = match self.backend() {
             EngineBackend::Windows => Platform::Windows,
             EngineBackend::Linux => Platform::Linux,
-            EngineBackend::Mac | EngineBackend::Mock => return false,
+            EngineBackend::Mac => {
+                return event.modifiers.contains(ardia_engine::Modifiers::OPTION)
+                    && self.take_mac_page_key(engine_window, event, reach);
+            }
+            EngineBackend::Mock => return false,
         };
         let keys = crate::linux_page_keys::keystrokes(event);
         if keys.is_empty() {
@@ -449,6 +456,7 @@ impl AppCoordinator {
             return false;
         }
         let hold = self.linux_page_holds.lock().take(event.modifiers);
+        let pressed = crate::linux_page_keys::key_names(event);
         ardia_telemetry::counts::count(match reach {
             PageKeyReach::Reserved => "linux_page_shortcuts_taken",
             PageKeyReach::Unhandled => "linux_page_unhandled_shortcuts_taken",
@@ -457,17 +465,18 @@ impl AppCoordinator {
             window,
             command,
             hold,
+            key_hold: gpui::key_hold(&pressed),
+            pressed,
+            is_repeat: event.is_repeat,
         });
         true
     }
 
     pub fn step_linux_page_hold(&self, hold: u64, step: crate::linux_page_keys::HoldStep) {
-        let mut holds = self.linux_page_holds.lock();
-        match step {
-            crate::linux_page_keys::HoldStep::Activate { window_active } => {
-                holds.activate(hold, window_active)
-            }
-            crate::linux_page_keys::HoldStep::Finish => holds.finish(hold),
+        let press_ran_out = self.linux_page_holds.lock().step(hold, step);
+        if press_ran_out {
+            self.signal
+                .emit(ardia_ui::host_data::HostTopics::SWITCHER_KEYS);
         }
     }
 
@@ -590,6 +599,7 @@ impl AppCoordinator {
             .map(|entry| entry.live.find.clone())
             .unwrap_or_default();
         ardia_ui::host::UiHost::send(self, ardia_ui::HostCommand::StopFinding(tab.clone()));
+        self.forget_find_field(&tab);
         self.dispatch_quietly(ardia_state::Action::SetFind {
             tab,
             find: ardia_state::tabs::FindState {
@@ -619,18 +629,25 @@ impl AppCoordinator {
     }
 
     pub fn window_for_new_tabs(&self, profile: Option<EngineProfileId>) -> Option<EngineWindowId> {
+        self.windows_for_new_tabs(profile)
+            .iter()
+            .filter_map(|window| self.engine_windows.left(window))
+            .find(|window| !self.closing_engine_windows.contains_key(window))
+    }
+
+    fn windows_for_new_tabs(&self, profile: Option<EngineProfileId>) -> Vec<WindowId> {
         let state = self.store().snapshot();
         let profiles = &self.engine_profiles;
-        let owner = match profile {
-            Some(profile) => Some(profiles.owner(profile)?),
-            None => None,
-        };
-        let window = state
+        let owner = profile.and_then(|profile| profiles.owner(profile));
+        if profile.is_some() && owner.is_none() {
+            return Vec::new();
+        }
+        state
             .focus_order
             .iter()
             .chain(state.window_order.iter())
             .filter_map(|id| state.window(id.as_str()))
-            .find(|w| match &owner {
+            .filter(|w| match &owner {
                 None => w.kind == WindowKind::Main,
                 Some(ProfileOwner::Private(_)) => {
                     w.kind == WindowKind::Incognito && profiles.engine_of(&w.profile_id) == profile
@@ -648,8 +665,9 @@ impl AppCoordinator {
                                 ) == crate::reconcile::canonical_profile_folder(&state, owner))
                             || !state.view_tabs(w.id.as_str(), Some(owner)).is_empty())
                 }
-            })?;
-        self.engine_windows.left(&window.id)
+            })
+            .map(|w| w.id.clone())
+            .collect()
     }
 
     pub fn engine_window_closing(&self, window: EngineWindowId) {
@@ -660,7 +678,7 @@ impl AppCoordinator {
     }
 
     pub fn command_enabled(&self, command: &str, arg: Option<&str>) -> bool {
-        let state = self.store().snapshot();
+        let state = self.shown_state();
         let window = self.command_window(&state);
         let marks = self.menu_marks(&state);
         self.command_enabled_in(&state, window.as_ref(), &marks, command, arg)
@@ -712,7 +730,7 @@ impl AppCoordinator {
                     && (t.url.starts_with("http://") || t.url.starts_with("https://"))
             }),
             "openInApp" => tab.is_some_and(|t| {
-                !t.profile_id.is_incognito() && self.installed_app_for(&t.id).is_some()
+                !t.profile_id.is_incognito() && self.shown_installed_app(&t.id).is_some()
             }),
             "capture" | "captureVisiblePage" => tab.is_some_and(|t| {
                 crate::capture::captures_frames(&t.url) && self.engine_tab(&t.id).is_some()
@@ -834,6 +852,26 @@ mod tests {
     }
 
     #[test]
+    fn only_the_mock_engine_takes_its_escape_code_from_the_os() {
+        use ardia_engine::EngineBackend;
+        use ardia_state::platform::Platform;
+        for platform in Platform::ALL {
+            let mac_key_codes = PlatformProfile::for_os(platform)
+                .capabilities
+                .mac_key_codes();
+            let code = |backend| escape_key_code(backend, mac_key_codes);
+            let mock = match platform {
+                Platform::Mac => 53,
+                Platform::Windows | Platform::Linux => 0x1b,
+            };
+            assert_eq!(code(EngineBackend::Mock), mock, "{platform:?}");
+            assert_eq!(code(EngineBackend::Mac), 53, "{platform:?}");
+            assert_eq!(code(EngineBackend::Windows), 0x1b, "{platform:?}");
+            assert_eq!(code(EngineBackend::Linux), 0x1b, "{platform:?}");
+        }
+    }
+
+    #[test]
     fn a_windows_page_escape_is_counted_once_by_the_key_hook_not_again_here() {
         use ardia_engine::EngineBackend;
         assert!(page_escape_feeds_recovery(EngineBackend::Mac, true, true));
@@ -915,6 +953,66 @@ mod tests {
         assert_eq!(
             policy.new_browser_window(Some(profile), NewBrowserKind::App),
             NewBrowserWindow::Refuse
+        );
+    }
+
+    #[test]
+    fn a_popup_passes_over_an_attaching_front_window_and_a_new_browser_does_not() {
+        let _scope = crate::control_scope::ControlScope::isolated();
+        let (app, window) = started_app("attaching-front-window");
+        app.dispatch_action(ardia_state::Action::NewTab {
+            window: window.clone(),
+            tab: ardia_state::actions::NewTab {
+                url: Some("https://hosted.example/".into()),
+                ..ardia_state::actions::NewTab::default()
+            },
+        })
+        .unwrap();
+        for _ in 0..24 {
+            if app.pump().rounds == 0 && app.poll_parked() == 0 {
+                break;
+            }
+        }
+        let engine_window = app.engine_window(&window).expect("engine window");
+        let profile = app
+            .engine_profile(&ardia_state::ProfileId::default_profile())
+            .expect("engine profile");
+        app.dispatch_action(ardia_state::Action::UpdateSettings {
+            patch: ardia_state::settings::SettingsPatch::new().set("popupsOpenAsTabs", true),
+            from_sync: false,
+        })
+        .unwrap();
+        let attaching = app
+            .dispatch_action(ardia_state::Action::OpenWindow {
+                kind: WindowKind::Main,
+                profile: None,
+                url: None,
+                frame: None,
+            })
+            .unwrap()
+            .window
+            .expect("a second window");
+        assert_eq!(
+            app.store().snapshot().focus_order.first(),
+            Some(&attaching),
+            "the new window is in front"
+        );
+        app.bridge.lock().windows.remove_left(&attaching);
+        let policy = AppPolicy::new(std::sync::Arc::downgrade(&app), Vec::new());
+        assert_eq!(
+            policy.new_browser_window(Some(profile), NewBrowserKind::Popup),
+            NewBrowserWindow::Use(engine_window),
+            "a popup set to open as a tab joins the window that can take it"
+        );
+        app.bridge.lock().tabs.clear();
+        assert!(
+            !app.window_hosts_engine_profile(engine_window, profile),
+            "nothing bound in the older window says it hosts the profile"
+        );
+        assert_eq!(
+            policy.new_browser_window(Some(profile), NewBrowserKind::Normal),
+            NewBrowserWindow::Create,
+            "a new browser never joins an older window, even one whose page has yet to bind"
         );
     }
 
@@ -1008,6 +1106,7 @@ mod tests {
                 window.clone(),
                 crate::extensions::PopupEntry {
                     extension_id: "sample".into(),
+                    anchor: None,
                     name: "Sample".into(),
                     engine_tab: popup,
                     opened_on: source,

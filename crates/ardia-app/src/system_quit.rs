@@ -49,6 +49,11 @@ pub enum SystemQuit {
         attempt: EngineAttempt,
         app: Option<u64>,
     },
+    Saving {
+        attempt: EngineAttempt,
+        app: u64,
+        series: Option<u64>,
+    },
     Answered {
         attempt: EngineAttempt,
         quit: bool,
@@ -65,6 +70,13 @@ pub enum OnRequest {
     Ask { superseded: Option<u64> },
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum OnSaved {
+    Answer(EngineAttempt),
+    Cancelled(Ended),
+    AlreadyOver,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Ended {
     pub app: Option<u64>,
@@ -74,14 +86,33 @@ pub struct Ended {
 impl SystemQuit {
     pub fn attempt(&self) -> Option<&EngineAttempt> {
         match self {
-            Self::Asking { attempt, .. } | Self::Answered { attempt, .. } => Some(attempt),
+            Self::Asking { attempt, .. }
+            | Self::Saving { attempt, .. }
+            | Self::Answered { attempt, .. } => Some(attempt),
             Self::ShuttingDown { attempt } => attempt.as_ref(),
             Self::Idle => None,
         }
     }
 
-    pub fn is_asking(&self) -> bool {
-        matches!(self, Self::Asking { .. })
+    pub fn is_held(&self) -> bool {
+        matches!(self, Self::Asking { .. } | Self::Saving { .. })
+    }
+
+    pub fn is_saving_for(&self, id: u64) -> bool {
+        matches!(self, Self::Saving { app, .. } if *app == id)
+    }
+
+    pub fn save_for_series(&mut self, number: u64) {
+        if let Self::Saving { series, .. } = self {
+            *series = Some(number);
+        }
+    }
+
+    pub fn saved_series(&self) -> Option<u64> {
+        match self {
+            Self::Saving { series, .. } => *series,
+            _ => None,
+        }
     }
 
     pub fn requested(&mut self, attempt: EngineAttempt) -> OnRequest {
@@ -89,6 +120,10 @@ impl SystemQuit {
             return OnRequest::Replay;
         }
         match self {
+            Self::Saving { attempt: open, .. } => {
+                *open = attempt;
+                OnRequest::Replay
+            }
             Self::ShuttingDown { .. } | Self::Answered { quit: true, .. } => {
                 *self = Self::ShuttingDown {
                     attempt: Some(attempt),
@@ -122,9 +157,17 @@ impl SystemQuit {
                 app: Some(open),
             } if *open == id => {
                 let attempt = attempt.clone();
-                *self = Self::Answered {
-                    attempt: attempt.clone(),
-                    quit,
+                *self = if quit {
+                    Self::Saving {
+                        attempt: attempt.clone(),
+                        app: id,
+                        series: None,
+                    }
+                } else {
+                    Self::Answered {
+                        attempt: attempt.clone(),
+                        quit,
+                    }
                 };
                 Some(attempt)
             }
@@ -132,8 +175,23 @@ impl SystemQuit {
         }
     }
 
+    pub fn saved(&mut self, id: u64, repeated_as: Option<&EngineAttempt>) -> OnSaved {
+        if !self.is_saving_for(id) {
+            return OnSaved::AlreadyOver;
+        }
+        let Some(newest) = repeated_as else {
+            return OnSaved::Cancelled(self.cancelled());
+        };
+        *self = Self::Answered {
+            attempt: newest.clone(),
+            quit: true,
+        };
+        OnSaved::Answer(newest.clone())
+    }
+
     pub fn answer_refused(&mut self) -> Ended {
         match self {
+            Self::Saving { .. } => self.cancelled(),
             Self::Answered { quit, .. } => {
                 let ended = Ended {
                     app: None,
@@ -171,7 +229,7 @@ impl SystemQuit {
                 app: None,
                 leave_shutdown: *quit,
             },
-            Self::ShuttingDown { .. } => Ended {
+            Self::Saving { .. } | Self::ShuttingDown { .. } => Ended {
                 app: None,
                 leave_shutdown: true,
             },
@@ -183,9 +241,9 @@ impl SystemQuit {
 
     pub fn unanswered(&mut self, attempt: &EngineAttempt) -> Ended {
         let belongs = match self {
-            Self::Asking { attempt: open, .. } | Self::Answered { attempt: open, .. } => {
-                attempt.names_no_attempt() || open == attempt
-            }
+            Self::Asking { attempt: open, .. }
+            | Self::Saving { attempt: open, .. }
+            | Self::Answered { attempt: open, .. } => attempt.names_no_attempt() || open == attempt,
             Self::ShuttingDown { .. } | Self::Idle => false,
         };
         if belongs {
@@ -197,7 +255,8 @@ impl SystemQuit {
 
     pub fn will_shut_down(&mut self) -> Ended {
         let (attempt, app) = match self {
-            Self::Answered {
+            Self::Saving { attempt, .. }
+            | Self::Answered {
                 attempt,
                 quit: true,
             } => (Some(attempt.clone()), None),
@@ -237,6 +296,12 @@ impl SystemQuit {
                 attempt,
                 quit: false,
             } => open != Some(&*attempt),
+            Self::Saving { attempt, .. } => {
+                if let Some(newest) = open {
+                    *attempt = newest.clone();
+                }
+                open.is_none()
+            }
             _ => false,
         };
         if stale {
@@ -312,7 +377,7 @@ mod tests {
         quit.bind_app(1);
         quit.unanswered(&EngineAttempt::Unnumbered { request: 1 });
         assert!(
-            quit.is_asking(),
+            quit.is_held(),
             "only a notice that names no attempt ends any open quit, as in the engine's ledger"
         );
         quit.unanswered(&EngineAttempt::Unnumbered { request: 2 });
@@ -325,7 +390,7 @@ mod tests {
         quit.requested(ONE);
         quit.bind_app(1);
         quit.unanswered(&TWO);
-        assert!(quit.is_asking(), "another attempt's notice changes nothing");
+        assert!(quit.is_held(), "another attempt's notice changes nothing");
         quit.unanswered(&EngineAttempt::Unnumbered { request: 0 });
         assert_eq!(
             quit,
@@ -334,6 +399,40 @@ mod tests {
         );
         quit.requested(EngineAttempt::Unnumbered { request: 5 });
         assert_eq!(quit.requested(ONE), OnRequest::Ask { superseded: None });
+    }
+
+    #[test]
+    fn a_finished_save_answers_the_newest_repeat_and_ends_without_one() {
+        let saving = || {
+            let mut quit = SystemQuit::default();
+            quit.requested(ONE);
+            quit.bind_app(7);
+            assert_eq!(quit.app_decided(7, true), Some(ONE));
+            quit
+        };
+        let over = Ended {
+            app: None,
+            leave_shutdown: true,
+        };
+        for newest in [ONE, TWO] {
+            let mut quit = saving();
+            assert_eq!(quit.saved(8, Some(&newest)), OnSaved::AlreadyOver);
+            let answer = OnSaved::Answer(newest.clone());
+            assert_eq!(quit.saved(7, Some(&newest)), answer);
+            assert_eq!(quit.requested(newest.clone()), OnRequest::Replay);
+            assert_eq!(quit.saved(7, Some(&newest)), OnSaved::AlreadyOver);
+
+            let mut quit = saving();
+            assert_eq!(quit.engine_holds(Some(&newest)), Ended::default());
+            assert_eq!(quit.attempt(), Some(&newest));
+            assert!(quit.is_saving_for(7));
+        }
+        let mut quit = saving();
+        assert_eq!(quit.saved(7, None), OnSaved::Cancelled(over));
+        assert_eq!(quit, SystemQuit::Idle);
+        let mut quit = saving();
+        assert_eq!(quit.engine_holds(None), over);
+        assert_eq!(quit.requested(TWO), OnRequest::Ask { superseded: None });
     }
 
     #[test]
@@ -353,6 +452,7 @@ mod tests {
         quit.requested(TWO);
         quit.bind_app(5);
         quit.app_decided(5, true);
+        assert_eq!(quit.saved(5, Some(&TWO)), OnSaved::Answer(TWO));
         assert_eq!(
             quit.engine_holds(None),
             Ended::default(),
@@ -367,6 +467,7 @@ mod tests {
         Cancelled,
         WillShutDown,
         AppSaysYes,
+        Saved,
         AppSaysNo,
         AppCommits,
     }
@@ -391,6 +492,7 @@ mod tests {
         let mut quit = SystemQuit::default();
         let mut committed = false;
         let mut asking: Option<(u64, u64)> = None;
+        let mut saving: Option<u64> = None;
         let mut next_app = 100;
         for step in order {
             match *step {
@@ -400,6 +502,16 @@ mod tests {
                     let outcome = quit.requested(attempt);
                     if replay {
                         assert_eq!(outcome, OnRequest::Replay, "{order:?}");
+                        continue;
+                    }
+                    if saving.is_some() {
+                        assert_eq!(
+                            outcome,
+                            OnRequest::Replay,
+                            "{order:?}: a newer request waits for the save under way"
+                        );
+                        assert_eq!(quit.attempt(), Some(&EngineAttempt::Numbered(number)));
+                        assert!(quit.is_held(), "{order:?}");
                         continue;
                     }
                     assert_eq!(
@@ -418,18 +530,24 @@ mod tests {
                 Step::Unanswered(number) => {
                     let before = quit.clone();
                     quit.unanswered(&EngineAttempt::Numbered(number));
-                    if matches!(&before, SystemQuit::Asking { attempt, .. } | SystemQuit::Answered { attempt, .. } if *attempt == EngineAttempt::Numbered(number))
+                    if matches!(&before, SystemQuit::Asking { attempt, .. } | SystemQuit::Saving { attempt, .. } | SystemQuit::Answered { attempt, .. } if *attempt == EngineAttempt::Numbered(number))
                     {
                         if matches!(before, SystemQuit::Answered { quit: true, .. }) {
                             committed = false;
                         }
                         asking = None;
+                        saving = None;
                     }
                 }
                 Step::Cancelled => {
-                    quit.cancelled();
+                    let ended = quit.cancelled();
+                    assert!(
+                        ended.leave_shutdown || (saving.is_none() && !committed),
+                        "{order:?}: a cancelled quit leaves the shutdown it began"
+                    );
                     committed = false;
                     asking = None;
+                    saving = None;
                 }
                 Step::WillShutDown => {
                     let ended = quit.will_shut_down();
@@ -440,6 +558,7 @@ mod tests {
                     );
                     committed = true;
                     asking = None;
+                    saving = None;
                 }
                 Step::AppSaysYes | Step::AppSaysNo => {
                     let yes = *step == Step::AppSaysYes;
@@ -450,9 +569,25 @@ mod tests {
                     });
                     assert_eq!(answered.is_some(), asking.is_some(), "{order:?}");
                     if answered.is_some() && yes {
-                        committed = true;
+                        saving = asking.map(|(_, app)| app);
                     }
                     asking = None;
+                }
+                Step::Saved => {
+                    let open = quit.attempt().cloned();
+                    assert_eq!(
+                        quit.saved(next_app + 1, open.as_ref()),
+                        OnSaved::AlreadyOver,
+                        "{order:?}"
+                    );
+                    let answered = quit.saved(saving.unwrap_or(next_app), open.as_ref());
+                    assert_eq!(
+                        answered,
+                        open.filter(|_| saving.is_some())
+                            .map_or(OnSaved::AlreadyOver, OnSaved::Answer),
+                        "{order:?}: a save answers the newest request, and only while the quit it ran for is open"
+                    );
+                    committed |= saving.take().is_some();
                 }
                 Step::AppCommits => {
                     let ended = quit.committed_by_app();
@@ -463,8 +598,14 @@ mod tests {
                     );
                     committed = true;
                     asking = None;
+                    saving = None;
                 }
             }
+            assert_eq!(
+                quit.is_held(),
+                asking.is_some() || saving.is_some(),
+                "{order:?}: the app holds a quit exactly while it asks or saves"
+            );
         }
     }
 
@@ -477,6 +618,35 @@ mod tests {
                 Step::AppSaysYes,
                 Step::Cancelled,
                 Step::Asked(2),
+            ],
+            &[
+                Step::Asked(1),
+                Step::AppSaysYes,
+                Step::Saved,
+                Step::Asked(2),
+                Step::Cancelled,
+            ],
+            &[
+                Step::Asked(1),
+                Step::AppSaysYes,
+                Step::Unanswered(1),
+                Step::Asked(2),
+                Step::AppSaysYes,
+                Step::Saved,
+            ],
+            &[
+                Step::Asked(1),
+                Step::AppSaysYes,
+                Step::WillShutDown,
+                Step::Saved,
+                Step::Asked(2),
+            ],
+            &[
+                Step::Asked(1),
+                Step::AppSaysYes,
+                Step::AppCommits,
+                Step::Saved,
+                Step::Cancelled,
             ],
             &[
                 Step::Asked(1),

@@ -37,7 +37,8 @@ step 3 can't have changed it:
 - no stage selects it: its name doesn't end in grd, grdp or xtb, in any case (the name substitution, translation and
   branding passes rewrite every such file), it isn't chrome/VERSION (the version stage) or a file 03-helium.py's
   FIXUPS edits, and no Helium patch, domain_substitution.list, pruning.list or resource list at the pinned Helium
-  commits (read from git, so a sparse or edited checkout can't hide one), nor ardia_resources.txt, names it;
+  commits (read from git, so a sparse or edited checkout can't hide one), nor ardia_resources.txt, names it, also
+  through a wildcard, and Helium's own chromium/ sources don't hold it;
 - Chromium's repository tracks it as a regular file at the pinned tag's commit (resolved on chromium.googlesource.com),
   which must be the tree's HEAD, and the bytes and mode come from that commit (git replacement refs ignored);
 - the archive doesn't already hold it or record it as absent;
@@ -61,6 +62,8 @@ row for the same pins, for you to commit.
 import argparse
 import configparser
 import datetime
+import fnmatch
+import functools
 import hashlib
 import importlib.util
 import json
@@ -277,8 +280,9 @@ def head_blob(src, path, commit="HEAD"):
     return blob.stdout, 0o755 if fields[0] == "100755" else 0o644
 
 
-HELIUM_LISTINGS = ("domain_substitution.list", "pruning.list", "resources/helium_resources.txt",
-                   "resources/generate_resources.txt")
+HELIUM_RESOURCES = "resources/helium_resources.txt"
+HELIUM_LISTINGS = ("domain_substitution.list", "pruning.list", HELIUM_RESOURCES, "resources/generate_resources.txt")
+HELIUM_SOURCES = "chromium"
 STEP3_REWRITES_EVERY = ("grd", "grdp", "xtb")
 CHROMIUM_REMOTE = "https://chromium.googlesource.com/chromium/src"
 
@@ -300,24 +304,51 @@ def tag_commit(version, remote=CHROMIUM_REMOTE):
     return commit
 
 
-def helium_mentions(helium_checkouts, path):
-    mentions = []
-    for checkout, commit in helium_checkouts:
-        listed = pinned_git(checkout, "ls-tree", "-r", "--name-only", commit)
-        if listed.returncode:
-            raise series_base.Problem(f"can't list {checkout} at {commit}: {listed.stderr.strip()}")
-        names = listed.stdout.splitlines()
-        selectors = [name for name in names if name in HELIUM_LISTINGS or name.startswith("patches/")]
-        for name in selectors:
+def wildcard_matches(pattern, parts):
+    if not pattern:
+        return not parts
+    if pattern[0] == "**":
+        return any(wildcard_matches(pattern[1:], parts[start:]) for start in range(len(parts) + 1))
+    return bool(parts) and fnmatch.fnmatchcase(parts[0], pattern[0]) and wildcard_matches(pattern[1:], parts[1:])
+
+
+def resources_write(listing, path):
+    lines = [line.split() for line in listing.splitlines()]
+    parts = pathlib.PurePosixPath(path).parts
+    return any(wildcard_matches(pathlib.PurePosixPath(line[-1]).parts, parts)
+               for line in lines if line and not line[0].startswith("#"))
+
+
+@functools.lru_cache(maxsize=None)
+def helium_selectors(checkout, commit):
+    listed = pinned_git(checkout, "ls-tree", "-r", "--name-only", commit)
+    if listed.returncode:
+        raise series_base.Problem(f"can't list {checkout} at {commit}: {listed.stderr.strip()}")
+    names = listed.stdout.splitlines()
+    texts = {}
+    for name in names:
+        if name in HELIUM_LISTINGS or name.startswith("patches/"):
             shown = pinned_git(checkout, "show", f"{commit}:{name}", text=False)
             if shown.returncode:
                 raise series_base.Problem(f"can't read {name} at {commit} in {checkout}")
-            text = shown.stdout.decode(errors="replace")
-            if path in text:
+            texts[name] = shown.stdout.decode(errors="replace")
+    return frozenset(names), texts
+
+
+def helium_mentions(helium_checkouts, path):
+    mentions = []
+    for checkout, commit in helium_checkouts:
+        names, texts = helium_selectors(checkout, commit)
+        for name, text in texts.items():
+            if path in text or name == HELIUM_RESOURCES and resources_write(text, path):
                 mentions.append(f"{os.path.basename(checkout)}/{name}")
+        if f"{HELIUM_SOURCES}/{path}" in names:
+            mentions.append(f"{os.path.basename(checkout)}/{HELIUM_SOURCES}")
     resources = series_base.BUILD / "ardia_resources.txt"
-    if resources.is_file() and path in resources.read_text(errors="replace"):
-        mentions.append("ardia_resources.txt")
+    if resources.is_file():
+        text = resources.read_text(errors="replace")
+        if path in text or resources_write(text, path):
+            mentions.append("ardia_resources.txt")
     return mentions
 
 
@@ -397,6 +428,12 @@ def extend_archive(archive, extensions, dest, origin, series_commit):
     return extended, out
 
 
+def extension_pins(extended, paths, commit):
+    parent = extended["extended_from"]["sha256"]
+    return "".join("\t".join((parent, commit, extended["files"][path]["mode"], extended["files"][path]["sha256"], path))
+                   + "\n" for path in sorted(paths))
+
+
 def fetch_pinned(row, cache):
     spec = importlib.util.spec_from_file_location("series_zero_fuzz", series_base.REPO / "scripts/engine/series-zero-fuzz.py")
     module = importlib.util.module_from_spec(spec)
@@ -421,10 +458,14 @@ def pinned_archive(ident, given, private, cache=None, download=False):
     return str(copy)
 
 
-def helium_url(section):
+def helium_pin(section, key):
     ini = configparser.ConfigParser()
     ini.read(series_base.BUILD / "helium-pins.ini")
-    url = ini.get(section, "url", fallback="")
+    return ini.get(section, key, fallback="")
+
+
+def helium_url(section):
+    url = helium_pin(section, "url")
     if not url.startswith("https://"):
         raise series_base.Problem(f"helium-pins.ini: [{section}] has no https url")
     return url
@@ -452,13 +493,13 @@ def helium_checkout(name, section, commit, given=None, beside=None, cache=None):
     return fetched
 
 
-def helium_for_check(args, ident, src):
-    beside = os.path.dirname(os.path.dirname(os.path.dirname(src)))
-    platform_name = series_base.PLATFORM_HELIUM[args.platform]
-    return [(helium_checkout("helium", "helium-chromium", ident["helium_chromium"], args.helium, beside, args.cache),
+def helium_for_check(ident, cache, src=None, helium=None, helium_platform=None):
+    beside = os.path.dirname(os.path.dirname(os.path.dirname(src))) if src else None
+    platform_name = series_base.PLATFORM_HELIUM[ident["platform"]]
+    return [(helium_checkout("helium", "helium-chromium", ident["helium_chromium"], helium, beside, cache),
              ident["helium_chromium"]),
-            (helium_checkout(platform_name, platform_name, ident["helium_platform"], args.helium_platform, beside,
-                             args.cache), ident["helium_platform"])]
+            (helium_checkout(platform_name, platform_name, ident["helium_platform"], helium_platform, beside, cache),
+             ident["helium_platform"])]
 
 
 def cmd_extend(args):
@@ -484,7 +525,8 @@ def cmd_extend(args):
             series_base.die(held)
         for path in missing:
             print(f"adding {path} (changed by {required[path]})")
-        blocked = step3_blockers(missing, helium_for_check(args, ident, src), manifest["absent"])
+        checkouts = helium_for_check(ident, args.cache, src, args.helium, args.helium_platform)
+        blocked = step3_blockers(missing, checkouts, manifest["absent"])
         if blocked:
             message = REPACK + "\n  ".join(blocked[path] for path in sorted(blocked))
             if args.check_only:
@@ -512,6 +554,7 @@ def cmd_extend(args):
         digest = series_base.sha256_file(out)
         pathlib.Path(out + ".sha256").write_text(f"{digest}  {os.path.basename(out)}\n")
         pathlib.Path(out + ".manifest.json").write_text(json.dumps(extended, indent=1, sort_keys=True) + "\n")
+        pathlib.Path(out + ".extensions.tsv").write_text(extension_pins(extended, extensions, commit))
         print(f"extended {os.path.basename(archive)} with {len(extensions)} pristine files")
         print(out)
         print("\t".join([ident[key] for key in series_base.IDENTITY] + [series_base.tag_name(ident), os.path.basename(out),

@@ -157,15 +157,10 @@ pub fn url_anchor(c: &Chrome) -> UrlAnchor {
         crate::window::caption_buttons::platform(),
         card.w,
     );
-    let field_floor = if c.state.compact_address_in(c.window.id.as_str()) {
-        if crate::content::toolbar::shows_incognito_badge_for_active(c) {
-            crate::content::toolbar::ToolbarFieldFloor::IncognitoBadge
-        } else {
-            crate::content::toolbar::ToolbarFieldFloor::None
-        }
-    } else {
-        crate::content::toolbar::ToolbarFieldFloor::Address
-    };
+    let field_floor = crate::content::toolbar::ToolbarFieldFloor::of(
+        c,
+        crate::content::toolbar::shows_incognito_badge_for_active(c),
+    );
     let mut plan = crate::content::toolbar::plan(
         row,
         (card.w - corner_room).max(0.0),
@@ -912,7 +907,7 @@ pub fn command_panel(c: &Chrome, panel: &CommandPanel) -> AnyElement {
                     }
                 })
                 .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                    if let Some(key) = panel_key(event) {
+                    if let Some(key) = panel_key(event, crate::platform::current(cx)) {
                         cx.stop_propagation();
                         keys.send(Msg::Panel(PanelMsg::Key(key)), window, cx);
                     }
@@ -939,7 +934,7 @@ pub fn command_panel(c: &Chrome, panel: &CommandPanel) -> AnyElement {
         .into_any_element()
 }
 
-pub fn panel_key(event: &KeyDownEvent) -> Option<PanelKey> {
+pub fn panel_key(event: &KeyDownEvent, platform: crate::platform::Platform) -> Option<PanelKey> {
     let stroke = &event.keystroke;
     let m = stroke.modifiers;
     match stroke.key.as_str() {
@@ -951,12 +946,9 @@ pub fn panel_key(event: &KeyDownEvent) -> Option<PanelKey> {
         "delete" if m.shift && !m.platform && !m.control && !m.alt => {
             Some(PanelKey::RemoveSelected)
         }
-        "enter" if m.alt || m.control || (m.platform && m.shift) => Some(PanelKey::Enter {
-            meta: m.platform,
-            alt: m.alt,
-            shift: m.shift,
-            ctrl: m.control,
-        }),
+        "enter" if m.alt || m.control || (m.platform && m.shift) => {
+            Some(PanelKey::enter_on(platform, m))
+        }
         _ => None,
     }
 }
@@ -998,7 +990,7 @@ fn add_menu(c: &Chrome, at: gpui::Point<gpui::Pixels>) -> AnyElement {
                         emit.send(Msg::Panel(PanelMsg::AddMenu(None)), window, cx);
                     }),
             )
-            .with_priority(2),
+            .with_priority(crate::window::overlay_layers::POPOVER_PRIORITY),
         )
         .child(entries_menu(
             c,

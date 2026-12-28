@@ -40,6 +40,8 @@ struct Credit {
 pub struct WheelZoom {
     accumulated: f64,
     gesture_trackpad: bool,
+    gesture_command: bool,
+    control: bool,
     smooth_run: Option<SmoothRun>,
     credits: Recent<TabId, TabCredits, 64>,
     armed: HashMap<TabId, Armed>,
@@ -87,6 +89,7 @@ pub struct Scroll {
 struct Armed {
     since: Instant,
     pushed: Instant,
+    control: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,16 +132,23 @@ impl WheelZoom {
         } = scroll;
         let trackpad = device == ScrollDevice::Trackpad;
         match phase {
-            Phase::Began => self.gesture_trackpad = trackpad,
+            Phase::Began => {
+                self.gesture_trackpad = trackpad;
+                self.gesture_command = command;
+            }
             Phase::None if !momentum => {
                 self.gesture_trackpad = false;
                 if device == ScrollDevice::Precise {
                     return self.smooth_run_held_command(command, at);
                 }
+                return command;
             }
-            _ => self.gesture_trackpad = self.gesture_trackpad || trackpad,
+            _ => {
+                self.gesture_trackpad |= trackpad;
+                self.gesture_command &= command;
+            }
         }
-        command && !self.gesture_trackpad
+        self.gesture_command && !self.gesture_trackpad
     }
 
     fn smooth_run_held_command(&mut self, command: bool, at: Duration) -> bool {
@@ -168,7 +178,8 @@ impl WheelZoom {
     }
 
     pub fn route(&self, tab: &TabId, now: Instant) -> Route {
-        let Some(armed) = self.armed.get(tab) else {
+        let told = self.armed.get(tab);
+        let Some(armed) = told.filter(|armed| armed.control == self.control) else {
             return Route::Unarmed;
         };
         if now.saturating_duration_since(armed.since) < ARM_SETTLE {
@@ -179,12 +190,22 @@ impl WheelZoom {
         }
     }
 
+    fn told_otherwise(&self) -> Vec<TabId> {
+        let stale = |armed: &Armed| armed.control != self.control;
+        self.armed
+            .iter()
+            .filter(|(_, armed)| stale(armed))
+            .map(|(tab, _)| tab.clone())
+            .collect()
+    }
+
     pub fn armed_now(&mut self, tab: TabId, now: Instant) {
         self.armed.insert(
             tab,
             Armed {
                 since: now,
                 pushed: now,
+                control: self.control,
             },
         );
     }
@@ -276,7 +297,7 @@ pub fn steps_that_change_zoom(current: f64, steps: i32) -> u64 {
     changed
 }
 
-fn push_arm(me: &AppCoordinator, tab: &TabId) -> bool {
+fn push_arm(me: &AppCoordinator, tab: &TabId, control: bool) -> bool {
     let Some(engine) = me.engine() else {
         return false;
     };
@@ -285,7 +306,7 @@ fn push_arm(me: &AppCoordinator, tab: &TabId) -> bool {
             .call_page(
                 engine_tab,
                 "commandWheel",
-                &json!({"armed": true}).to_string(),
+                &json!({"armed": true, "control": control}).to_string(),
             )
             .is_ok()
     })
@@ -390,6 +411,12 @@ fn disarm_tabs(me: &AppCoordinator, wheel: &mut WheelZoom) {
     }
 }
 
+pub fn note_control(held: bool) {
+    if let Ok(mut wheel) = wheel().lock() {
+        wheel.control = held;
+    }
+}
+
 pub fn arm(command_held: bool, pointer: Option<TabId>) {
     let Some(me) = coordinator().get().and_then(Weak::upgrade) else {
         return;
@@ -401,12 +428,20 @@ pub fn arm(command_held: bool, pointer: Option<TabId>) {
 }
 
 fn arm_on(me: &AppCoordinator, wheel: &mut WheelZoom, command_held: bool, pointer: Option<TabId>) {
-    if !command_held && let Some(run) = &mut wheel.smooth_run {
-        run.command_throughout = false;
+    if !command_held {
+        wheel.gesture_command = false;
+        if let Some(run) = &mut wheel.smooth_run {
+            run.command_throughout = false;
+        }
     }
     if !command_held || !enabled() {
         disarm_tabs(me, wheel);
         return;
+    }
+    for tab in wheel.told_otherwise() {
+        if push_arm(me, &tab, wheel.control) {
+            wheel.armed_now(tab, Instant::now());
+        }
     }
     let Some((tab, url)) = pointer_target(me, pointer.as_ref()) else {
         return;
@@ -414,7 +449,7 @@ fn arm_on(me: &AppCoordinator, wheel: &mut WheelZoom, command_held: bool, pointe
     if !runs_page_script(&url) || wheel.route(&tab, Instant::now()) != Route::Unarmed {
         return;
     }
-    if push_arm(me, &tab) {
+    if push_arm(me, &tab, wheel.control) {
         wheel.armed_now(tab, Instant::now());
     }
 }
@@ -451,7 +486,7 @@ fn scrolled_on(
     if runs_page_script(&url) {
         match wheel.route(&tab, now) {
             Route::Page { rearm } => {
-                if rearm && push_arm(me, &tab) {
+                if rearm && push_arm(me, &tab, wheel.control) {
                     wheel.rearmed(&tab, now);
                 }
                 wheel.offer(tab, delta, now, consent);
@@ -459,7 +494,7 @@ fn scrolled_on(
             }
             Route::Settling => {}
             Route::Unarmed => {
-                if push_arm(me, &tab) {
+                if push_arm(me, &tab, wheel.control) {
                     wheel.armed_now(tab.clone(), now);
                 }
             }
@@ -508,354 +543,6 @@ impl AppCoordinator {
             }
         }
     }
-}
-
-#[cfg(target_os = "macos")]
-fn tab_in_window(
-    window: &objc2::runtime::AnyObject,
-    at: objc2_foundation::NSPoint,
-) -> Option<TabId> {
-    let me = coordinator().get().and_then(Weak::upgrade)?;
-    let handle = window as *const objc2::runtime::AnyObject as *mut std::ffi::c_void;
-    unsafe { ardia_engine::macos::tab_at(handle, at.x, at.y) }
-        .and_then(|engine_tab| me.state_tab(engine_tab))
-        .or_else(|| crate::webkit::page::page_under_press(Some(window), at))
-}
-
-#[cfg(target_os = "macos")]
-fn window_and_point_at_screen(
-    screen: objc2_foundation::NSPoint,
-) -> Option<(
-    objc2::rc::Retained<objc2::runtime::AnyObject>,
-    objc2_foundation::NSPoint,
-)> {
-    use objc2::rc::Retained;
-    use objc2::runtime::AnyObject;
-    use objc2::{class, msg_send};
-    use objc2_foundation::NSPoint;
-
-    unsafe {
-        let number: isize = msg_send![
-            class!(NSWindow),
-            windowNumberAtPoint: screen,
-            belowWindowWithWindowNumber: 0isize
-        ];
-        let app: Option<Retained<AnyObject>> = msg_send![class!(NSApplication), sharedApplication];
-        let window: Option<Retained<AnyObject>> = msg_send![&*app?, windowWithWindowNumber: number];
-        let window = window?;
-        let at: NSPoint = msg_send![&*window, convertPointFromScreen: screen];
-        Some((window, at))
-    }
-}
-
-#[cfg(target_os = "macos")]
-fn event_window_and_point(
-    event: &objc2_app_kit::NSEvent,
-) -> Option<(
-    objc2::rc::Retained<objc2::runtime::AnyObject>,
-    objc2_foundation::NSPoint,
-)> {
-    use objc2::msg_send;
-    use objc2::rc::Retained;
-    use objc2::runtime::AnyObject;
-    use objc2_foundation::NSPoint;
-
-    unsafe {
-        let point: NSPoint = msg_send![event, locationInWindow];
-        let window: Option<Retained<AnyObject>> = msg_send![event, window];
-        match window {
-            Some(window) => Some((window, point)),
-            None => window_and_point_at_screen(point),
-        }
-    }
-}
-
-#[cfg(target_os = "macos")]
-pub(crate) fn tab_under_event(event: &objc2_app_kit::NSEvent) -> Option<TabId> {
-    let (window, point) = event_window_and_point(event)?;
-    tab_in_window(&window, point)
-}
-
-#[cfg(target_os = "macos")]
-fn tab_under_mouse() -> Option<TabId> {
-    use objc2::{class, msg_send};
-    use objc2_foundation::NSPoint;
-
-    let screen: NSPoint = unsafe { msg_send![class!(NSEvent), mouseLocation] };
-    let (window, at) = window_and_point_at_screen(screen)?;
-    tab_in_window(&window, at)
-}
-
-#[cfg(target_os = "macos")]
-pub(crate) fn page_tab_under(event: &objc2_app_kit::NSEvent) -> Option<TabId> {
-    hits_page(event).then(|| tab_under_event(event)).flatten()
-}
-
-#[cfg(target_os = "macos")]
-pub(crate) fn note_page_press(tab: &TabId) {
-    let Some(me) = coordinator().get().and_then(Weak::upgrade) else {
-        return;
-    };
-    let state = me.store().snapshot();
-    let Some(window) = state.tab(tab.as_str()).map(|tab| tab.window_id.clone()) else {
-        return;
-    };
-    if !state.compact_address_in(window.as_str()) {
-        return;
-    }
-    ardia_ui::sidebar::compact_address::note_page_press(window.as_str());
-    me.touch(window);
-    me.wake();
-}
-
-#[cfg(target_os = "macos")]
-fn hits_page(event: &objc2_app_kit::NSEvent) -> bool {
-    page_view_under(event).is_some()
-}
-
-#[cfg(target_os = "macos")]
-pub(crate) fn page_view_under(
-    event: &objc2_app_kit::NSEvent,
-) -> Option<objc2::rc::Retained<objc2::runtime::AnyObject>> {
-    use objc2::rc::Retained;
-    use objc2::runtime::AnyObject;
-    use objc2::{msg_send, sel};
-    use objc2_foundation::NSPoint;
-
-    let (window, point) = event_window_and_point(event)?;
-    unsafe {
-        let content: Option<Retained<AnyObject>> = msg_send![&*window, contentView];
-        let content = content?;
-        let frame: Option<Retained<AnyObject>> = msg_send![&*content, superview];
-        let local: NSPoint = match frame {
-            Some(frame) => {
-                let nothing: *const AnyObject = std::ptr::null();
-                msg_send![&*frame, convertPoint: point, fromView: nothing]
-            }
-            None => point,
-        };
-        let mut view: Option<Retained<AnyObject>> = msg_send![&*content, hitTest: local];
-        while let Some(current) = view {
-            let class = (*current).class().name().to_string_lossy();
-            if class.contains("RenderWidgetHostView") || class.contains("WKWebView") {
-                return Some(current);
-            }
-            let responds: objc2::runtime::Bool =
-                msg_send![&*current, respondsToSelector: sel!(superview)];
-            if !responds.as_bool() {
-                return None;
-            }
-            view = msg_send![&*current, superview];
-        }
-        None
-    }
-}
-
-#[cfg(target_os = "macos")]
-fn from_trackpad(event: &objc2_app_kit::NSEvent) -> bool {
-    use std::ffi::{CStr, c_char, c_void};
-
-    type CopyHidFn = unsafe extern "C" fn(*const c_void) -> *const c_void;
-    type SenderIdFn = unsafe extern "C" fn(*const c_void) -> u64;
-
-    #[link(name = "IOKit", kind = "framework")]
-    unsafe extern "C" {
-        fn IORegistryEntryIDMatching(entry_id: u64) -> *mut c_void;
-        fn IOServiceGetMatchingService(main_port: u32, matching: *mut c_void) -> u32;
-        fn IOObjectGetClass(object: u32, class_name: *mut c_char) -> i32;
-        fn IORegistryEntryGetParentEntry(entry: u32, plane: *const c_char, parent: *mut u32)
-        -> i32;
-        fn IOObjectRelease(object: u32) -> i32;
-    }
-
-    #[link(name = "CoreFoundation", kind = "framework")]
-    unsafe extern "C" {
-        fn CFRelease(cf: *const c_void);
-    }
-
-    static TRACKPADS: OnceLock<Mutex<HashMap<u64, bool>>> = OnceLock::new();
-    static SYMBOLS: OnceLock<Option<(CopyHidFn, SenderIdFn)>> = OnceLock::new();
-
-    let Some(&(copy_hid, sender_of)) = SYMBOLS
-        .get_or_init(|| unsafe {
-            let copy = libc::dlsym(libc::RTLD_DEFAULT, c"CGEventCopyIOHIDEvent".as_ptr());
-            let sender = libc::dlsym(libc::RTLD_DEFAULT, c"IOHIDEventGetSenderID".as_ptr());
-            if copy.is_null() || sender.is_null() {
-                return None;
-            }
-            Some((
-                std::mem::transmute::<*mut c_void, CopyHidFn>(copy),
-                std::mem::transmute::<*mut c_void, SenderIdFn>(sender),
-            ))
-        })
-        .as_ref()
-    else {
-        return false;
-    };
-
-    let Some(cg) = event.CGEvent() else {
-        return false;
-    };
-    let sender = unsafe {
-        let hid = copy_hid(std::ptr::from_ref(&*cg).cast());
-        if hid.is_null() {
-            return false;
-        }
-        let id = sender_of(hid);
-        CFRelease(hid);
-        id
-    };
-    if sender == 0 {
-        return false;
-    }
-    let cache = TRACKPADS.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Ok(known) = cache.lock()
-        && let Some(&cached) = known.get(&sender)
-    {
-        return cached;
-    }
-    let mut trackpad = false;
-    unsafe {
-        let matching = IORegistryEntryIDMatching(sender);
-        let mut entry = if matching.is_null() {
-            0
-        } else {
-            IOServiceGetMatchingService(0, matching)
-        };
-        let mut depth = 0;
-        while entry != 0 && depth < 4 {
-            let mut name = [0 as c_char; 128];
-            if IOObjectGetClass(entry, name.as_mut_ptr()) == 0 {
-                let class = CStr::from_ptr(name.as_ptr()).to_string_lossy();
-                if class.contains("Trackpad") {
-                    trackpad = true;
-                }
-                if trackpad || class.contains("EventDriver") {
-                    break;
-                }
-            }
-            let mut parent = 0u32;
-            if IORegistryEntryGetParentEntry(entry, c"IOService".as_ptr(), &mut parent) != 0 {
-                parent = 0;
-            }
-            IOObjectRelease(entry);
-            entry = parent;
-            depth += 1;
-        }
-        if entry != 0 {
-            IOObjectRelease(entry);
-        }
-    }
-    if let Ok(mut known) = cache.lock() {
-        known.insert(sender, trackpad);
-    }
-    trackpad
-}
-
-#[cfg(target_os = "macos")]
-pub fn install(coordinator_ref: Weak<AppCoordinator>) {
-    use block2::RcBlock;
-    use objc2::rc::Retained;
-    use objc2::runtime::AnyObject;
-    use objc2::{class, msg_send};
-    use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSEventPhase, NSEventType};
-    use std::cell::Cell;
-
-    if coordinator().set(coordinator_ref).is_err() {
-        return;
-    }
-    let touch_state: std::rc::Rc<(Cell<usize>, Cell<f64>)> =
-        std::rc::Rc::new((Cell::new(0), Cell::new(0.0)));
-    let handler = RcBlock::new(move |event: std::ptr::NonNull<NSEvent>| -> *mut NSEvent {
-        let shown = unsafe { event.as_ref() };
-        match shown.r#type() {
-            NSEventType::Gesture => {
-                unsafe {
-                    let touches: Option<Retained<AnyObject>> = msg_send![
-                        shown,
-                        touchesMatchingPhase: 7usize,
-                        inView: std::ptr::null::<AnyObject>()
-                    ];
-                    let count: usize = match touches {
-                        Some(set) => msg_send![&*set, count],
-                        None => 0,
-                    };
-                    touch_state.0.set(count);
-                    touch_state.1.set(shown.timestamp());
-                }
-                event.as_ptr()
-            }
-            NSEventType::FlagsChanged => {
-                let command = shown
-                    .modifierFlags()
-                    .contains(NSEventModifierFlags::Command);
-                arm(command, command.then(tab_under_mouse).flatten());
-                event.as_ptr()
-            }
-            NSEventType::ScrollWheel => {
-                let command = shown
-                    .modifierFlags()
-                    .contains(NSEventModifierFlags::Command);
-                let raw_phase = shown.phase();
-                let momentum = shown.momentumPhase() != NSEventPhase::empty();
-                let phase = if raw_phase.intersects(NSEventPhase::Began | NSEventPhase::MayBegin) {
-                    Phase::Began
-                } else if raw_phase == NSEventPhase::empty() {
-                    Phase::None
-                } else {
-                    Phase::Other
-                };
-                let fingers = phase == Phase::Began
-                    && touch_state.0.get() >= 2
-                    && shown.timestamp() - touch_state.1.get() < 0.5;
-                let trackpad =
-                    raw_phase != NSEventPhase::empty() && (fingers || from_trackpad(shown));
-                let delta = wheel_delta(shown.hasPreciseScrollingDeltas(), shown.scrollingDeltaY());
-                let pointer = if command && hits_page(shown) {
-                    tab_under_event(shown)
-                } else {
-                    None
-                };
-                let device = if trackpad {
-                    crate::scroll_zoom::ScrollDevice::Trackpad
-                } else if shown.hasPreciseScrollingDeltas() {
-                    crate::scroll_zoom::ScrollDevice::Precise
-                } else {
-                    crate::scroll_zoom::ScrollDevice::Notched
-                };
-                if scrolled(
-                    crate::scroll_zoom::Scroll {
-                        command,
-                        device,
-                        phase,
-                        momentum,
-                        at: std::time::Duration::from_secs_f64(shown.timestamp()),
-                    },
-                    delta,
-                    pointer,
-                ) {
-                    crate::scroll_phase::cancel_for_event_window(shown);
-                    std::ptr::null_mut()
-                } else {
-                    event.as_ptr()
-                }
-            }
-            _ => event.as_ptr(),
-        }
-    });
-    let mask: u64 = (1 << NSEventType::ScrollWheel.0)
-        | (1 << NSEventType::FlagsChanged.0)
-        | (1 << NSEventType::Gesture.0);
-    let monitor: Option<Retained<AnyObject>> = unsafe {
-        msg_send![class!(NSEvent), addLocalMonitorForEventsMatchingMask: mask, handler: &*handler]
-    };
-    std::mem::forget(monitor);
-    std::mem::forget(handler);
-}
-
-#[cfg(not(target_os = "macos"))]
-pub fn install(coordinator_ref: Weak<AppCoordinator>) {
-    let _ = coordinator().set(coordinator_ref);
 }
 
 #[cfg(test)]
@@ -909,6 +596,42 @@ mod tests {
     }
 
     #[test]
+    fn a_phased_scroll_zooms_only_while_command_has_been_held_since_it_began() {
+        let phases = [
+            (Phase::Began, false),
+            (Phase::Other, false),
+            (Phase::Other, false),
+            (Phase::None, true),
+            (Phase::None, true),
+        ];
+        let mut wheel = WheelZoom::default();
+        for trackpad in [false, true] {
+            for pattern in 0..1 << phases.len() {
+                let mut held = true;
+                for (i, (phase, momentum)) in phases.into_iter().enumerate() {
+                    let command = pattern & (1 << i) != 0;
+                    held &= command;
+                    assert_eq!(
+                        wheel.zooms(phased(command, trackpad, phase, momentum)),
+                        held && !trackpad,
+                        "trackpad {trackpad}, pattern {pattern:05b}, event {i}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_phased_scroll_that_began_elsewhere_never_starts_zooming() {
+        let mut wheel = WheelZoom::default();
+        assert!(!wheel.zooms(phased(true, false, Phase::Other, false)));
+        assert!(!wheel.zooms(phased(true, false, Phase::None, true)));
+        assert!(wheel.zooms(notch(true, 0)));
+        assert!(!wheel.zooms(phased(true, false, Phase::Other, false)));
+        assert!(wheel.zooms(phased(true, false, Phase::Began, false)));
+    }
+
+    #[test]
     fn command_pressed_during_a_smooth_scroll_tail_does_not_zoom_until_the_tail_ends() {
         let mut wheel = WheelZoom::default();
         assert!(!wheel.zooms(smooth(false, 1_000)));
@@ -957,6 +680,12 @@ mod tests {
         assert!(!wheel.zooms(smooth(true, 1_100)));
         assert!(!wheel.zooms(smooth(true, 1_116)));
         assert!(wheel.zooms(smooth(true, 1_117 + gap_ms())));
+        assert!(wheel.zooms(phased(true, false, Phase::Began, false)));
+        arm_on(&app, &mut wheel, false, None);
+        arm_on(&app, &mut wheel, true, None);
+        assert!(!wheel.zooms(phased(true, false, Phase::Other, false)));
+        assert!(!wheel.zooms(phased(true, false, Phase::None, true)));
+        assert!(wheel.zooms(phased(true, false, Phase::Began, false)));
     }
 
     #[test]
@@ -1315,8 +1044,75 @@ mod tests {
             ),
             "with no page under the pointer the wheel scrolls"
         );
+        let told = |engine: &MockBrowserEngine| -> Vec<(bool, Value)> {
+            engine
+                .take_calls()
+                .into_iter()
+                .filter_map(|call| match call {
+                    MockCall::Tab(tab, TabCommand::CallPage { kind, json })
+                        if kind == "commandWheel" =>
+                    {
+                        Some((tab == right_engine, serde_json::from_str(&json).ok()?))
+                    }
+                    _ => None,
+                })
+                .collect()
+        };
+        let mut held = WheelZoom::default();
+        told(&engine);
+        for pointer in [&left, &right, &right] {
+            arm_on(&app, &mut held, true, Some(pointer.clone()));
+        }
+        let plain = json!({"armed": true, "control": false});
+        assert_eq!(told(&engine), [(false, plain.clone()), (true, plain)]);
+        let settled = Instant::now() + ARM_SETTLE;
+        assert_eq!(held.route(&right, settled), Route::Page { rearm: false });
+        held.control = true;
+        assert_eq!(
+            held.route(&right, settled),
+            Route::Unarmed,
+            "a page that doesn't know about Control yet can't decide"
+        );
+        for pointer in [None, Some(right.clone())] {
+            arm_on(&app, &mut held, true, pointer);
+        }
+        let mut heard = told(&engine);
+        heard.sort_by_key(|(on_right, _)| *on_right);
+        let with_control = json!({"armed": true, "control": true});
+        assert_eq!(
+            heard,
+            [(false, with_control.clone()), (true, with_control)],
+            "every armed pane learns once that Control is really down"
+        );
+        for pane in [&left, &right] {
+            assert_eq!(held.route(pane, Instant::now()), Route::Settling);
+        }
+        let mut late = WheelZoom::default();
+        late.armed.insert(
+            right.clone(),
+            Armed {
+                since: Instant::now(),
+                pushed: Instant::now(),
+                control: false,
+            },
+        );
+        for (command, phase) in [
+            (false, Phase::Began),
+            (true, Phase::Other),
+            (true, Phase::Other),
+        ] {
+            assert!(
+                !scrolled_on(
+                    &app,
+                    &mut late,
+                    phased(command, false, phase, false),
+                    wheel_delta(true, 40.0),
+                    Some(right.clone()),
+                ),
+                "command pressed during a phased scroll lets the page scroll"
+            );
+        }
         let mut tail_wheel = WheelZoom::default();
-        engine.take_calls();
         assert!(!scrolled_on(
             &app,
             &mut tail_wheel,
