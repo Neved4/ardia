@@ -5,7 +5,7 @@ use gpui::{
 use state::TabId;
 use state::tabs::Tab;
 
-use crate::msg::{Emit, Msg, RenameTarget};
+use crate::msg::{Emit, Msg};
 use crate::primitives::fade_label::fade_label;
 use crate::primitives::glass_states::{GlassBacking, GlassStates, stateful_glass};
 use crate::primitives::tokens::opacity;
@@ -17,15 +17,30 @@ use crate::window::chrome::Chrome;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct CompactRow {
     active: bool,
+    addressed: bool,
     glass: bool,
     phase: Option<Phase>,
 }
 
 impl CompactRow {
     pub(crate) fn of(c: &Chrome, tab: &TabId) -> CompactRow {
+        let row = CompactRow::untitled(c, tab);
+        let home = row
+            .active
+            .then(|| c.host.extension_new_tab_page(&c.window.id, tab))
+            .flatten();
+        let shown = c.active.filter(|_| row.active);
+        CompactRow {
+            addressed: shown.is_some_and(|tab| compact_address::has_address(tab, home.as_deref())),
+            ..row
+        }
+    }
+
+    fn untitled(c: &Chrome, tab: &TabId) -> CompactRow {
         let active = c.is_active(tab) && c.state.compact_address_in(c.window.id.as_str());
         CompactRow {
             active,
+            addressed: false,
             glass: active && c.look.glass,
             phase: compact_address::phase_of(c.ui.compact_address.as_ref(), tab).filter(|_| active),
         }
@@ -54,10 +69,19 @@ impl CompactRow {
     }
 
     pub(crate) fn text(self, url: &str, title: SharedString) -> SharedString {
-        if self.active {
+        if self.addressed {
             compact_address::shown_text(self.phase, url, title).unwrap_or_default()
         } else {
             title
+        }
+    }
+
+    pub(crate) fn spoken(self, url: &str, title: SharedString) -> SharedString {
+        let shown = self.text(url, title.clone());
+        if shown.is_empty() || shown == title {
+            title
+        } else {
+            SharedString::from(format!("{title}, {shown}"))
         }
     }
 
@@ -122,6 +146,7 @@ pub(crate) struct CompactPress {
     tab: TabId,
     kind: RowKind,
     row: CompactRow,
+    frozen: bool,
     renaming: bool,
 }
 
@@ -130,13 +155,16 @@ impl CompactPress {
         CompactPress {
             tab: tab.clone(),
             kind,
-            row: CompactRow::of(c, tab),
+            row: CompactRow::untitled(c, tab),
+            frozen: c.active.is_some_and(|active| {
+                active.id == *tab && crate::window::frozen_page::is_frozen(active)
+            }),
             renaming: kind != RowKind::TopApp && c.renaming_tab(tab),
         }
     }
 
     pub(crate) fn takes(&self, held: Modifiers) -> bool {
-        self.row.active && !held.platform && !held.control && !held.alt
+        self.row.active && !self.frozen && !held.platform && !held.control && !held.alt
     }
 
     pub(crate) fn send(&self, held: Modifiers, emit: &Emit, window: &mut Window, cx: &mut App) {
@@ -159,7 +187,7 @@ impl CompactPress {
         Some(match self.kind {
             RowKind::IconOnly => Msg::CompactAddress(CompactAddressMsg::PressIcon),
             RowKind::TopApp => Msg::CompactAddress(CompactAddressMsg::PressTopApp(tab)),
-            _ if self.row.editing() => Msg::Rename(Some(RenameTarget::Tab(tab))),
+            _ if self.row.editing() => Msg::CompactAddress(CompactAddressMsg::PressEdited),
             RowKind::Titled => Msg::CompactAddress(CompactAddressMsg::Press(tab)),
         })
     }
@@ -173,6 +201,7 @@ mod tests {
     fn only_the_full_address_wears_the_wash_so_editing_shows_one_selection() {
         let row = |phase| CompactRow {
             active: true,
+            addressed: true,
             glass: false,
             phase,
         };

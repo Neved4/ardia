@@ -450,9 +450,9 @@ impl BrowserWindowView {
         match disposition {
             Disposition::Current => {
                 let target = self.panel.new_tab.clone().or_else(|| {
-                    self.state
-                        .shown_peek(self.window_id.as_str())
-                        .map(|peek| NewTabTarget::Into(peek.tab_id.clone()))
+                    let peek = self.state.shown_peek(self.window_id.as_str())?;
+                    let tab = self.edited_tab().unwrap_or_else(|| peek.tab_id.clone());
+                    Some(NewTabTarget::Into(tab))
                 });
                 if !self.panel.is_hero() {
                     self.close_panel(window, cx);

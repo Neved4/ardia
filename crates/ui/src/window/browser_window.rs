@@ -812,8 +812,7 @@ impl BrowserWindowView {
     }
 
     fn sync_input_styles(&mut self, cx: &mut Context<Self>) {
-        if self.panel.is_open() {
-            let style = self.panel_style(self.panel.variant);
+        if let Some(style) = self.shown_panel_style() {
             self.panel
                 .input
                 .update(cx, |input, cx| input.set_style(style, cx));
@@ -913,9 +912,12 @@ impl BrowserWindowView {
             && (self.overlay_state.occludes_page || self.swipe.engaged() || self.address_in_tab())
             && !self.removed
         {
+            let closes = self.overlay_state.occludes_page || self.swipe.engaged();
             self.leave_address(window, cx);
-            telemetry::counts::count("overlays_closed_by_page_press");
-            self.handle(Msg::CloseOverlays, window, cx);
+            if closes {
+                telemetry::counts::count("overlays_closed_by_page_press");
+                self.handle(Msg::CloseOverlays, window, cx);
+            }
         }
         let switcher_open = crate::sidebar::tab_switcher::is_open(self.window_id.as_str());
         if topics.contains(HostTopics::MENU_CLOSED)
@@ -2256,7 +2258,7 @@ impl BrowserWindowView {
             cx.notify();
             return;
         }
-        let active = if new_tab {
+        let active = if new_tab || self.editing_in_tab() {
             self.active_tab()
         } else {
             self.page_focus_target()
@@ -2264,7 +2266,10 @@ impl BrowserWindowView {
         let extension_home = active
             .as_ref()
             .and_then(|tab| self.host.extension_new_tab_page(&self.window_id, &tab.id));
-        let text = text.or_else(|| self.address_draft(new_tab, cx));
+        let draft = text.is_none().then(|| self.address_draft(new_tab, cx));
+        let draft = draft.flatten();
+        let drafted = draft.is_some();
+        let text = text.or(draft);
         let initial = text.unwrap_or_else(|| match (&active, new_tab) {
             (Some(tab), false)
                 if !is_new_tab_page(Some(tab))
@@ -2318,6 +2323,9 @@ impl BrowserWindowView {
             state: request,
         });
         self.prepare_panel(initial, target, placement, window, cx);
+        if drafted {
+            self.list_for_draft(cx);
+        }
         self.peek_focus = self.shown_peek_focus();
         let (revision, next) = self.host.store().current();
         let draw = self.command_draw(keep_sidebar, revision, &next, cx);
@@ -5349,7 +5357,7 @@ impl BrowserWindowView {
         {
             window.defer(cx, move |window, cx| window.focus(&target, cx));
         }
-        self.ui.live_feed = crate::live::feed::for_host(self.host.as_ref(), cx);
+        self.follow_address_row(window, cx);
         crate::chrome_slots::sync_thread(cx);
         let state = Arc::clone(&self.state);
         let Some(browser) = state.window(self.window_id.as_str()).cloned() else {
@@ -6313,6 +6321,7 @@ impl BrowserWindowView {
             .track_focus(&self.focus)
             .on_any_mouse_down(cx.listener(Self::keep_focus_on_chrome_press))
             .capture_any_mouse_down(cx.listener(Self::on_any_press))
+            .capture_any_mouse_up(cx.listener(Self::on_any_release))
             .children(painted_backdrop)
             .child(pointer_tracker(cx))
             .child(crate::sidebar::tab_switcher::press_catcher(

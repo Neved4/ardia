@@ -4,7 +4,7 @@ use state::tabs::Tab;
 
 use crate::msg::Msg;
 use crate::primitives::a11y::Accessible;
-use crate::sidebar::compact_row::{CompactPress, RowKind};
+use crate::sidebar::compact_row::{CompactPress, CompactRow, RowKind};
 use crate::window::chrome::Chrome;
 
 pub(crate) fn spoken_tab(
@@ -17,8 +17,10 @@ pub(crate) fn spoken_tab(
     let id = tab.id.clone();
     let compact = CompactPress::on(c, &tab.id, kind);
     let title = crate::sidebar::tab_row::shown_title(c, tab);
-    row.a11y_tab(title, c.is_active(&tab.id))
-        .on_a11y_action(Action::Click, move |_, window, cx| {
+    let spoken = CompactRow::of(c, &tab.id).spoken(&tab.url, title.into());
+    row.a11y_tab(spoken, c.is_active(&tab.id)).on_a11y_action(
+        Action::Click,
+        move |_, window, cx| {
             let held = Modifiers::none();
             if compact.takes(held) {
                 compact.send(held, &emit, window, cx);
@@ -33,5 +35,6 @@ pub(crate) fn spoken_tab(
                 window,
                 cx,
             );
-        })
+        },
+    )
 }

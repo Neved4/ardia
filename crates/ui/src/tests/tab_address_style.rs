@@ -69,6 +69,8 @@ fn compact_active_row_shows_the_url_then_edits_inside_the_tab_pill(cx: &mut Test
     assert!(!panel_open(&browser, cx));
 
     browser.keys(cx, "escape");
+    assert_eq!(phase(&browser, cx), None);
+    assert!(!field_focused(&browser, cx));
     assert!(!rename_open(&browser, cx));
     assert!(!panel_open(&browser, cx));
 }
@@ -126,8 +128,17 @@ fn compact_top_strip_chip_shows_the_url_then_edits_inside_the_tab_pill(cx: &mut 
     assert!(!panel_open(&browser, cx));
 
     browser.keys(cx, "escape");
+    assert_eq!(phase(&browser, cx), None);
+    assert!(!field_focused(&browser, cx));
     assert!(!rename_open(&browser, cx));
     assert!(!panel_open(&browser, cx));
+
+    for _ in 0..3 {
+        browser.click(cx, strip_tab_selector(&tab));
+        browser.settle_strip(cx);
+    }
+    assert!(rename_open(&browser, cx));
+    assert_eq!(phase(&browser, cx), None);
 }
 
 #[gpui::test]
@@ -226,6 +237,8 @@ fn the_command_key_on_a_new_tab_page_keeps_the_centred_bar(cx: &mut TestAppConte
     browser.redraw(cx);
     browser.keys(cx, "cmd-l");
     assert_eq!(phase(&browser, cx), None);
+    assert!(field_focused(&browser, cx));
+    assert!(browser.view(cx, |view| view.panel.is_hero()));
 }
 
 pub(super) fn edit_in_row(browser: &Browser, cx: &mut TestAppContext, tab: &TabId) {
@@ -234,7 +247,7 @@ pub(super) fn edit_in_row(browser: &Browser, cx: &mut TestAppContext, tab: &TabI
     assert_eq!(phase(browser, cx), Some(Phase::InlineEdit));
 }
 
-fn field_focused(browser: &Browser, cx: &mut TestAppContext) -> bool {
+pub(super) fn field_focused(browser: &Browser, cx: &mut TestAppContext) -> bool {
     browser
         .handle
         .update(cx, |view, window, cx| {

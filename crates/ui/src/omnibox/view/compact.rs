@@ -5,7 +5,7 @@ use crate::msg::RenameTarget;
 use crate::omnibox::CommandPanel;
 use crate::omnibox::frame::compact_sidebar_dropdown_frame;
 use crate::scale::points;
-use crate::sidebar::compact_address::{Phase, row_bounds};
+use crate::sidebar::compact_address::{Phase, shown_row};
 
 const LIST_ROWS: usize = 8;
 pub(crate) const SELECTION_REACH: f32 = 6.0;
@@ -32,16 +32,7 @@ pub(super) fn row_anchor(c: &Chrome) -> Option<UrlAnchor> {
         return None;
     }
     let tab = &c.ui.compact_address.as_ref()?.tab;
-    let bounds = row_bounds(c.window.id.as_str(), tab)?;
-    let center_x = points(bounds.origin.x + bounds.size.width / 2.0);
-    let center_y = points(bounds.origin.y + bounds.size.height / 2.0);
-    let row_is_visible = [c.layout.strip, c.layout.sidebar, c.layout.peek]
-        .into_iter()
-        .flatten()
-        .any(|visible| visible.contains(center_x, center_y));
-    if !row_is_visible {
-        return None;
-    }
+    let bounds = shown_row(c.layout, c.window.id.as_str(), tab)?;
     Some(UrlAnchor {
         left: points(bounds.origin.x),
         top: points(bounds.origin.y),
@@ -67,7 +58,10 @@ pub(super) fn panel_press(
     let tab = c
         .active
         .filter(|tab| {
-            editing(c) && panel.new_tab.is_none() && !state::pin_share::is_top_app(tab.as_ref())
+            editing(c)
+                && panel.new_tab.is_none()
+                && !panel.edited
+                && !state::pin_share::is_top_app(tab.as_ref())
         })
         .map(|tab| tab.id.clone());
     let emit = c.emit.clone();

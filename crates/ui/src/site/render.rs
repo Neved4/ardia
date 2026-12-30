@@ -208,7 +208,9 @@ pub fn native_site_anchor(c: &Chrome, page: Rect, sidebar_toggle: bool) -> Rect 
         return anchor;
     }
     let window = c.window.id.as_str();
-    let measured = if c.layout.sidebar_shows_address() {
+    let measured = if c.state.compact_address_in(window) {
+        None
+    } else if c.layout.sidebar_shows_address() {
         crate::window::hover_hold::sidebar_site_button_bounds(window)
     } else {
         c.active

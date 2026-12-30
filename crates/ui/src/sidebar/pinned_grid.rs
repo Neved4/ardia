@@ -735,7 +735,14 @@ fn tile(
     let compact = state::pin_share::is_top_app(tab).then_some(compact);
     let expansion = expansion.filter(|_| compact.is_some() && active);
     let expanded = expansion.is_some();
-    let compact_active = compact.is_some() && CompactRow::of(c, &tab.id).active();
+    let title = crate::sidebar::tab_row::shown_title(c, tab).into();
+    let spoken = match &compact {
+        Some(_) => CompactRow::of(c, &tab.id).spoken(&tab.url, title),
+        None => title,
+    };
+    let compact_active = compact
+        .as_ref()
+        .is_some_and(|it| it.takes(gpui::Modifiers::none()));
     let pick_id = tab.id.clone();
     let pick_key = c.window.id.as_str().to_owned();
     let close_emit = c.emit.clone();
@@ -764,7 +771,7 @@ fn tile(
             transition: fx,
         },
     )
-    .a11y_tab(crate::sidebar::tab_row::shown_title(c, tab), active)
+    .a11y_tab(spoken, active)
     .debug_selector({
         let id = tab.id.clone();
         move || format!("tile:{}", id.as_str())
@@ -1003,6 +1010,7 @@ fn joined_rows(
     glass_group: u64,
     slots: &[GridSlot],
     fit: GridFit,
+    joins: impl Fn(usize) -> bool,
     mut element: impl FnMut(usize, &GridSlot, Option<SplitSeat>) -> AnyElement,
 ) -> Vec<AnyElement> {
     let (columns, width, gap) = (fit.columns, fit.width, fit.gap);
@@ -1013,7 +1021,8 @@ fn joined_rows(
         })
         .collect();
     let columns = columns.max(1);
-    let runs = pinned_split::split_runs(&splits, columns);
+    let mut runs = pinned_split::split_runs(&splits, columns);
+    runs.retain(|run| joins(run.start));
     let mut rows = Vec::new();
     let mut cells = Vec::new();
     let mut at = 0;
@@ -1298,7 +1307,13 @@ pub fn pinned_grid(
     let transition_moving = tile_transition::grid_step(c, profile.as_str(), &laid, fit, !calm);
     let mut reflow = reflow::start(window, profile);
     let glide = glide::lay(window, profile.as_str(), &laid, fit, !calm);
-    let rows = joined_rows(c, glass_group, &slots, fit, |at, slot, seat| {
+    let joins = |at: usize| {
+        let cell = at - usize::from(gap_at.is_some_and(|gap| gap < at));
+        !expanded_row
+            .as_ref()
+            .is_some_and(|row| row.holds(cell, fit))
+    };
+    let rows = joined_rows(c, glass_group, &slots, fit, joins, |at, slot, seat| {
         let GridSlot::Cell(cell) = slot else {
             return gap_tile(width);
         };

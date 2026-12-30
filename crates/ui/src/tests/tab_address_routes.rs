@@ -20,7 +20,7 @@ use crate::sidebar::tab_strip::{PEEK_CLOSE_DEBOUNCE, PEEK_IN, with_peek};
 
 const PAGE: &str = "https://www.example.com/docs/page";
 
-fn compact_page(cx: &mut TestAppContext) -> (Browser, TabId) {
+pub(super) fn compact_page(cx: &mut TestAppContext) -> (Browser, TabId) {
     let browser = open_with_style(cx, "compact");
     let tab = browser.new_tab(cx, PAGE);
     browser.redraw(cx);
@@ -100,7 +100,7 @@ fn text_typed_in_the_row_lists_no_suggestions(cx: &mut TestAppContext) {
     assert_eq!(field_text(&browser, cx), "example");
 }
 
-fn page_with_the_keyboard(cx: &mut TestAppContext) -> (Browser, TabId) {
+pub(super) fn page_with_the_keyboard(cx: &mut TestAppContext) -> (Browser, TabId) {
     let (browser, tab) = compact_page(cx);
     let view = std::ptr::NonNull::<u8>::dangling().as_ptr().cast();
     browser
@@ -120,7 +120,11 @@ fn page_with_the_keyboard(cx: &mut TestAppContext) -> (Browser, TabId) {
     (browser, tab)
 }
 
-fn before_the_page(browser: &Browser, cx: &mut TestAppContext, key: &'static str) -> bool {
+pub(super) fn before_the_page(
+    browser: &Browser,
+    cx: &mut TestAppContext,
+    key: &'static str,
+) -> bool {
     let taken = cx.simulate_key_down_before_native_view(
         browser.handle.into(),
         gpui::KeyDownEvent {
@@ -481,7 +485,7 @@ fn right_click(browser: &Browser, cx: &mut TestAppContext, selector: &'static st
     browser.redraw(cx);
 }
 
-fn copied(cx: &mut TestAppContext) -> Option<String> {
+pub(super) fn copied(cx: &mut TestAppContext) -> Option<String> {
     cx.read_from_clipboard().and_then(|item| item.text())
 }
 
@@ -575,6 +579,7 @@ fn two_presses_on_the_edge_of_a_chip_reach_editing(cx: &mut TestAppContext) {
 fn a_spoken_press_on_a_plain_row_and_a_top_app_shows_the_address(cx: &mut TestAppContext) {
     let (browser, tab) = compact_page(cx);
     speak_press(&browser, cx);
+    assert_eq!(phase(&browser, cx), Some(Phase::Full));
     browser.set_pin(cx, &tab, Some(state::model::TabPin::TILE));
     browser.keys(cx, "escape");
     browser.redraw(cx);

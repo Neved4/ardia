@@ -248,6 +248,7 @@ impl BrowserWindowView {
                         && settings.address_bar == AddressBar::Sidebar)
             }
             Command::OpenProfileMenu => incognito,
+            Command::ToggleAddressBar => self.state.compact_address_in(self.window_id.as_str()),
             _ => false,
         }
     }

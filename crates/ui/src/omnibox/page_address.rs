@@ -1,11 +1,11 @@
 use gpui::{App, Window};
-use state::BrowserState;
 use state::omnibox::readable::readable_url;
 use state::windows::CommandBarPlacementState;
+use state::{BrowserState, WindowId};
 
 use super::CommandPanel;
 use super::frame::Variant;
-use crate::primitives::text_input::InputStyle;
+use crate::primitives::text_input::{Edit, InputStyle};
 
 impl CommandPanel {
     pub fn edit_in_tab(
@@ -38,6 +38,15 @@ impl CommandPanel {
 
     pub fn draft_in_tab(&self, cx: &App) -> Option<String> {
         self.edited.then(|| self.input.read(cx).text().to_owned())
+    }
+
+    pub fn resume_draft(&mut self, state: &BrowserState, window: &WindowId, cx: &mut App) {
+        self.edited = true;
+        let kept = Edit {
+            deleting: true,
+            ..Edit::default()
+        };
+        self.refresh(state, window, kept, state::store::now_ms(), cx);
     }
 
     pub(super) fn asked_text(&self) -> &str {

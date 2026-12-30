@@ -4,8 +4,12 @@ use std::collections::HashMap;
 use gpui::{AnyElement, Bounds, IntoElement, Pixels, SharedString, Styled, canvas};
 use state::model::EffectiveLayout;
 use state::omnibox::readable::readable_url;
-use state::tabs::url_host;
+use state::tabs::{Tab, url_host};
 use state::{BrowserState, TabId};
+
+use crate::content::toolbar::{is_new_tab_page, shows_extension_new_tab_page};
+use crate::scale::points;
+use crate::window::layout::ChromeLayout;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
@@ -19,6 +23,7 @@ pub enum CompactAddressMsg {
     Press(TabId),
     PressTopApp(TabId),
     PressIcon,
+    PressEdited,
     HoverTopApp {
         tab: TabId,
         epoch: u64,
@@ -42,8 +47,14 @@ pub fn row_tab(state: &BrowserState, window: &str) -> Option<TabId> {
         .compact_address_in(window)
         .then(|| state.active_tab(window))
         .flatten()
-        .filter(|tab| !crate::content::toolbar::is_new_tab_page(Some(tab)))
+        .filter(|tab| !is_new_tab_page(Some(tab)))
         .map(|tab| tab.id.clone())
+}
+
+pub fn has_address(tab: &Tab, extension_home: Option<&str>) -> bool {
+    !tab.url.is_empty()
+        && !is_new_tab_page(Some(tab))
+        && !shows_extension_new_tab_page(Some(tab), extension_home)
 }
 
 pub fn sidebar_holds_address(state: &BrowserState, window: &str) -> bool {
@@ -107,7 +118,17 @@ pub fn row_bounds(window: &str, tab: &TabId) -> Option<Bounds<Pixels>> {
     })
 }
 
-fn forget_row(window: &str, tab: &TabId) {
+pub fn shown_row(layout: &ChromeLayout, window: &str, tab: &TabId) -> Option<Bounds<Pixels>> {
+    let bounds = row_bounds(window, tab)?;
+    let center = bounds.center();
+    [layout.strip, layout.sidebar, layout.peek]
+        .into_iter()
+        .flatten()
+        .any(|visible| visible.contains(points(center.x), points(center.y)))
+        .then_some(bounds)
+}
+
+pub fn forget_row(window: &str, tab: &TabId) {
     if row_bounds(window, tab).is_some() {
         forget_window(window);
     }

@@ -540,6 +540,17 @@ pub fn strays(
         .collect()
 }
 
+impl super::LiveFeed {
+    pub(crate) fn lists(&self, tab: &Tab) -> bool {
+        self.folders.iter().any(|(folder, data)| {
+            live_of(tab, &folder.id).is_some_and(|live| {
+                data.hidden.contains(&live.item_id)
+                    || data.items.iter().any(|item| item.id == live.item_id)
+            })
+        })
+    }
+}
+
 pub fn active_live_tab(
     active: Option<&Tab>,
     folder: &str,

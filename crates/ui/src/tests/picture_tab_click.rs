@@ -291,6 +291,19 @@ fn a_click_on_the_selected_tab_brings_its_page_from_another_window(cx: &mut Test
 }
 
 #[gpui::test]
+fn a_click_brings_the_page_back_while_the_tab_shows_its_address(cx: &mut TestAppContext) {
+    for kind in KINDS {
+        let shown = Shown::open(cx, kind);
+        let compact = SettingsPatch::new().set("tabAddressStyle", "compact");
+        shown.browser.patch(cx, compact);
+        shown.go_to(cx, AWAY);
+        shown.page_leaves_for_another_window(cx);
+        shown.press(cx, 1);
+        shown.assert_page_is_here(&shown.browser.window);
+    }
+}
+
+#[gpui::test]
 fn a_click_on_the_selected_tab_changes_nothing_if_its_page_is_here(cx: &mut TestAppContext) {
     for kind in KINDS {
         let shown = Shown::open(cx, kind);

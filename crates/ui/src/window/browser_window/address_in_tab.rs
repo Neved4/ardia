@@ -2,9 +2,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    App, ClipboardItem, Context, Edges, Focusable, KeyDownEvent, Keystroke, MouseDownEvent, Pixels,
-    Point, Subscription, Window,
+    App, ClipboardItem, Context, Edges, Focusable, KeyDownEvent, Keystroke, MouseDownEvent,
+    MouseUpEvent, Pixels, Point, Subscription, Window,
 };
+use state::model::EffectiveLayout;
 use state::tabs::Tab;
 use state::{Action, TabId};
 
@@ -16,6 +17,7 @@ use crate::omnibox::view::{INLINE_FONT, SELECTION_REACH, field_style};
 use crate::primitives::text_input::{InputEvent, InputStyle};
 use crate::scale::px;
 use crate::sidebar::compact_address::{self, CompactAddress, CompactAddressMsg, Phase};
+use crate::sidebar::row_hit::row_reach;
 use crate::sidebar::strip_layout::GAP;
 use crate::window::layout::ChromeLayout;
 
@@ -34,9 +36,15 @@ pub(super) fn keys_before_page(
                 .update(cx, |view, cx| {
                     view.copies_shown_address(&event.keystroke, window, cx)
                         || view.escapes_shown_address(&event.keystroke, window, cx)
+                        || view.gives_page_the_keys(&event.keystroke, window, cx)
                 })
                 .unwrap_or(false)
     })
+}
+
+fn tab_dragged(cx: &App) -> bool {
+    cx.active_drag_value::<crate::window::chrome::TabDrag>()
+        .is_some()
 }
 
 impl BrowserWindowView {
@@ -55,6 +63,7 @@ impl BrowserWindowView {
                 self.let_go_of_selection();
                 self.press_top_app(tab, window, cx);
             }
+            CompactAddressMsg::PressEdited => self.press_in_field(false, window, cx),
             CompactAddressMsg::PressIcon => {
                 self.let_go_of_selection();
                 self.open_panel(false, None, window, cx);
@@ -116,6 +125,31 @@ impl BrowserWindowView {
         }
     }
 
+    fn inline_style(&self) -> InputStyle {
+        let look = if self.sidebar_holds_address() {
+            self.look.ink()
+        } else {
+            &self.look
+        };
+        InputStyle {
+            font_size: look.points(INLINE_FONT),
+            ..field_style(look, Variant::Dropdown)
+        }
+    }
+
+    pub(super) fn shown_panel_style(&self) -> Option<InputStyle> {
+        if self.panel.is_open() {
+            Some(self.panel_style(self.panel.variant))
+        } else {
+            self.editing_in_tab().then(|| self.inline_style())
+        }
+    }
+
+    pub(crate) fn edited_tab(&self) -> Option<TabId> {
+        let address = self.ui.compact_address.as_ref()?;
+        (address.phase != Phase::Full).then(|| address.tab.clone())
+    }
+
     fn sidebar_holds_address(&self) -> bool {
         compact_address::sidebar_holds_address(&self.state, self.window_id.as_str())
     }
@@ -124,6 +158,11 @@ impl BrowserWindowView {
         (!new_tab && self.editing_in_tab())
             .then(|| self.panel.draft_in_tab(cx))
             .flatten()
+    }
+
+    pub(super) fn list_for_draft(&mut self, cx: &mut Context<Self>) {
+        let state = Arc::clone(&self.state);
+        self.panel.resume_draft(&state, &self.window_id, cx);
     }
 
     pub(super) fn take_panel_input(
@@ -169,7 +208,7 @@ impl BrowserWindowView {
         if self.panel.is_open() && !self.panel.is_hero() {
             self.close_panel(window, cx);
         }
-        if compact_address::row_tab(&self.state, self.window_id.as_str()).as_ref() != Some(&tab) {
+        if !self.shows_address_of(&tab) {
             self.open_panel(false, None, window, cx);
             return;
         }
@@ -177,10 +216,7 @@ impl BrowserWindowView {
             compact_address::after_press(self.ui.compact_address.as_ref(), &tab);
         self.report_field_presses(cx);
         if self.editing_in_tab() {
-            let style = InputStyle {
-                font_size: self.look.points(INLINE_FONT),
-                ..field_style(&self.look, Variant::Dropdown)
-            };
+            let style = self.inline_style();
             let state = Arc::clone(&self.state);
             let url = state
                 .tab(tab.as_str())
@@ -189,6 +225,15 @@ impl BrowserWindowView {
             self.panel.edit_in_tab(&state, &url, style, window, cx);
         }
         cx.notify();
+    }
+
+    fn shows_address_of(&self, tab: &TabId) -> bool {
+        let home = self.host.extension_new_tab_page(&self.window_id, tab);
+        self.state
+            .active_tab(self.window_id.as_str())
+            .is_some_and(|active| {
+                active.id == *tab && compact_address::has_address(active, home.as_deref())
+            })
     }
 
     fn press_top_app(&mut self, tab: TabId, window: &mut Window, cx: &mut Context<Self>) {
@@ -308,11 +353,42 @@ impl BrowserWindowView {
         }
     }
 
+    pub(super) fn on_any_release(
+        &mut self,
+        _: &MouseUpEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.address_in_tab() && tab_dragged(cx) {
+            self.leave_address(window, cx);
+        }
+    }
+
+    pub(super) fn follow_address_row(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.ui.live_feed = crate::live::feed::for_host(self.host.as_ref(), cx);
+        let id = self.window_id.as_str();
+        let listed = self
+            .state
+            .active_tab(id)
+            .zip(self.ui.live_feed.as_ref())
+            .filter(|(tab, feed)| self.sidebar_holds_address() && feed.lists(tab));
+        if let Some((tab, _)) = listed {
+            compact_address::forget_row(id, &tab.id);
+        }
+        if self.address_in_tab() && (listed.is_some() || tab_dragged(cx)) {
+            cx.defer_in(window, Self::leave_address);
+        }
+    }
+
     fn on_address_row(&self, position: Point<Pixels>) -> bool {
-        let sides = Edges {
-            left: px(GAP / 2.0),
-            right: px(GAP / 2.0),
-            ..Edges::default()
+        let sides = if self.sidebar_holds_address() {
+            row_reach()
+        } else {
+            Edges {
+                left: px(GAP / 2.0),
+                right: px(GAP / 2.0),
+                ..Edges::default()
+            }
         };
         self.ui.compact_address.as_ref().is_some_and(|address| {
             compact_address::row_bounds(self.window_id.as_str(), &address.tab)
@@ -339,11 +415,38 @@ impl BrowserWindowView {
     ) -> bool {
         let escapes = keystroke.key == "escape"
             && !keystroke.modifiers.modified()
-            && self.address_phase() == Some(Phase::Full);
+            && self.address_phase() == Some(Phase::Full)
+            && self.address_on_screen();
         if escapes {
             self.on_dismiss(&Dismiss, window, cx);
         }
         escapes
+    }
+
+    fn gives_page_the_keys(
+        &mut self,
+        keystroke: &Keystroke,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let copies = keystroke.key == "c" && crate::keybindings::primary_held(&keystroke.modifiers);
+        if !copies && self.address_phase() == Some(Phase::Full) {
+            self.leave_address(window, cx);
+        }
+        false
+    }
+
+    fn address_on_screen(&self) -> bool {
+        self.layout
+            .as_ref()
+            .zip(self.ui.compact_address.as_ref())
+            .is_some_and(|(layout, address)| {
+                let window = self.window_id.as_str();
+                let strip_out = layout.shows_strip_peek(false)
+                    && crate::sidebar::tab_strip::with_peek(&self.window_id, |peek| peek.out);
+                strip_out && compact_address::row_bounds(window, &address.tab).is_some()
+                    || compact_address::shown_row(layout, window, &address.tab).is_some()
+            })
     }
 
     fn copies_shown_address(
@@ -355,6 +458,7 @@ impl BrowserWindowView {
         if keystroke.key != "c"
             || keystroke.modifiers != crate::keybindings::primary_modifiers()
             || self.rename_input.focus_handle(cx).is_focused(window)
+            || !self.address_on_screen()
         {
             return false;
         }
@@ -379,9 +483,27 @@ impl BrowserWindowView {
             self.ui.top_app_expansion = None;
         }
         let current = self.ui.compact_address.clone();
-        if compact_address::reconcile(current, active.as_ref(), compact).is_none() {
+        if compact_address::reconcile(current, active.as_ref(), compact).is_none()
+            || self.address_lost_its_place()
+        {
             self.end_address(cx);
         }
+    }
+
+    fn address_lost_its_place(&self) -> bool {
+        let window = self.window_id.as_str();
+        let on_top = self.state.effective_layout(window) == EffectiveLayout::TopStrip;
+        let shown = self
+            .ui
+            .compact_address
+            .as_ref()
+            .filter(|address| address.phase != Phase::Edit)
+            .and_then(|address| self.state.tab(address.tab.as_str()));
+        shown.is_some_and(|tab| {
+            let top_app = state::pin_share::is_top_app(tab);
+            (on_top && tab.pin.is_some())
+                || (top_app && !self.top_app_expansion_is(&tab.id, true, None))
+        })
     }
 
     fn press_in_field(&mut self, shift: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -390,7 +512,8 @@ impl BrowserWindowView {
         };
         let tab = address.tab.clone();
         let edited = self.state.tab(tab.as_str());
-        if !shift && edited.is_some_and(|tab| state::pin_share::is_top_app(tab)) {
+        let top_app = edited.is_some_and(|tab| state::pin_share::is_top_app(tab));
+        if !shift && (top_app || self.panel.draft_in_tab(cx).is_some()) {
             return;
         }
         let msg = if shift {

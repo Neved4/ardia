@@ -96,17 +96,19 @@ and `themes/*.json` from there (`crates/app/src/earlier_config.rs`, #19043):
 - `tabAddressStyle` (`separate` or `compact`, default `separate`) is Settings › Tabs › Layout › Tab address. `separate`
   keeps the address field in its configured position. `compact` shows the page's host in the active tab (a row in the vertical
   sidebar, a chip in the top strip) and drops the address field from the toolbar and the sidebar, along with the controls
-  inside it (lock, zoom, reader, translate). Minimalism and Little Ardia keep their address field either way.
+  inside it (lock, zoom, reader, translate). Minimalism and Little Ardia look the same with either value.
   - The first click on the active tab shows the full address, which ⌘C copies. The second edits it inside the tab,
-    without suggestions, and Return opens it in that tab. A click while editing starts a rename. An auto-hidden
-    sidebar or strip stays out while the address is edited.
+    without suggestions, and Return opens it in that tab. A click before anything is typed starts a rename, except on
+    a Top App. An auto-hidden sidebar or strip stays out while the address is edited.
   - ⌘L or a Shift-click on the active tab opens the command bar beside the tab, with suggestions. In the top strip it
-    opens where `commandBarPlacement` puts it. Text typed in the tab moves into the bar.
-  - Escape, a click on the page or elsewhere in the window, switching tabs, and the window losing focus bring the host
-    back. The command bar stays open when another app takes the focus, as it does with `separate`.
+    opens where `commandBarPlacement` puts it. Text typed in the tab moves into the bar. A triple-click on an untouched
+    address in the bar beside the tab starts a rename too.
+  - Escape, a click on the page or elsewhere in the window, a key meant for the page, switching tabs, and the window
+    losing focus bring the host back. The command bar stays open when another app takes the focus, as it does with `separate`.
   - A selected Top App widens over its row on the next click to show its address, and the click after that edits it. It
     closes when the pointer leaves, unless the address is being edited. Top Apps shown as icons in the top strip open
     the command bar instead.
+  - In the sidebar, an open item of a Live Folder keeps its title. ⌘L opens the command bar for its address.
 - `interfaceScale` (0.8 to 1.5 in steps of 0.05, default 1; this Mac only, not synced) is Settings › Appearance ›
   Interface size: it scales the whole app's UI, not web pages, and applies live.
 - `sidebarTextSize` (`default`, `large`, `larger`, or a whole number of points from 11 to 20; this Mac only, not
